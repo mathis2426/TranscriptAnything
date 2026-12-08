@@ -121,7 +121,7 @@ TranscriptAnything/
 - Pipeline : fixtures audio avec seuils **WER** et **DER**, modèles « tiny » en cache CI.
 - UI : Vitest + quelques tests de bout en bout (`tauri-driver`).
 - MCP : conformité vérifiée avec MCP Inspector en CLI.
-- Matrice GitHub Actions : `macos-14` (arm64), `windows-latest`, `ubuntu-22.04` ; `tauri-action` pour les releases signées.
+- Matrice GitHub Actions : `macos-latest` (arm64), `windows-latest`, `ubuntu-22.04` ; `tauri-action` pour les releases signées.
 - Capture audio réelle : checklist de tests manuels par OS avant chaque release.
 
 ## 5. Risques techniques & mitigations
