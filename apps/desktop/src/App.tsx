@@ -1,51 +1,130 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import {
+  Boxes,
+  Import,
+  LibraryBig,
+  type LucideIcon,
+  Mic,
+  Settings,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Toaster } from "sonner";
+import type { MessageKey } from "@/i18n/messages";
+import { PreferencesProvider, usePreferences, useT } from "@/lib/preferences";
+import { cn } from "@/lib/utils";
+import { DictationScreen } from "@/screens/DictationScreen";
+import { ImportScreen, LibraryScreen, MeetingScreen, ModelsScreen } from "@/screens/PlaceholderScreens";
+import { SettingsScreen } from "@/screens/SettingsScreen";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+type ScreenId = "library" | "meeting" | "dictation" | "import" | "models" | "settings";
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+interface NavItem {
+  id: ScreenId;
+  label: MessageKey;
+  icon: LucideIcon;
+}
+
+const NAV_WORK: NavItem[] = [
+  { id: "library", label: "nav.library", icon: LibraryBig },
+  { id: "meeting", label: "nav.meeting", icon: Users },
+  { id: "dictation", label: "nav.dictation", icon: Mic },
+  { id: "import", label: "nav.import", icon: Import },
+];
+const NAV_APP: NavItem[] = [
+  { id: "models", label: "nav.models", icon: Boxes },
+  { id: "settings", label: "nav.settings", icon: Settings },
+];
+
+const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
+  library: LibraryScreen,
+  meeting: MeetingScreen,
+  dictation: DictationScreen,
+  import: ImportScreen,
+  models: ModelsScreen,
+  settings: SettingsScreen,
+};
+
+function initialScreen(): ScreenId {
+  const hash = window.location.hash.slice(1);
+  return hash in SCREENS ? (hash as ScreenId) : "dictation";
+}
+
+function Shell() {
+  const t = useT();
+  const { theme } = usePreferences();
+  const [screen, setScreen] = useState<ScreenId>(initialScreen);
+  const Screen = SCREENS[screen];
+
+  useEffect(() => {
+    const onHash = () => setScreen(initialScreen());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const go = (id: ScreenId) => {
+    setScreen(id);
+    window.history.replaceState(null, "", `#${id}`);
+  };
+
+  const navGroup = (title: MessageKey, items: NavItem[]) => (
+    <div className="space-y-1">
+      <p className="px-3 pb-1 text-[11px] font-medium tracking-wider text-muted-foreground/80 uppercase">
+        {t(title)}
+      </p>
+      {items.map(({ id, label, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => go(id)}
+          aria-current={screen === id ? "page" : undefined}
+          className={cn(
+            "flex w-full items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+            screen === id
+              ? "bg-card font-medium text-foreground shadow-xs ring-1 ring-border"
+              : "text-muted-foreground hover:bg-accent hover:text-foreground",
+          )}
+        >
+          <Icon className="size-4" strokeWidth={screen === id ? 2.1 : 1.75} />
+          {t(label)}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+    <>
+      <div className="grid h-full grid-cols-[14.5rem_minmax(0,1fr)]">
+        <aside className="flex flex-col gap-6 border-r bg-sidebar px-3 py-5">
+          <div className="flex items-center gap-2.5 px-3">
+            <img src="/favicon.svg" alt="" className="size-7" />
+            <div className="leading-tight">
+              <p className="font-serif text-[15px] font-semibold tracking-tight">{t("app.name")}</p>
+              <p className="text-[11px] text-muted-foreground">{t("app.tagline")}</p>
+            </div>
+          </div>
+          <nav className="flex flex-1 flex-col gap-5" aria-label="Navigation">
+            {navGroup("nav.sectionWork", NAV_WORK)}
+            {navGroup("nav.sectionApp", NAV_APP)}
+          </nav>
+          <p className="flex items-center gap-2 px-3 text-xs text-muted-foreground">
+            <ShieldCheck className="size-3.5 text-cleaned" />
+            {t("app.local")}
+          </p>
+        </aside>
+        <main className="min-h-0 overflow-y-auto">
+          <Screen />
+        </main>
       </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+      <Toaster position="bottom-right" theme={theme} />
+    </>
   );
 }
 
-export default App;
+export default function App() {
+  return (
+    <PreferencesProvider>
+      <Shell />
+    </PreferencesProvider>
+  );
+}
