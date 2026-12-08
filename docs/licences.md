@@ -175,3 +175,11 @@ Règles :
 | sonner | MIT | Notifications |
 | lucide-react | ISC | Icônes |
 | Vite, Vitest, TypeScript | MIT / Apache-2.0 | Outillage (non livré) |
+
+## Dépendances Rust ajoutées en phase 1
+| Crate | Licence | Usage |
+|---|---|---|
+| sysinfo | MIT | RAM, CPU, disques (`ta-models`) |
+| windows | MIT OR Apache-2.0 | DXGI : détection GPU sous Windows |
+| nvml-wrapper (+ nvml-wrapper-sys, wrapcenum-derive) | MIT OR Apache-2.0 | VRAM NVIDIA (NVML chargé à l'exécution) |
+| libloading | ISC | Détection de CUDA / Vulkan |
