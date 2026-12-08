@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifeste du corpus — une ligne JSONL par enregistrement",
+  "description": "Inventaire versionné des enregistrements du corpus (fixtures/corpus/manifest.jsonl). L'audio n'est pas versionné : le sha256 permet de vérifier qu'on mesure bien le même fichier.",
+  "type": "object",
+  "required": ["id", "audio", "sha256", "duration_s", "domain", "consent", "source"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z]+_[0-9]{4}$" },
+    "audio": { "type": "string", "description": "Chemin relatif à fixtures/ (ex. audio/meeting/mtg_0001.wav)." },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "duration_s": { "type": "number", "exclusiveMinimum": 0 },
+    "domain": { "type": "string", "enum": ["codeswitch", "selfrepair", "meeting", "dictation", "youtube", "public"] },
+    "speakers": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Pseudonymes des locuteurs (spk_a…)."
+    },
+    "style": { "type": "string", "enum": ["read", "spontaneous", "mixed"] },
+    "condition": {
+      "type": "object",
+      "properties": {
+        "mic": { "type": "string" },
+        "noise": { "type": "string" },
+        "tracks": { "type": "string", "enum": ["mono", "mic+system"] }
+      },
+      "additionalProperties": true
+    },
+    "reference": { "type": "string", "description": "Fichier de référence (ex. corpus/codeswitch/cs_0001.ref.jsonl)." },
+    "rttm": { "type": "string", "description": "Fichier RTTM de référence (réunions)." },
+    "consent": {
+      "type": "string",
+      "description": "Identifiant du formulaire de consentement (CONS-AAAA-NNN), conservé hors dépôt ; 'public' pour un jeu public ; 'self' pour la voix du porteur."
+    },
+    "source": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["recorded", "youtube", "public_dataset"] },
+        "url": { "type": "string" },
+        "license": { "type": "string", "description": "Licence de l'audio et de la transcription (ex. CC-BY-4.0)." }
+      },
+      "additionalProperties": false
+    },
+    "split": { "type": "string", "enum": ["dev", "test"], "description": "test = jamais utilisé pour régler des seuils." },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": false
+}
