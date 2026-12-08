@@ -164,3 +164,14 @@ Règles :
 - Ministral 3 : https://mistral.ai/news/mistral-3 · https://arxiv.org/abs/2601.08584
 - Runtimes : https://github.com/k2-fsa/sherpa-onnx · https://github.com/ggml-org/whisper.cpp · https://github.com/ggml-org/llama.cpp · https://github.com/handy-computer/transcribe.cpp · https://github.com/microsoft/onnxruntime · https://github.com/huggingface/candle
 - ffmpeg : https://www.ffmpeg.org/legal.html · yt-dlp : https://github.com/yt-dlp/yt-dlp · Deno : https://github.com/denoland/deno
+
+## Dépendances de l'interface (ajout phase 0)
+| Composant | Licence | Usage |
+|---|---|---|
+| React, React DOM | MIT | UI |
+| Tauri API / plugins | MIT / Apache-2.0 | Pont Rust ↔ UI |
+| radix-ui (via composants shadcn/ui recopiés) | MIT | Primitives accessibles |
+| Tailwind CSS v4, class-variance-authority, clsx, tailwind-merge | MIT | Styles |
+| sonner | MIT | Notifications |
+| lucide-react | ISC | Icônes |
+| Vite, Vitest, TypeScript | MIT / Apache-2.0 | Outillage (non livré) |

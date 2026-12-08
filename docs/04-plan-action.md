@@ -40,6 +40,15 @@
 
 **Jalon J0** : la CI est verte sur 3 OS, les contrats sont mergés et le corpus de benchmark est disponible.
 
+> **Avancement au 2026-12-08**
+> - ✅ 0.2 scaffold : workspace Cargo + pnpm, Tauri 2 + React.
+> - ✅ 0.3 contrats `ta-core` : éditions validées, profils de langue, préréglages de latence, moteurs factices.
+> - ✅ 0.4 CI 3 OS + `cargo deny`.
+> - ✅ 0.5 outillage de mesure (`scripts/bench`) et protocole du corpus. **Reste à enregistrer le corpus** (`fixtures/README.md`), ce qui demande le porteur.
+> - ✅ 0.6 registre des licences et catalogue de modèles v0.
+> - ✅ Bonus : coquille de l'interface avec vue live simulée.
+> - ⏳ 0.1 questions ouvertes en attente du porteur.
+
 ---
 
 ## Phase 1 — Spikes techniques de dérisquage (S2-S4, en parallèle)

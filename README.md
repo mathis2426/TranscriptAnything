@@ -11,7 +11,9 @@ Trois modes dans une seule application desktop (macOS, Windows, Linux) :
 
 Le tout se connecte à vos outils via **MCP** (Claude Desktop, Cursor…), une **API locale** et l'export **Notion**.
 
-> Statut : 🟡 cadrage terminé, développement en phase 0.
+> Statut : 🟡 phase 0 terminée (fondations). Prochaine étape : phase 1, spikes techniques.
+
+![Écran Dictée : démo simulée de la transcription live auto-corrective](docs/img/ui-dictee.png)
 
 ## Documentation
 

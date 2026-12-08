@@ -78,14 +78,17 @@ Micro 16 kHz ─► ring buffer 20 ms ─► Silero VAD
 - Contre-exemples à **ne pas** corriger : « je ne veux pas », « I actually enjoyed it ».
 
 ### 2.3 Modèle de données d'un segment live
+Contrat de référence : `crates/ta-core/src/transcript.rs` et `edit.rs` (miroir TS : `apps/desktop/src/types/core.ts`).
 ```json
-{ "id": "seg_042", "t0": 12.48, "t1": 15.90, "rev": 3,
-  "state": "provisional | final | cleaned | sealed",
-  "lang_spans": [{"from": 0, "to": 5, "lang": "fr"}, {"from": 6, "to": 7, "lang": "en"}],
-  "verbatim": "...", "clean": "...",
-  "edits": [{"op": "delete", "span": [2,5], "reason": "self_repair"}] }
+{ "id": 42, "rev": 3, "state": "provisional | final | cleaned | sealed",
+  "track": "mic", "speaker": null, "stable_len": 4,
+  "words": [{ "text": "push", "t0": 12.9, "t1": 13.1, "confidence": 0.94, "lang": "en" }],
+  "edits": [{ "op": "delete", "span": { "start": 2, "end": 5 }, "reason": "self_repair" }] }
 ```
-Le cœur Rust émet un événement Tauri `segment-updated` à chaque révision. L'UI calcule un diff au niveau des mots.
+- La **langue est portée par chaque mot** (`lang`), ce qui gère le code-switching.
+- Le verbatim est `words` ; le texte nettoyé est calculé à partir de `words` et `edits` ; il n'est pas stocké.
+
+Le cœur Rust émet un événement Tauri `segment-updated` à chaque révision. L'UI ignore les révisions périmées (`rev` inférieur) et calcule un diff au niveau des mots.
 
 ### 2.4 Préréglages de latence
 | Paramètre | ⚡ **Instantané** | ⚖️ **Équilibré** (défaut) | 🎯 **Précis** |
