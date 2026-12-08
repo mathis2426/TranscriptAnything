@@ -147,7 +147,12 @@ fn unreachable_server_gives_a_clear_error() {
         .complete(&request())
         .unwrap_err()
         .to_string();
-    assert!(err.contains("cannot reach the local LLM"), "{err}");
+    // Linux/macOS refuse the connection at once; Windows retries the SYN on a
+    // closed port until the budget runs out, which surfaces as a timeout.
+    assert!(
+        err.contains("cannot reach the local LLM") || (cfg!(windows) && err.contains("timed out")),
+        "{err}"
+    );
 }
 
 #[test]

@@ -22,6 +22,7 @@ const MB: u64 = 1024 * 1024;
 
 /// Below this amount of dedicated memory an adapter is treated as an
 /// integrated GPU sharing system RAM.
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 const INTEGRATED_VRAM_THRESHOLD_MB: u64 = 1024;
 
 /// Minimum VRAM for a discrete GPU to be worth offloading models to.
