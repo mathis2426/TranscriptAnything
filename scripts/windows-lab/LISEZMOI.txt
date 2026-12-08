@@ -1,0 +1,32 @@
+TRANSCRIPT ANYTHING — KIT DE TEST WINDOWS
+=========================================
+
+Double-cliquez les fichiers .bat dans l'ordre. Si Windows affiche
+« Windows a protégé votre ordinateur » : « Informations complémentaires »
+puis « Exécuter quand même » (la version de test n'est pas signée).
+
+1-tester-mon-pc.bat           Détecte votre carte graphique et votre mémoire,
+                              et propose les réglages Léger / Équilibré / Qualité.
+                              → envoyez rapport-materiel.json dans la conversation.
+
+2-test-dictee.bat             Vérifie que l'application peut écrire dans
+                              le Bloc-notes, Word, Teams… puis effacer.
+                              → dites pour chaque application : OK / partiel / rien.
+
+3-test-enregistrement-2min.bat  Enregistre 2 min de votre micro ET du son du PC
+                              (lancez une vidéo YouTube avant).
+                              → écoutez mic.wav et system.wav dans « enregistrements ».
+
+4-test-visio-30min.bat        Le vrai test : 30 min de visio Teams/Meet/Zoom.
+                              → envoyez le fichier manifest.json.
+
+5-test-ia-locale.bat          (Optionnel, plus technique) Teste l'IA locale.
+                              Il faut d'abord télécharger :
+                              - llama.cpp pour Windows : https://github.com/ggml-org/llama.cpp/releases
+                                NVIDIA : fichiers « win-cuda-12.4-x64 » ET « cudart-llama-bin-win-cuda-12.4-x64 »
+                                AMD/Intel : « win-vulkan-x64 »
+                              - un modèle, ex. Qwen3.5-4B en Q4_K_M (format .gguf)
+                              puis modifier les 2 chemins en haut du fichier .bat
+                              (clic droit → Modifier).
+
+Aucun de ces tests n'envoie de données sur Internet.

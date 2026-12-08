@@ -188,4 +188,9 @@ Règles :
 | rubato (+ audioadapter*) | MIT OR Apache-2.0 | Rééchantillonnage 16 kHz |
 | hound | Apache-2.0 | Écriture WAV |
 | windowfunctions | MIT | Fenêtres du rééchantillonneur |
+| arboard | MIT OR Apache-2.0 | Presse-papier (`ta-dictate`) |
+| enigo (+ x11rb, xkbcommon) | MIT (x11rb : MIT OR Apache-2.0) | Frappe / collage simulés |
+| tauri-plugin-global-shortcut (+ global-hotkey) | Apache-2.0 OR MIT | Raccourci de dictée |
+| clipboard-win, error-code (transitives) | BSL-1.0 | Presse-papier Windows |
+| image, moxcms, pxfm, zune-jpeg (transitives d'arboard) | MIT / Apache-2.0 / BSD-3-Clause / Zlib | Images du presse-papier |
 | ureq (+ ureq-proto, utf8-zero) | MIT OR Apache-2.0 | Client HTTP local vers llama-server (`ta-llm`) |

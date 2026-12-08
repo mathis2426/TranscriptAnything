@@ -135,6 +135,27 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Test tools for the project owner (no Rust install needed on their PC).
+      - name: Build Windows lab tools
+        run: cargo build --release --locked -p ta-models -p ta-audio -p ta-llm -p ta-dictate --examples
+
+      - name: Assemble lab kit
+        shell: pwsh
+        run: |
+          $kit = "lab-kit"
+          New-Item -ItemType Directory -Force -Path $kit | Out-Null
+          foreach ($exe in "hwinfo", "record_meeting", "llm_lab", "inject_test") {
+            Copy-Item "target/release/examples/$exe.exe" $kit
+          }
+          Copy-Item scripts/windows-lab/* $kit
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: transcript-anything-windows-kit-de-test
+          path: lab-kit/
+          if-no-files-found: error
+          retention-days: 14
+
   licenses:
     name: Licenses & advisories (cargo-deny)
     runs-on: ubuntu-22.04
