@@ -82,3 +82,31 @@ Budget du live sur GPU 8 Go : environ 1,5 + 3 + 3 = 7,5 Go, ce qui est trop just
 | 32 Go | Mode **Qualité** possible : Qwen3.6-35B-A3B avec experts en RAM. |
 
 Le chiffre exact de chaque PC sera relevé par le test n° 1 du kit (`rapport-materiel.json`).
+
+## 7. Premiers résultats terrain (kit de test, PC n° 1, 2026-12-08)
+
+### 7.1 Matériel relevé (`hwinfo`)
+| Élément | Valeur |
+|---|---|
+| GPU | NVIDIA GeForce **GTX 1080**, 8 Go (architecture **Pascal**, compute capability **6.1**), CUDA + Vulkan détectés via DXGI + NVML |
+| VRAM libre au moment du test | 6,2 Go sur 8 (≈ 2 Go pris par Windows et les applications ouvertes) → budget 5,4 Go après marge |
+| CPU | 4 cœurs / 8 threads |
+| RAM | **8 Go**, dont seulement **1,3 Go disponibles** au moment du test → budget RAM **0,3 Go** |
+| Disque des modèles | SSD, 44 Go libres |
+
+Résultat du calibrage : Léger = Nemotron + Qwen3.5 2B + Qwen3-ASR 0.6B (live) puis Qwen3.5 4B (résumé) ; Équilibré (recommandé) = idem avec Kyutai au live ; **Qualité identique à Équilibré** après dégradations (mémoire insuffisante).
+
+### 7.2 Problèmes mis en évidence (à corriger au prochain lot)
+1. **Pascal (CC 6.1)** :
+   - pas de bf16 ni de f16 rapide : Kyutai doit tourner en **f32** (≈ 2× la VRAM estimée, plus de 4 Go) → le planificateur doit connaître la compute capability (NVML `cuda_compute_capability`) et majorer la VRAM des modèles concernés ;
+   - **CUDA 13 ne gère plus Pascal** : télécharger les builds **CUDA 12.x** de llama.cpp / candle pour ces cartes, et compiler les noyaux candle pour `sm_61` en plus de `sm_86`/`sm_89`.
+2. **Modèles sherpa-onnx placés « sur GPU »** alors que la bibliothèque sherpa livrée est **CPU uniquement** : le planificateur doit les placer en RAM tant qu'il n'y a pas de build sherpa CUDA.
+3. **Budget RAM calculé sur la RAM libre instantanée** (1,3 Go) : trop pessimiste et instable sur un PC de 8 Go. Proposer : budget sur la RAM totale moins une réserve système, avec un avertissement « fermez des applications » quand la RAM libre est insuffisante, et le repli mmap/SSD sinon.
+4. **Paliers identiques** (Équilibré = Qualité) : ne proposer que des paliers distincts, ou expliquer pourquoi le palier supérieur est indisponible.
+
+### 7.3 Autres tests
+| Test | Résultat |
+|---|---|
+| 2 — Dictée (écriture dans d'autres logiciels) | ✅ OK |
+| 3 — Enregistrement micro + son du PC | ⏸ pas de micro sur ce PC (un casque/écouteurs avec micro ou la webcam suffisent) |
+| 6 — YouTube | ✅ yt-dlp, ffmpeg (LGPL) et Deno téléchargés et vérifiés (SHA-256) depuis les vrais serveurs ; vidéo de 13 min 38 → WAV 16 kHz en **31 s** au total, soit **22,9 s pour 10 min** (critère S6 < 30 s ✅) ; métadonnées, 14 chapitres et sous-titres EN récupérés |
