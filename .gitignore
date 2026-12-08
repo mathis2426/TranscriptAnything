@@ -7,3 +7,6 @@ apps/desktop/src-tauri/gen/schemas
 /models/cache/
 /fixtures/audio/**/*.wav
 !/fixtures/audio/**/README.md
+
+# Agent worktrees (local only)
+/.claude/worktrees/
