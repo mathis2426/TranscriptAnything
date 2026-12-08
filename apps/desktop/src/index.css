@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+/* Dark mode follows `data-theme` on <html>, set from the system preference
+   (or from the user's choice in Settings). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Palette: warm paper and ink rather than the default neutral greys; a single
+   ochre accent for "live", a sage green for cleaned text. */
+:root {
+  --radius: 0.4rem;
+
+  --background: oklch(0.985 0.006 85);
+  --foreground: oklch(0.22 0.012 75);
+  --sidebar: oklch(0.962 0.01 85);
+  --card: oklch(0.995 0.004 85);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.995 0.004 85);
+  --popover-foreground: var(--foreground);
+  --muted: oklch(0.945 0.01 85);
+  --muted-foreground: oklch(0.5 0.015 75);
+  --border: oklch(0.89 0.012 85);
+  --input: oklch(0.86 0.014 85);
+  --ring: oklch(0.45 0.09 255);
+  --primary: oklch(0.33 0.07 255);
+  --primary-foreground: oklch(0.97 0.01 85);
+  --secondary: oklch(0.94 0.012 85);
+  --secondary-foreground: var(--foreground);
+  --accent: oklch(0.93 0.02 85);
+  --accent-foreground: var(--foreground);
+  --live: oklch(0.7 0.14 70);
+  --cleaned: oklch(0.55 0.08 160);
+  --destructive: oklch(0.55 0.18 28);
+}
+
+[data-theme="dark"] {
+  --background: oklch(0.19 0.008 75);
+  --foreground: oklch(0.93 0.012 85);
+  --sidebar: oklch(0.165 0.008 75);
+  --card: oklch(0.215 0.009 75);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.24 0.01 75);
+  --popover-foreground: var(--foreground);
+  --muted: oklch(0.26 0.01 75);
+  --muted-foreground: oklch(0.68 0.015 80);
+  --border: oklch(0.3 0.01 75);
+  --input: oklch(0.34 0.012 75);
+  --ring: oklch(0.72 0.09 255);
+  --primary: oklch(0.8 0.07 255);
+  --primary-foreground: oklch(0.2 0.02 255);
+  --secondary: oklch(0.27 0.01 75);
+  --secondary-foreground: var(--foreground);
+  --accent: oklch(0.29 0.012 75);
+  --accent-foreground: var(--foreground);
+  --live: oklch(0.78 0.13 75);
+  --cleaned: oklch(0.72 0.09 160);
+  --destructive: oklch(0.65 0.17 28);
+}
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Charter", "Bitstream Charter",
+    "Source Serif Pro", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, monospace;
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-live: var(--live);
+  --color-cleaned: var(--cleaned);
+  --color-destructive: var(--destructive);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "kern", "liga";
+  }
+  :root {
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+}
+
+/* ------------------------------------------------------------ live words
+   doc 06 §2.6: provisional words greyed (opacity ~0.58), stable words in ink,
+   150–200 ms fade on the words that changed only. Unchanged words keep their
+   React key, so only new or changed words mount and run `ta-fade-in`. */
+
+.ta-word {
+  transition:
+    opacity 180ms ease-out,
+    color 180ms ease-out;
+}
+.ta-word-text {
+  animation: ta-fade-in 180ms ease-out;
+}
+.ta-word[data-kind="provisional"] {
+  opacity: 0.58;
+}
+.ta-word[data-kind="inserted"] .ta-word-text {
+  color: var(--cleaned);
+}
+.ta-word[data-kind="deleted"] .ta-word-text {
+  text-decoration: line-through;
+  text-decoration-color: var(--destructive);
+  color: var(--muted-foreground);
+}
+/* "Show corrections": the struck words stay a moment, then fade out. */
+.ta-word[data-kind="deleted"][data-ephemeral] {
+  animation: ta-strike-out 2600ms ease-in forwards;
+}
+
+@keyframes ta-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ta-strike-out {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  99% {
+    opacity: 0;
+    font-size: inherit;
+  }
+  100% {
+    opacity: 0;
+    font-size: 0;
+  }
+}
+
+.ta-live-dot {
+  animation: ta-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ta-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* "Reduce animations" (defaults to prefers-reduced-motion). Struck words stay. */
+[data-reduce-motion] .ta-word,
+[data-reduce-motion] .ta-word-text,
+[data-reduce-motion] .ta-live-dot {
+  animation: none !important;
+  transition: none !important;
+}

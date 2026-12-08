@@ -1,0 +1,1534 @@
+{
+  "title": "Dictée simulée : code-switching et auto-correction",
+  "description": "Rejoue des événements SegmentUpdated (provisoire → stable → final → nettoyé → scellé). Le champ after indique quelle durée de LiveParams précède l'événement.",
+  "steps": [
+    {
+      "after": "speech",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 1,
+          "rev": 0,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "euh",
+              "t0": 0.4,
+              "t1": 0.7,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "on",
+              "t0": 0.74,
+              "t1": 1.04,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "doit",
+              "t0": 1.08,
+              "t1": 1.38,
+              "confidence": 0.88,
+              "lang": "fr"
+            }
+          ],
+          "stable_len": 0,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 1,
+          "rev": 1,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "euh",
+              "t0": 0.4,
+              "t1": 0.7,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "on",
+              "t0": 0.74,
+              "t1": 1.04,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "doit",
+              "t0": 1.08,
+              "t1": 1.38,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "pouche",
+              "t0": 1.42,
+              "t1": 1.72,
+              "confidence": 0.42,
+              "lang": null
+            }
+          ],
+          "stable_len": 2,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 1,
+          "rev": 2,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "euh",
+              "t0": 0.4,
+              "t1": 0.7,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "on",
+              "t0": 0.74,
+              "t1": 1.04,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "doit",
+              "t0": 1.08,
+              "t1": 1.38,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "push",
+              "t0": 1.42,
+              "t1": 1.72,
+              "confidence": 0.95,
+              "lang": "en"
+            },
+            {
+              "text": "la",
+              "t0": 1.76,
+              "t1": 2.06,
+              "confidence": 0.9,
+              "lang": "fr"
+            },
+            {
+              "text": "fit",
+              "t0": 2.1,
+              "t1": 2.4,
+              "confidence": 0.42,
+              "lang": null
+            }
+          ],
+          "stable_len": 4,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 1,
+          "rev": 0,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "euh",
+              "t0": 0.4,
+              "t1": 0.7,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "on",
+              "t0": 0.74,
+              "t1": 1.04,
+              "confidence": 0.93,
+              "lang": "fr"
+            }
+          ],
+          "stable_len": 0,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 1,
+          "rev": 3,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "euh",
+              "t0": 0.4,
+              "t1": 0.7,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "on",
+              "t0": 0.74,
+              "t1": 1.04,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "doit",
+              "t0": 1.08,
+              "t1": 1.38,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "push",
+              "t0": 1.42,
+              "t1": 1.72,
+              "confidence": 0.95,
+              "lang": "en"
+            },
+            {
+              "text": "la",
+              "t0": 1.76,
+              "t1": 2.06,
+              "confidence": 0.9,
+              "lang": "fr"
+            },
+            {
+              "text": "feature",
+              "t0": 2.1,
+              "t1": 2.4,
+              "confidence": 0.97,
+              "lang": "en"
+            },
+            {
+              "text": "avant",
+              "t0": 2.44,
+              "t1": 2.74,
+              "confidence": 0.92,
+              "lang": "fr"
+            }
+          ],
+          "stable_len": 6,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 1,
+          "rev": 4,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "euh",
+              "t0": 0.4,
+              "t1": 0.7,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "on",
+              "t0": 0.74,
+              "t1": 1.04,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "doit",
+              "t0": 1.08,
+              "t1": 1.38,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "push",
+              "t0": 1.42,
+              "t1": 1.72,
+              "confidence": 0.95,
+              "lang": "en"
+            },
+            {
+              "text": "la",
+              "t0": 1.76,
+              "t1": 2.06,
+              "confidence": 0.9,
+              "lang": "fr"
+            },
+            {
+              "text": "feature",
+              "t0": 2.1,
+              "t1": 2.4,
+              "confidence": 0.97,
+              "lang": "en"
+            },
+            {
+              "text": "avant",
+              "t0": 2.44,
+              "t1": 2.74,
+              "confidence": 0.92,
+              "lang": "fr"
+            },
+            {
+              "text": "la",
+              "t0": 2.78,
+              "t1": 3.08,
+              "confidence": 0.87,
+              "lang": "fr"
+            },
+            {
+              "text": "deadline",
+              "t0": 3.12,
+              "t1": 3.42,
+              "confidence": 0.94,
+              "lang": "en"
+            }
+          ],
+          "stable_len": 7,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "finalization",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 1,
+          "rev": 5,
+          "state": "final",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "Euh",
+              "t0": 0.4,
+              "t1": 0.7,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": ",",
+              "t0": 0.74,
+              "t1": 0.74,
+              "confidence": null,
+              "lang": null
+            },
+            {
+              "text": "on",
+              "t0": 0.74,
+              "t1": 1.04,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "doit",
+              "t0": 1.08,
+              "t1": 1.38,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "push",
+              "t0": 1.42,
+              "t1": 1.72,
+              "confidence": 0.9,
+              "lang": "en"
+            },
+            {
+              "text": "la",
+              "t0": 1.76,
+              "t1": 2.06,
+              "confidence": 0.97,
+              "lang": "fr"
+            },
+            {
+              "text": "feature",
+              "t0": 2.1,
+              "t1": 2.4,
+              "confidence": 0.92,
+              "lang": "en"
+            },
+            {
+              "text": "avant",
+              "t0": 2.44,
+              "t1": 2.74,
+              "confidence": 0.87,
+              "lang": "fr"
+            },
+            {
+              "text": "la",
+              "t0": 2.78,
+              "t1": 3.08,
+              "confidence": 0.94,
+              "lang": "fr"
+            },
+            {
+              "text": "deadline",
+              "t0": 3.12,
+              "t1": 3.42,
+              "confidence": 0.89,
+              "lang": "en"
+            },
+            {
+              "text": ".",
+              "t0": 3.46,
+              "t1": 3.46,
+              "confidence": null,
+              "lang": null
+            }
+          ],
+          "stable_len": 11,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "cleaning",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 1,
+          "rev": 6,
+          "state": "cleaned",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "Euh",
+              "t0": 0.4,
+              "t1": 0.7,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": ",",
+              "t0": 0.74,
+              "t1": 0.74,
+              "confidence": null,
+              "lang": null
+            },
+            {
+              "text": "on",
+              "t0": 0.74,
+              "t1": 1.04,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "doit",
+              "t0": 1.08,
+              "t1": 1.38,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "push",
+              "t0": 1.42,
+              "t1": 1.72,
+              "confidence": 0.9,
+              "lang": "en"
+            },
+            {
+              "text": "la",
+              "t0": 1.76,
+              "t1": 2.06,
+              "confidence": 0.97,
+              "lang": "fr"
+            },
+            {
+              "text": "feature",
+              "t0": 2.1,
+              "t1": 2.4,
+              "confidence": 0.92,
+              "lang": "en"
+            },
+            {
+              "text": "avant",
+              "t0": 2.44,
+              "t1": 2.74,
+              "confidence": 0.87,
+              "lang": "fr"
+            },
+            {
+              "text": "la",
+              "t0": 2.78,
+              "t1": 3.08,
+              "confidence": 0.94,
+              "lang": "fr"
+            },
+            {
+              "text": "deadline",
+              "t0": 3.12,
+              "t1": 3.42,
+              "confidence": 0.89,
+              "lang": "en"
+            },
+            {
+              "text": ".",
+              "t0": 3.46,
+              "t1": 3.46,
+              "confidence": null,
+              "lang": null
+            }
+          ],
+          "stable_len": 11,
+          "edits": [
+            {
+              "op": "replace",
+              "with": [
+                "On"
+              ],
+              "span": {
+                "start": 0,
+                "end": 3
+              },
+              "reason": "filler"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after": "speech",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 2,
+          "rev": 0,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "rendez-vous",
+              "t0": 4.2,
+              "t1": 4.5,
+              "confidence": 0.86,
+              "lang": "fr"
+            }
+          ],
+          "stable_len": 0,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 2,
+          "rev": 1,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "rendez-vous",
+              "t0": 4.2,
+              "t1": 4.5,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "lundi",
+              "t0": 4.54,
+              "t1": 4.84,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "non",
+              "t0": 4.88,
+              "t1": 5.18,
+              "confidence": 0.88,
+              "lang": "fr"
+            }
+          ],
+          "stable_len": 1,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 2,
+          "rev": 2,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "rendez-vous",
+              "t0": 4.2,
+              "t1": 4.5,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "lundi",
+              "t0": 4.54,
+              "t1": 4.84,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "non",
+              "t0": 4.88,
+              "t1": 5.18,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "pardon",
+              "t0": 5.22,
+              "t1": 5.52,
+              "confidence": 0.95,
+              "lang": "fr"
+            }
+          ],
+          "stable_len": 3,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 2,
+          "rev": 3,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "rendez-vous",
+              "t0": 4.2,
+              "t1": 4.5,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "lundi",
+              "t0": 4.54,
+              "t1": 4.84,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "non",
+              "t0": 4.88,
+              "t1": 5.18,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "pardon",
+              "t0": 5.22,
+              "t1": 5.52,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "mardi",
+              "t0": 5.56,
+              "t1": 5.86,
+              "confidence": 0.9,
+              "lang": "fr"
+            }
+          ],
+          "stable_len": 4,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "finalization",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 2,
+          "rev": 4,
+          "state": "final",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "Rendez-vous",
+              "t0": 4.2,
+              "t1": 4.5,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "lundi",
+              "t0": 4.54,
+              "t1": 4.84,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": ",",
+              "t0": 4.88,
+              "t1": 4.88,
+              "confidence": null,
+              "lang": null
+            },
+            {
+              "text": "non",
+              "t0": 4.88,
+              "t1": 5.18,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "pardon",
+              "t0": 5.22,
+              "t1": 5.52,
+              "confidence": 0.9,
+              "lang": "fr"
+            },
+            {
+              "text": ",",
+              "t0": 5.56,
+              "t1": 5.56,
+              "confidence": null,
+              "lang": null
+            },
+            {
+              "text": "mardi",
+              "t0": 5.56,
+              "t1": 5.86,
+              "confidence": 0.92,
+              "lang": "fr"
+            },
+            {
+              "text": "à",
+              "t0": 5.9,
+              "t1": 6.2,
+              "confidence": 0.87,
+              "lang": "fr"
+            },
+            {
+              "text": "dix",
+              "t0": 6.24,
+              "t1": 6.54,
+              "confidence": 0.94,
+              "lang": "fr"
+            },
+            {
+              "text": "heures",
+              "t0": 6.58,
+              "t1": 6.88,
+              "confidence": 0.89,
+              "lang": "fr"
+            },
+            {
+              "text": ".",
+              "t0": 6.92,
+              "t1": 6.92,
+              "confidence": null,
+              "lang": null
+            }
+          ],
+          "stable_len": 11,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "cleaning",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 2,
+          "rev": 5,
+          "state": "cleaned",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "Rendez-vous",
+              "t0": 4.2,
+              "t1": 4.5,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "lundi",
+              "t0": 4.54,
+              "t1": 4.84,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": ",",
+              "t0": 4.88,
+              "t1": 4.88,
+              "confidence": null,
+              "lang": null
+            },
+            {
+              "text": "non",
+              "t0": 4.88,
+              "t1": 5.18,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "pardon",
+              "t0": 5.22,
+              "t1": 5.52,
+              "confidence": 0.9,
+              "lang": "fr"
+            },
+            {
+              "text": ",",
+              "t0": 5.56,
+              "t1": 5.56,
+              "confidence": null,
+              "lang": null
+            },
+            {
+              "text": "mardi",
+              "t0": 5.56,
+              "t1": 5.86,
+              "confidence": 0.92,
+              "lang": "fr"
+            },
+            {
+              "text": "à",
+              "t0": 5.9,
+              "t1": 6.2,
+              "confidence": 0.87,
+              "lang": "fr"
+            },
+            {
+              "text": "dix",
+              "t0": 6.24,
+              "t1": 6.54,
+              "confidence": 0.94,
+              "lang": "fr"
+            },
+            {
+              "text": "heures",
+              "t0": 6.58,
+              "t1": 6.88,
+              "confidence": 0.89,
+              "lang": "fr"
+            },
+            {
+              "text": ".",
+              "t0": 6.92,
+              "t1": 6.92,
+              "confidence": null,
+              "lang": null
+            }
+          ],
+          "stable_len": 11,
+          "edits": [
+            {
+              "op": "delete",
+              "span": {
+                "start": 1,
+                "end": 6
+              },
+              "reason": "self_repair"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after": "seal",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 1,
+          "rev": 7,
+          "state": "sealed",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "Euh",
+              "t0": 0.4,
+              "t1": 0.7,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": ",",
+              "t0": 0.74,
+              "t1": 0.74,
+              "confidence": null,
+              "lang": null
+            },
+            {
+              "text": "on",
+              "t0": 0.74,
+              "t1": 1.04,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "doit",
+              "t0": 1.08,
+              "t1": 1.38,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "push",
+              "t0": 1.42,
+              "t1": 1.72,
+              "confidence": 0.9,
+              "lang": "en"
+            },
+            {
+              "text": "la",
+              "t0": 1.76,
+              "t1": 2.06,
+              "confidence": 0.97,
+              "lang": "fr"
+            },
+            {
+              "text": "feature",
+              "t0": 2.1,
+              "t1": 2.4,
+              "confidence": 0.92,
+              "lang": "en"
+            },
+            {
+              "text": "avant",
+              "t0": 2.44,
+              "t1": 2.74,
+              "confidence": 0.87,
+              "lang": "fr"
+            },
+            {
+              "text": "la",
+              "t0": 2.78,
+              "t1": 3.08,
+              "confidence": 0.94,
+              "lang": "fr"
+            },
+            {
+              "text": "deadline",
+              "t0": 3.12,
+              "t1": 3.42,
+              "confidence": 0.89,
+              "lang": "en"
+            },
+            {
+              "text": ".",
+              "t0": 3.46,
+              "t1": 3.46,
+              "confidence": null,
+              "lang": null
+            }
+          ],
+          "stable_len": 11,
+          "edits": [
+            {
+              "op": "replace",
+              "with": [
+                "On"
+              ],
+              "span": {
+                "start": 0,
+                "end": 3
+              },
+              "reason": "filler"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after": "speech",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 3,
+          "rev": 0,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "je",
+              "t0": 8.6,
+              "t1": 8.9,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "je",
+              "t0": 8.94,
+              "t1": 9.24,
+              "confidence": 0.93,
+              "lang": "fr"
+            }
+          ],
+          "stable_len": 0,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 3,
+          "rev": 1,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "je",
+              "t0": 8.6,
+              "t1": 8.9,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "je",
+              "t0": 8.94,
+              "t1": 9.24,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "pense",
+              "t0": 9.28,
+              "t1": 9.58,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "qu'on",
+              "t0": 9.62,
+              "t1": 9.92,
+              "confidence": 0.95,
+              "lang": "fr"
+            }
+          ],
+          "stable_len": 2,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 3,
+          "rev": 2,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "je",
+              "t0": 8.6,
+              "t1": 8.9,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "je",
+              "t0": 8.94,
+              "t1": 9.24,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "pense",
+              "t0": 9.28,
+              "t1": 9.58,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "qu'on",
+              "t0": 9.62,
+              "t1": 9.92,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "peut",
+              "t0": 9.96,
+              "t1": 10.26,
+              "confidence": 0.9,
+              "lang": "fr"
+            },
+            {
+              "text": "merger",
+              "t0": 10.3,
+              "t1": 10.6,
+              "confidence": 0.97,
+              "lang": "en"
+            }
+          ],
+          "stable_len": 4,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "chunk",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 3,
+          "rev": 3,
+          "state": "provisional",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "je",
+              "t0": 8.6,
+              "t1": 8.9,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "je",
+              "t0": 8.94,
+              "t1": 9.24,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "pense",
+              "t0": 9.28,
+              "t1": 9.58,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "qu'on",
+              "t0": 9.62,
+              "t1": 9.92,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "peut",
+              "t0": 9.96,
+              "t1": 10.26,
+              "confidence": 0.9,
+              "lang": "fr"
+            },
+            {
+              "text": "merger",
+              "t0": 10.3,
+              "t1": 10.6,
+              "confidence": 0.97,
+              "lang": "en"
+            },
+            {
+              "text": "la",
+              "t0": 10.64,
+              "t1": 10.94,
+              "confidence": 0.92,
+              "lang": "fr"
+            },
+            {
+              "text": "PR",
+              "t0": 10.98,
+              "t1": 11.28,
+              "confidence": 0.87,
+              "lang": "en"
+            },
+            {
+              "text": "ce",
+              "t0": 11.32,
+              "t1": 11.62,
+              "confidence": 0.94,
+              "lang": "fr"
+            },
+            {
+              "text": "soir",
+              "t0": 11.66,
+              "t1": 11.96,
+              "confidence": 0.89,
+              "lang": "fr"
+            }
+          ],
+          "stable_len": 6,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "finalization",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 3,
+          "rev": 4,
+          "state": "final",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "Je",
+              "t0": 8.6,
+              "t1": 8.9,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "je",
+              "t0": 8.94,
+              "t1": 9.24,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "pense",
+              "t0": 9.28,
+              "t1": 9.58,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "qu'on",
+              "t0": 9.62,
+              "t1": 9.92,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "peut",
+              "t0": 9.96,
+              "t1": 10.26,
+              "confidence": 0.9,
+              "lang": "fr"
+            },
+            {
+              "text": "merger",
+              "t0": 10.3,
+              "t1": 10.6,
+              "confidence": 0.97,
+              "lang": "en"
+            },
+            {
+              "text": "la",
+              "t0": 10.64,
+              "t1": 10.94,
+              "confidence": 0.92,
+              "lang": "fr"
+            },
+            {
+              "text": "PR",
+              "t0": 10.98,
+              "t1": 11.28,
+              "confidence": 0.87,
+              "lang": "en"
+            },
+            {
+              "text": "ce",
+              "t0": 11.32,
+              "t1": 11.62,
+              "confidence": 0.94,
+              "lang": "fr"
+            },
+            {
+              "text": "soir",
+              "t0": 11.66,
+              "t1": 11.96,
+              "confidence": 0.89,
+              "lang": "fr"
+            },
+            {
+              "text": ".",
+              "t0": 12,
+              "t1": 12,
+              "confidence": null,
+              "lang": null
+            }
+          ],
+          "stable_len": 11,
+          "edits": []
+        }
+      }
+    },
+    {
+      "after": "cleaning",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 3,
+          "rev": 5,
+          "state": "cleaned",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "Je",
+              "t0": 8.6,
+              "t1": 8.9,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "je",
+              "t0": 8.94,
+              "t1": 9.24,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": "pense",
+              "t0": 9.28,
+              "t1": 9.58,
+              "confidence": 0.88,
+              "lang": "fr"
+            },
+            {
+              "text": "qu'on",
+              "t0": 9.62,
+              "t1": 9.92,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "peut",
+              "t0": 9.96,
+              "t1": 10.26,
+              "confidence": 0.9,
+              "lang": "fr"
+            },
+            {
+              "text": "merger",
+              "t0": 10.3,
+              "t1": 10.6,
+              "confidence": 0.97,
+              "lang": "en"
+            },
+            {
+              "text": "la",
+              "t0": 10.64,
+              "t1": 10.94,
+              "confidence": 0.92,
+              "lang": "fr"
+            },
+            {
+              "text": "PR",
+              "t0": 10.98,
+              "t1": 11.28,
+              "confidence": 0.87,
+              "lang": "en"
+            },
+            {
+              "text": "ce",
+              "t0": 11.32,
+              "t1": 11.62,
+              "confidence": 0.94,
+              "lang": "fr"
+            },
+            {
+              "text": "soir",
+              "t0": 11.66,
+              "t1": 11.96,
+              "confidence": 0.89,
+              "lang": "fr"
+            },
+            {
+              "text": ".",
+              "t0": 12,
+              "t1": 12,
+              "confidence": null,
+              "lang": null
+            }
+          ],
+          "stable_len": 11,
+          "edits": [
+            {
+              "op": "replace",
+              "with": [
+                "Je"
+              ],
+              "span": {
+                "start": 0,
+                "end": 2
+              },
+              "reason": "repetition"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "after": "seal",
+      "event": {
+        "type": "segment_updated",
+        "job_id": "demo-dictation",
+        "segment": {
+          "id": 2,
+          "rev": 6,
+          "state": "sealed",
+          "track": "mic",
+          "speaker": null,
+          "words": [
+            {
+              "text": "Rendez-vous",
+              "t0": 4.2,
+              "t1": 4.5,
+              "confidence": 0.86,
+              "lang": "fr"
+            },
+            {
+              "text": "lundi",
+              "t0": 4.54,
+              "t1": 4.84,
+              "confidence": 0.93,
+              "lang": "fr"
+            },
+            {
+              "text": ",",
+              "t0": 4.88,
+              "t1": 4.88,
+              "confidence": null,
+              "lang": null
+            },
+            {
+              "text": "non",
+              "t0": 4.88,
+              "t1": 5.18,
+              "confidence": 0.95,
+              "lang": "fr"
+            },
+            {
+              "text": "pardon",
+              "t0": 5.22,
+              "t1": 5.52,
+              "confidence": 0.9,
+              "lang": "fr"
+            },
+            {
+              "text": ",",
+              "t0": 5.56,
+              "t1": 5.56,
+              "confidence": null,
+              "lang": null
+            },
+            {
+              "text": "mardi",
+              "t0": 5.56,
+              "t1": 5.86,
+              "confidence": 0.92,
+              "lang": "fr"
+            },
+            {
+              "text": "à",
+              "t0": 5.9,
+              "t1": 6.2,
+              "confidence": 0.87,
+              "lang": "fr"
+            },
+            {
+              "text": "dix",
+              "t0": 6.24,
+              "t1": 6.54,
+              "confidence": 0.94,
+              "lang": "fr"
+            },
+            {
+              "text": "heures",
+              "t0": 6.58,
+              "t1": 6.88,
+              "confidence": 0.89,
+              "lang": "fr"
+            },
+            {
+              "text": ".",
+              "t0": 6.92,
+              "t1": 6.92,
+              "confidence": null,
+              "lang": null
+            }
+          ],
+          "stable_len": 11,
+          "edits": [
+            {
+              "op": "delete",
+              "span": {
+                "start": 1,
+                "end": 6
+              },
+              "reason": "self_repair"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,14 +1,114 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
+use ta_core::latency::LiveParams;
+
+/// Live parameters for a position of the latency slider (`0` = Instant,
+/// `0.5` = Balanced, `1` = Accurate). The UI shows them next to the slider.
 #[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
+fn live_params(slider: f32) -> LiveParams {
+    LiveParams::from_slider(slider)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
+        .invoke_handler(tauri::generate_handler![live_params])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    //! The front-end JSON files must be exactly what ta-core produces: every
+    //! value is deserialised into its Rust type, serialised again and compared.
+
+    use serde::Serialize;
+    use serde::de::DeserializeOwned;
+    use serde_json::Value;
+    use ta_core::edit::{Edit, validate_edits};
+    use ta_core::job::{JobEvent, JobRequest};
+    use ta_core::lang::{Lang, LanguageProfile};
+    use ta_core::latency::{LatencyPreset, LiveParams};
+    use ta_core::transcript::{Segment, Transcript};
+
+    use super::live_params;
+
+    const FIXTURES: &str = include_str!("../../src/fixtures/core.json");
+    const SCENARIO: &str = include_str!("../../src/scenarios/dictation-demo.json");
+
+    /// JavaScript writes `1.0` as `1`: compare every number as an `f64`.
+    fn normalize_numbers(value: &Value) -> Value {
+        match value {
+            Value::Number(n) => Value::from(n.as_f64().unwrap()),
+            Value::Array(items) => Value::Array(items.iter().map(normalize_numbers).collect()),
+            Value::Object(map) => Value::Object(
+                map.iter()
+                    .map(|(k, v)| (k.clone(), normalize_numbers(v)))
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    }
+
+    fn round_trip<T: Serialize + DeserializeOwned>(value: &Value) -> T {
+        let typed: T = serde_json::from_value(value.clone())
+            .unwrap_or_else(|e| panic!("{value} does not match the Rust type: {e}"));
+        // Through a string so that f32 values are printed the way Rust prints them.
+        let back: Value = serde_json::from_str(&serde_json::to_string(&typed).unwrap()).unwrap();
+        assert_eq!(
+            normalize_numbers(&back),
+            normalize_numbers(value),
+            "JSON shape differs from what Rust produces"
+        );
+        typed
+    }
+
+    fn each<T: Serialize + DeserializeOwned>(fixtures: &Value, key: &str) -> Vec<T> {
+        fixtures[key]
+            .as_array()
+            .unwrap_or_else(|| panic!("missing array {key}"))
+            .iter()
+            .map(round_trip)
+            .collect()
+    }
+
+    fn check_segment(segment: &Segment) {
+        validate_edits(&segment.words, &segment.edits, &[])
+            .unwrap_or_else(|e| panic!("segment {} rev {}: {e}", segment.id, segment.rev));
+        assert!(segment.stable_len <= segment.words.len());
+    }
+
+    #[test]
+    fn fixtures_match_ta_core_json() {
+        let f: Value = serde_json::from_str(FIXTURES).unwrap();
+        each::<Edit>(&f, "edits");
+        each::<LanguageProfile>(&f, "language_profiles");
+        each::<Lang>(&f, "langs");
+        each::<LatencyPreset>(&f, "latency_presets");
+        each::<JobRequest>(&f, "job_requests");
+        each::<JobEvent>(&f, "job_events");
+        check_segment(&round_trip::<Segment>(&f["segment"]));
+        round_trip::<Transcript>(&f["transcript"]);
+    }
+
+    #[test]
+    fn live_params_fixtures_match_from_slider() {
+        let f: Value = serde_json::from_str(FIXTURES).unwrap();
+        for case in f["live_params_by_slider"].as_array().unwrap() {
+            let slider = case["slider"].as_f64().unwrap() as f32;
+            let params: LiveParams = round_trip(&case["params"]);
+            assert_eq!(live_params(slider), params, "slider {slider}");
+        }
+    }
+
+    #[test]
+    fn demo_scenario_is_made_of_valid_job_events() {
+        let s: Value = serde_json::from_str(SCENARIO).unwrap();
+        let steps = s["steps"].as_array().unwrap();
+        assert!(!steps.is_empty());
+        for step in steps {
+            if let JobEvent::SegmentUpdated { segment, .. } = round_trip(&step["event"]) {
+                check_segment(&segment);
+            }
+        }
+    }
 }
