@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Éditions prédites par la passe de nettoyage — une ligne JSONL par énoncé",
+  "description": "Éditions produites par les règles ou le LLM (passe 3), au format ta-core, indices relatifs aux 'words' de la référence portant le même id. Un énoncé absent du fichier compte comme « aucune édition ».",
+  "type": "object",
+  "required": ["id", "edits"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "edits": {
+      "type": "array",
+      "items": { "$ref": "reference.schema.json#/$defs/edit" }
+    }
+  },
+  "additionalProperties": true
+}

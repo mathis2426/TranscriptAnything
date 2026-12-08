@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tabench"
+version = "0.1.0"
+description = "Transcript Anything benchmark tooling: WER, code-switching, live, cleaning and DER metrics (dev only, not shipped)."
+requires-python = ">=3.11"
+# No runtime dependency on purpose: standard library only.
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+tabench = "tabench.cli:main"
+
+[tool.setuptools]
+packages = ["tabench"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Frozen dataclasses: safe as default arguments.
+extend-immutable-calls = ["tabench.wer.NormOptions", "tabench.codeswitch.DriftParams"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["tabench"]
+
+[tool.mypy]
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

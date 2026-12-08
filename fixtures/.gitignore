@@ -1,0 +1,11 @@
+# Audio is never versioned (speakers' voices, size). See README.md §1.
+*.wav
+*.flac
+*.mp3
+*.m4a
+*.opus
+*.ogg
+*.webm
+*.mp4
+# Signed consent forms stay outside the repository.
+consent/

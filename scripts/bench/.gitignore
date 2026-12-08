@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+# Benchmark outputs (engine hypotheses, metric JSON); copy reports into spike write-ups.
+results/

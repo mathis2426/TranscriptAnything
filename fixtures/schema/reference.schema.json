@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Référence annotée — une ligne JSONL par énoncé",
+  "description": "Transcription de référence d'un énoncé, annotée avec la langue de chaque mot (code-switching FR/EN) et, pour le jeu d'auto-corrections, les éditions de nettoyage attendues au format ta-core (crates/ta-core/src/edit.rs). Les indices des éditions portent sur la liste 'words' telle qu'écrite (non normalisée).",
+  "type": "object",
+  "required": ["id"],
+  "anyOf": [{ "required": ["words"] }, { "required": ["text"] }],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z]+_[0-9]{4}(_[0-9]{3})?$",
+      "description": "Identifiant <domaine>_<NNNN>[_<MMM>] : cs (code-switching), sr (auto-corrections), mtg (réunion), dic (dictée), yt (YouTube) ; suffixe _MMM = numéro d'énoncé dans un enregistrement long."
+    },
+    "audio": {
+      "type": "string",
+      "description": "Chemin de l'audio relatif à fixtures/ (ex. audio/codeswitch/cs_0001.wav). Non versionné."
+    },
+    "t0": { "type": "number", "minimum": 0, "description": "Début de l'énoncé dans l'audio (s)." },
+    "t1": { "type": "number", "minimum": 0, "description": "Fin de l'énoncé dans l'audio (s)." },
+    "category": {
+      "type": "string",
+      "enum": [
+        "cs_insertion",
+        "cs_inter_sentence",
+        "mono_fr",
+        "mono_en",
+        "self_repair",
+        "counter_example",
+        "meeting",
+        "dictation",
+        "youtube"
+      ],
+      "description": "cs_insertion : FR avec insertions EN (50 % du corpus code-switching) ; cs_inter_sentence : bascules entre phrases (20 %) ; mono_fr / mono_en : témoins monolingues (15 % + 15 %)."
+    },
+    "speaker": { "type": "string", "description": "Pseudonyme du locuteur (spk_a, spk_b…), jamais le nom réel." },
+    "style": { "type": "string", "enum": ["read", "spontaneous"] },
+    "condition": {
+      "type": "object",
+      "description": "Conditions d'enregistrement.",
+      "properties": {
+        "mic": { "type": "string", "examples": ["laptop", "headset", "phone"] },
+        "noise": { "type": "string", "examples": ["quiet", "office", "cafe", "street"] }
+      },
+      "additionalProperties": true
+    },
+    "words": {
+      "type": "array",
+      "description": "Mots de la référence dans l'ordre, avec ponctuation détachée ou absente.",
+      "items": {
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          { "$ref": "#/$defs/word" }
+        ]
+      }
+    },
+    "text": {
+      "type": "string",
+      "description": "Alternative à 'words' quand la langue par mot n'est pas annotée (WER simple uniquement)."
+    },
+    "edits": {
+      "type": "array",
+      "description": "Éditions de nettoyage attendues (jeu d'auto-corrections).",
+      "items": { "$ref": "#/$defs/edit" }
+    },
+    "counter_example": {
+      "type": "boolean",
+      "description": "Contre-exemple : contient un marqueur apparent (« je ne veux pas », « I actually enjoyed it ») mais rien ne doit être supprimé."
+    },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "word": {
+      "type": "object",
+      "required": ["text", "lang"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "lang": {
+          "type": "string",
+          "enum": ["fr", "en", "other"],
+          "description": "Langue du mot. other : nom propre, sigle, nombre, autre langue (ignoré pour les bascules)."
+        },
+        "francized": {
+          "type": "boolean",
+          "description": "Verbe ou mot anglais francisé (« pusher », « merger ») : annoté fr, marqué ici."
+        },
+        "t0": { "type": "number", "minimum": 0 },
+        "t1": { "type": "number", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "edit": {
+      "type": "object",
+      "required": ["op", "span", "reason"],
+      "properties": {
+        "op": { "type": "string", "enum": ["delete", "replace"] },
+        "span": {
+          "description": "Intervalle semi-ouvert [start, end) d'indices de mots.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["start", "end"],
+              "properties": {
+                "start": { "type": "integer", "minimum": 0 },
+                "end": { "type": "integer", "minimum": 1 }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "array",
+              "items": { "type": "integer", "minimum": 0 },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["self_repair", "filler", "repetition", "voice_command", "glossary", "other"]
+        },
+        "with": { "type": "array", "items": { "type": "string" } }
+      },
+      "if": { "properties": { "op": { "const": "replace" } } },
+      "then": { "required": ["with"] },
+      "additionalProperties": false
+    }
+  }
+}

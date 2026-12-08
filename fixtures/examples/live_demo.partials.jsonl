@@ -1,0 +1,12 @@
+{"type": "meta", "utt": "lv_0001", "speech_start_ms": 0, "speech_end_ms": 2000}
+{"utt": "lv_0001", "t_ms": 400, "words": ["on"], "stable_len": 0}
+{"utt": "lv_0001", "t_ms": 800, "words": ["on", "doit", "pousser"], "stable_len": 1}
+{"utt": "lv_0001", "t_ms": 1200, "words": ["on", "doit", "push", "la"], "stable_len": 2}
+{"utt": "lv_0001", "t_ms": 1600, "words": ["on", "doit", "push", "la", "fiture"], "stable_len": 4}
+{"utt": "lv_0001", "t_ms": 2600, "words": ["On", "doit", "push", "la", "feature", "avant", "la", "deadline."], "stable_len": 8, "final": true}
+{"type": "meta", "utt": "lv_0002", "speech_start_ms": 3000, "speech_end_ms": 4500}
+{"utt": "lv_0002", "t_ms": 3500, "words": ["rendez-vous"], "stable_len": 0}
+{"utt": "lv_0002", "t_ms": 3900, "words": ["rendez-vous", "lundi"], "stable_len": 1}
+{"utt": "lv_0002", "t_ms": 4300, "words": ["rendez-vous", "lundi", "non"], "stable_len": 2}
+{"utt": "lv_0002", "t_ms": 4700, "words": ["rendez-vous", "mardi"], "stable_len": 1}
+{"utt": "lv_0002", "t_ms": 5200, "words": ["Rendez-vous", "lundi,", "non", "pardon,", "mardi."], "stable_len": 5, "final": true}

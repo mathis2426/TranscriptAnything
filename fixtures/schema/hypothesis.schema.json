@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hypothèse d'un moteur — une ligne JSONL par énoncé",
+  "description": "Sortie (finale) d'un moteur STT pour un énoncé de la référence, appariée par 'id'. Si le moteur fournit une langue par mot, elle est utilisée à la place de l'heuristique pour la détection de dérive.",
+  "type": "object",
+  "required": ["id"],
+  "anyOf": [{ "required": ["words"] }, { "required": ["text"] }],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "text": { "type": "string" },
+    "words": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          {
+            "type": "object",
+            "required": ["text"],
+            "properties": {
+              "text": { "type": "string", "minLength": 1 },
+              "lang": { "type": "string", "enum": ["fr", "en", "other"] },
+              "t0": { "type": "number", "minimum": 0 },
+              "t1": { "type": "number", "minimum": 0 },
+              "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "engine": { "type": "string", "description": "Moteur et réglages (ex. kyutai-stt-1b-en_fr)." },
+    "rtf": { "type": "number", "minimum": 0, "description": "Facteur temps réel mesuré (optionnel)." }
+  },
+  "additionalProperties": true
+}

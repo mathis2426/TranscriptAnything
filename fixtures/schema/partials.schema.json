@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hypothèses partielles horodatées (live) — une ligne JSONL par événement",
+  "description": "Journal d'un passage en live : une ligne 'meta' par énoncé (début et fin de parole) et une ligne par hypothèse partielle émise. t_ms est compté depuis le début de l'enregistrement. La ligne 'final': true est l'hypothèse finale de l'énoncé (passe 2) ; à défaut, la dernière partielle fait office de finale.",
+  "oneOf": [
+    {
+      "title": "Ligne meta",
+      "type": "object",
+      "required": ["type", "utt"],
+      "properties": {
+        "type": { "const": "meta" },
+        "utt": { "type": "string", "minLength": 1 },
+        "speech_start_ms": { "type": "number", "minimum": 0 },
+        "speech_end_ms": { "type": "number", "minimum": 0 },
+        "preset": { "type": "string", "enum": ["instant", "balanced", "accurate"] },
+        "engine": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "Hypothèse partielle",
+      "type": "object",
+      "required": ["t_ms", "words", "stable_len"],
+      "properties": {
+        "type": { "const": "partial" },
+        "utt": { "type": "string", "minLength": 1, "description": "Défaut : \"utt\"." },
+        "t_ms": { "type": "number", "minimum": 0 },
+        "words": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "required": ["text"],
+                "properties": { "text": { "type": "string" } },
+                "additionalProperties": true
+              }
+            ]
+          }
+        },
+        "stable_len": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Nombre de mots de tête annoncés stables (LocalAgreement-2) ; <= longueur de words."
+        },
+        "final": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  ]
+}
