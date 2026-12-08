@@ -93,7 +93,7 @@ jobs:
         run: pnpm --filter desktop build
 
       - name: Unit tests (Vitest)
-        run: pnpm --filter desktop test --if-present
+        run: pnpm --filter desktop test
 
   licenses:
     name: Licenses & advisories (cargo-deny)

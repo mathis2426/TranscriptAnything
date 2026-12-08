@@ -6,6 +6,7 @@ members = ["apps/desktop/src-tauri", "apps/mcp", "crates/*"]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
+license = "MIT"
 repository = "https://github.com/mathis2426/TranscriptAnything"
 
 [workspace.dependencies]

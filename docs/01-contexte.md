@@ -63,7 +63,15 @@ La confidentialité est le principe fondateur, pas une option.
 | Mémoire | Fonctionnel avec 8 Go de RAM (modèles légers), optimal à 16 Go et plus. |
 | Légal | Consentement à l'enregistrement (rappel UI), respect des licences des modèles, YouTube via yt-dlp à l'initiative de l'utilisateur. |
 
-## 7. Questions ouvertes (à trancher avec le porteur de projet)
+## 7. Décisions du porteur (2026-12-08)
+| Question | Décision |
+|---|---|
+| Plateforme prioritaire | **Windows**, puis macOS et Linux |
+| Distribution | **Open source, licence MIT** |
+| Matériel de référence | **PC avec GPU de 8 Go et de 6 Go de VRAM** ; modèles plus légers proposés au choix ; calibrage + débordement RAM/SSD (cf. [doc 07](07-materiel-memoire.md)) |
+| Enrôlement de voix | V2 (proposition par défaut, non contestée) |
+
+## 7 bis. Questions ouvertes initiales (historique)
 
 1. Plateforme prioritaire pour le MVP : macOS (Apple Silicon) ou Windows ?
 2. Modèle de distribution : open-source (licence ?), freemium ou payant ?

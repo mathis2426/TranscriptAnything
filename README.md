@@ -2,7 +2,7 @@
 
 **Transcription audio par IA 100 % locale : vos données ne quittent jamais votre machine.**
 
-Trois modes dans une seule application desktop (macOS, Windows, Linux) :
+Trois modes dans une seule application desktop (Windows en priorité, puis macOS et Linux) :
 
 - 🎙️ **Réunions** : capture micro + audio système (sans bot), identification des locuteurs, chapitres, compte rendu (décisions, actions).
 - ⌨️ **Dictée** : raccourci global, texte inséré dans n'importe quelle application, correction intelligente par LLM local.
@@ -25,6 +25,8 @@ Le tout se connecte à vos outils via **MCP** (Claude Desktop, Cursor…), une *
 | [04 — Plan d'action](docs/04-plan-action.md) | ADR initiaux, phases, jalons, indicateurs |
 | [05 — Orchestration multi-agents](docs/05-orchestration-agents.md) | Rôles des agents, processus, DoD |
 | [06 — Bilingue & live auto-correctif](docs/06-live-bilingue-autocorrection.md) | FR/EN mélangés, transcription live qui se corrige, préréglages de latence |
+| [07 — Matériel & mémoire](docs/07-materiel-memoire.md) | Windows prioritaire, GPU 6-8 Go, calibrage, répartition VRAM → RAM → SSD |
+| [Licences](docs/licences.md) | Registre des licences des modèles et composants |
 
 ## Stack (cible)
 
@@ -59,3 +61,7 @@ cargo deny check                              # licences, avis de sécurité, so
 ```
 
 La CI (`.github/workflows/ci.yml`) exécute ces vérifications sur macOS 14, Windows et Ubuntu 22.04 à chaque pull request. La politique de licences des dépendances Rust est définie dans `deny.toml` : seules les licences permissives sont acceptées.
+
+## Licence
+
+[MIT](LICENSE). Les modèles d'IA ont leurs propres licences : voir [docs/licences.md](docs/licences.md).

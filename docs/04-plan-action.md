@@ -19,6 +19,9 @@
 | ADR-011 | **Jobs lourds dans un process worker** (même binaire, `--worker`) | Un crash FFI ne fait pas tomber l'UI | Moyenne |
 | ADR-013 | **Pipeline live en 3 passes** : provisoire (streaming) → final (batch sur l'énoncé) → nettoyage (règles + LLM) ; **3 préréglages de latence** | Texte rapide **et** précis, qui se corrige en direct | Moyenne |
 | ADR-014 | **Le nettoyage LLM renvoie des éditions (suppressions de spans), jamais du texte libre** ; verbatim toujours conservé | Pas d'hallucination ni de traduction, diff affichable, auditabilité | Élevée |
+| ADR-015 | **Windows x64 plateforme de référence** ; GPU via CUDA (NVIDIA) ou Vulkan, repli CPU ; installeur Windows de test produit par la CI | Décision du porteur ; machines de test réelles sous Windows | Moyenne |
+| ADR-016 | **Licence MIT** | Décision du porteur (open source) ; prouve l'absence de fuite de données | Faible |
+| ADR-017 | **Gestionnaire de mémoire VRAM → RAM → SSD + calibrage « Tester mon PC »** ; configurations Léger / Équilibré / Qualité proposées, choix final à l'utilisateur | GPU de 6-8 Go : partage du GPU dans le temps, offload partiel, mmap (doc 07) | Élevée |
 | ADR-012 | **Zéro télémétrie, aucun réseau pendant le traitement** ; test « hors ligne » en CI | Promesse produit | Non négociable |
 
 > Les ADR 003, 005, 006, 013 et 014 seront **confirmés ou amendés par les spikes de la phase 1**.
@@ -47,7 +50,7 @@
 > - ✅ 0.5 outillage de mesure (`scripts/bench`) et protocole du corpus. **Reste à enregistrer le corpus** (`fixtures/README.md`), ce qui demande le porteur.
 > - ✅ 0.6 registre des licences et catalogue de modèles v0.
 > - ✅ Bonus : coquille de l'interface avec vue live simulée.
-> - ⏳ 0.1 questions ouvertes en attente du porteur.
+> - ✅ 0.1 questions tranchées : Windows prioritaire, MIT, GPU 6-8 Go (doc 07).
 
 ---
 
@@ -59,7 +62,7 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 |---|---|---|---|
 | **S1 — Banc STT** | Kyutai stt-1b-en_fr, Nemotron Streaming, Qwen3-ASR, Parakeet v3, Canary, Whisper turbo : WER FR/EN, **code-switching** (dérive, WER aux bascules), RTF, latence, RAM, sur CPU / Apple / NVIDIA | WER FR < 10 % ; **0 dérive** ; WER aux bascules < 15 % ; dictée < 1 s | Agent ML |
 | **S2 — Capture audio système** | Capture micro + système sur macOS (process taps / ScreenCaptureKit), Windows (WASAPI loopback) et Linux (PipeWire) | 30 min d'appel visio enregistrées en 2 pistes synchronisées sur chaque OS | Agent Audio |
-| **S3 — LLM local** | llama-server en sidecar : démarrage, JSON contraint, résumé map-reduce d'une réunion d'1 h, latence de correction de dictée | Résumé valide en JSON ; correction < 700 ms avec un modèle 2-4B | Agent LLM |
+| **S3 — LLM local** | llama-server en sidecar : démarrage, JSON contraint, résumé map-reduce d'une réunion d'1 h, latence de correction de dictée ; **offload GPU/RAM, MoE experts en RAM, mmap SSD sur 6 et 8 Go de VRAM** | Résumé valide en JSON ; correction < 700 ms avec un modèle 2-4B | Agent LLM |
 | **S4 — Diarisation** | sherpa-onnx vs pyannote community-1 : DER sur le corpus, vitesse CPU | DER < 20 % ; > 5× temps réel sur CPU | Agent ML |
 | **S5 — Dictée système** | Raccourci global push-to-talk + injection (presse-papier / enigo) sur 3 OS, Wayland compris | Insertion fiable dans navigateur, VS Code, Word, Slack | Agent Desktop |
 | **S7 — Live auto-correctif** | Prototype du pipeline en 3 passes avec les 3 préréglages ; nettoyage par éditions de spans (JSON GBNF) ; mesure du TTFT, de la finalisation et de l'erasure ; taux de fausses suppressions | Cibles des préréglages tenues ; fausses suppressions < 1 % ; auto-corrections appliquées > 85 % | Agent ML + Agent LLM |
@@ -76,6 +79,7 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | Lot | Contenu | Agent |
 |---|---|---|
 | 2.1 `ta-models` | Catalogue, détection matériel, téléchargement reprenable + sha256, écran « Modèles » | Agent ML |
+| 2.1b Calibrage & mémoire | Écran « Tester mon PC », détection matériel (DXGI/NVML), mini-benchmark, configurations Léger/Équilibré/Qualité, gestionnaire de mémoire (doc 07) | Agent ML + Frontend |
 | 2.2 `ta-media` | Import de fichiers (glisser-déposer), URL YouTube, normalisation audio, sous-titres existants en option | Agent Intégrations |
 | 2.3 `ta-pipeline` + `ta-asr` | Jobs (file d'attente, progression, annulation, process worker), VAD, chunking, transcription horodatée mot à mot | Agent Core |
 | 2.4 `ta-diarize` | Diarisation offline, renommage manuel des locuteurs | Agent ML |
