@@ -1,0 +1,15 @@
+Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'C:\Users\demo\Videos\reunion.mp4':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf61.7.100
+  Duration: 00:01:02.03, start: 0.000000, bitrate: 1205 kb/s
+  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1280x720, 1070 kb/s, 30 fps, 30 tbr, 15360 tbn (default)
+  Stream #0:1[0x2](fra): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 128 kb/s (default)
+Stream mapping:
+  Stream #0:1 -> #0:0 (aac (native) -> pcm_s16le (native))
+Output #0, wav, to 'C:\Users\demo\AppData\Local\Temp\reunion.wav.part':
+  Metadata:
+    ISFT            : Lavf61.7.100
+  Stream #0:0(fra): Audio: pcm_s16le ([1][0][0][0] / 0x0001), 16000 Hz, mono, s16, 256 kb/s (default)

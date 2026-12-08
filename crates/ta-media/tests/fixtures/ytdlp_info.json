@@ -1,0 +1,48 @@
+{
+  "id": "dQw4w9WgXcQ",
+  "title": "Réunion d'équipe — bilan T4",
+  "formats": [
+    {"format_id": "251", "ext": "webm", "acodec": "opus", "vcodec": "none", "abr": 129.5, "filesize": 3437753, "url": "https://rr1---sn.googlevideo.com/videoplayback?expire=1"},
+    {"format_id": "140", "ext": "m4a", "acodec": "mp4a.40.2", "vcodec": "none", "abr": 129.5, "filesize": 3433514, "url": "https://rr1---sn.googlevideo.com/videoplayback?expire=2"}
+  ],
+  "thumbnail": "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+  "description": "Ordre du jour : budget, recrutement, Q&A.",
+  "channel_id": "UCuAXFkgsw1L7xaCfnd5JJOw",
+  "channel": "Demo Channel",
+  "uploader": "Demo Channel",
+  "uploader_id": "@demo",
+  "duration": 212.0,
+  "view_count": 1234,
+  "webpage_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  "original_url": "https://youtu.be/dQw4w9WgXcQ",
+  "language": "fr",
+  "upload_date": "20261201",
+  "is_live": false,
+  "was_live": false,
+  "live_status": "not_live",
+  "chapters": [
+    {"start_time": 0.0, "end_time": 61.5, "title": "Introduction"},
+    {"start_time": 61.5, "end_time": 150.0, "title": "Budget 2027"},
+    {"start_time": 150.0, "end_time": 212.0, "title": "Questions"}
+  ],
+  "subtitles": {
+    "fr": [
+      {"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&lang=fr&fmt=json3", "name": "French"},
+      {"ext": "vtt", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&lang=fr&fmt=vtt", "name": "French"}
+    ],
+    "en": [
+      {"ext": "vtt", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&lang=en&fmt=vtt", "name": "English"}
+    ],
+    "live_chat": [
+      {"ext": "json", "url": "https://www.youtube.com/live_chat_replay", "name": "Live chat"}
+    ]
+  },
+  "automatic_captions": {
+    "fr": [{"ext": "vtt", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&lang=fr&kind=asr", "name": "French (auto)"}],
+    "de-fr": [{"ext": "vtt", "url": "https://www.youtube.com/api/timedtext?v=dQw4w9WgXcQ&tlang=de", "name": "German from French"}]
+  },
+  "_type": "video",
+  "extractor": "youtube",
+  "extractor_key": "Youtube",
+  "_version": {"version": "2026.12.06", "release_git_head": "65bef5dc8cfe1776c4d79da35e439dbdbb13a708", "repository": "yt-dlp/yt-dlp"}
+}
