@@ -1,0 +1,629 @@
+{
+  "$schema": "./catalog.schema.json",
+  "version": 1,
+  "models": [
+    {
+      "id": "kyutai-stt-1b-en_fr",
+      "name": "Kyutai STT 1B (en_fr)",
+      "kind": "asr_streaming",
+      "runtime": "candle",
+      "languages": ["fr", "en"],
+      "code_switching": true,
+      "license": "CC-BY-4.0",
+      "commercial_use": true,
+      "attribution": "Kyutai stt-1b-en_fr © Kyutai — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "kyutai/stt-1b-en_fr-candle",
+        "revision": null,
+        "files": [
+          { "path": "model.safetensors", "sha256": null, "size_bytes": null },
+          { "path": "tokenizer_en_fr_audio_8000.model", "sha256": null, "size_bytes": null },
+          { "path": "mimi-pytorch-e351c8d8@125.safetensors", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 4, "recommended_accel": ["metal", "cuda"] },
+      "profiles": ["fr_en_mixed"],
+      "roles": ["live_pass1", "final_pass2"],
+      "status": "default",
+      "notes": "Bilingue natif FR/EN, streaming avec délai fixe ≈ 0,5 s (ADR-003, doc 06 §2.1). Réservé à Apple Silicon / GPU ; trop lent sur CPU seul (à mesurer en S1). Code Rust (moshi) sous Apache-2.0. Noms de fichiers à confirmer au spike S1."
+    },
+    {
+      "id": "nemotron-3.5-asr-streaming-0.6b",
+      "name": "NVIDIA Nemotron 3.5 ASR Streaming 0.6B",
+      "kind": "asr_streaming",
+      "runtime": "transcribe_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "OpenMDW-1.1",
+      "commercial_use": true,
+      "attribution": "NVIDIA Nemotron 3.5 ASR Streaming 0.6B © NVIDIA Corporation — OpenMDW License 1.1",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": false,
+      "source": {
+        "hf_repo": "handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf",
+        "revision": null,
+        "files": [
+          { "path": "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 2, "recommended_accel": ["cpu", "metal", "cuda", "vulkan"] },
+      "profiles": ["fr_en_mixed", "french", "english"],
+      "roles": ["live_pass1"],
+      "status": "default",
+      "notes": "Streaming cache-aware (morceaux 80-1120 ms), 40 locales (~36 langues), langue forcée (fr-FR, en-US) ou auto. Live du profil mixte sur CPU seul (mode auto), live des profils monolingues (langue verrouillée). Bascules intra-phrase annoncées par NVIDIA mais contestées : à mesurer en S1. Licence OpenMDW-1.1 lue sur des miroirs, carte officielle non consultée (huggingface.co inaccessible). Dépôt GGUF supposé (non trouvé) ; alternative ONNX : onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4."
+    },
+    {
+      "id": "qwen3-asr-1.7b",
+      "name": "Qwen3-ASR 1.7B",
+      "kind": "asr_batch",
+      "runtime": "transcribe_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Qwen3-ASR-1.7B © Alibaba Cloud (Qwen Team) — Apache License 2.0",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": false,
+      "source": {
+        "hf_repo": "handy-computer/Qwen3-ASR-1.7B-gguf",
+        "revision": null,
+        "files": [
+          { "path": "Qwen3-ASR-1.7B-Q8_0.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 6, "recommended_accel": ["cuda", "metal", "vulkan"] },
+      "profiles": ["fr_en_mixed"],
+      "roles": ["final_pass2", "batch"],
+      "status": "default",
+      "notes": "Passe finale du profil FR+EN mélangés (ADR-003). LID intégrée, 52 langues. Plan B du profil « autre » (doc 02) : volontairement absent de ce profil tant que `status` est global, pour ne pas concurrencer Whisper turbo comme défaut (à réévaluer après S1). Apache-2.0 annoncée par le rapport technique (arXiv 2601.21337) et les miroirs ; carte officielle Qwen/Qwen3-ASR-1.7B non consultée. Dépôt GGUF supposé par analogie avec la variante 0.6B."
+    },
+    {
+      "id": "qwen3-asr-0.6b",
+      "name": "Qwen3-ASR 0.6B",
+      "kind": "asr_batch",
+      "runtime": "transcribe_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Qwen3-ASR-0.6B © Alibaba Cloud (Qwen Team) — Apache License 2.0",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": false,
+      "source": {
+        "hf_repo": "handy-computer/Qwen3-ASR-0.6B-gguf",
+        "revision": null,
+        "files": [
+          { "path": "Qwen3-ASR-0.6B-Q8_0.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 3, "recommended_accel": ["cpu", "metal", "cuda", "vulkan"] },
+      "profiles": ["fr_en_mixed"],
+      "roles": ["final_pass2", "batch"],
+      "status": "candidate",
+      "notes": "Variante légère pour la passe 2 du préréglage « Instantané » ou les machines sans GPU. Mêmes réserves de licence que la 1.7B."
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3",
+      "name": "NVIDIA Parakeet TDT 0.6B v3",
+      "kind": "asr_batch",
+      "runtime": "transcribe_cpp",
+      "languages": ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"],
+      "code_switching": false,
+      "license": "CC-BY-4.0",
+      "commercial_use": true,
+      "attribution": "NVIDIA Parakeet TDT 0.6B v3 © NVIDIA Corporation — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) ; converti au format GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": false,
+      "source": {
+        "hf_repo": "handy-computer/parakeet-tdt-0.6b-v3-gguf",
+        "revision": null,
+        "files": [
+          { "path": "parakeet-tdt-0.6b-v3-Q8_0.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 2, "recommended_accel": ["cpu", "metal", "cuda", "vulkan"] },
+      "profiles": ["french", "english"],
+      "roles": ["final_pass2", "batch"],
+      "status": "default",
+      "notes": "Profils monolingues uniquement, avec garde-fou anti-dérive (doc 06 §2.1) : dérive vers l'anglais sur du FR mélangé. Licence : CC-BY-4.0 sur Hugging Face et NGC, mais build.nvidia.com cite la NVIDIA Open Model License (conflit à lever). Alternative runtime : export int8 sherpa-onnx."
+    },
+    {
+      "id": "canary-1b-v2",
+      "name": "NVIDIA Canary 1B v2",
+      "kind": "asr_batch",
+      "runtime": "transcribe_cpp",
+      "languages": ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"],
+      "code_switching": false,
+      "license": "CC-BY-4.0",
+      "commercial_use": true,
+      "attribution": "NVIDIA Canary-1B-v2 © NVIDIA Corporation — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) ; converti au format GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "handy-computer/canary-1b-v2-gguf",
+        "revision": null,
+        "files": [
+          { "path": "canary-1b-v2-Q8_0.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 4, "recommended_accel": ["cuda", "metal", "vulkan"] },
+      "profiles": ["french", "english"],
+      "roles": ["final_pass2", "batch"],
+      "status": "candidate",
+      "notes": "Mode « haute précision » (GPU conseillé). Pas de timestamps mot natifs (aligneur externe)."
+    },
+    {
+      "id": "whisper-large-v3-turbo",
+      "name": "OpenAI Whisper large-v3-turbo",
+      "kind": "asr_batch",
+      "runtime": "whisper_cpp",
+      "languages": ["*"],
+      "code_switching": false,
+      "license": "MIT",
+      "commercial_use": true,
+      "attribution": "Whisper large-v3-turbo © OpenAI — MIT License",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "ggerganov/whisper.cpp",
+        "revision": null,
+        "files": [
+          { "path": "ggml-large-v3-turbo.bin", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 3, "recommended_accel": ["cpu", "metal", "cuda", "vulkan"] },
+      "profiles": ["other", "french", "english"],
+      "roles": ["batch"],
+      "status": "default",
+      "notes": "99 langues : défaut du profil « autre » (pas de live). En FR/EN : langue forcée + prompt bilingue (mode auto = traduction parasite vers l'anglais)."
+    },
+    {
+      "id": "whisper-large-v3",
+      "name": "OpenAI Whisper large-v3",
+      "kind": "asr_batch",
+      "runtime": "whisper_cpp",
+      "languages": ["*"],
+      "code_switching": false,
+      "license": "MIT",
+      "commercial_use": true,
+      "attribution": "Whisper large-v3 © OpenAI — MIT License",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "ggerganov/whisper.cpp",
+        "revision": null,
+        "files": [
+          { "path": "ggml-large-v3.bin", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 5, "recommended_accel": ["cuda", "metal", "vulkan"] },
+      "profiles": ["other"],
+      "roles": ["batch"],
+      "status": "candidate",
+      "notes": "Plus précis mais plus lent que turbo ; GPU 6-10 Go conseillé."
+    },
+    {
+      "id": "silero-vad-v6",
+      "name": "Silero VAD v6",
+      "kind": "vad",
+      "runtime": "sherpa_onnx",
+      "languages": ["*"],
+      "code_switching": null,
+      "license": "MIT",
+      "commercial_use": true,
+      "attribution": "Silero VAD © 2020-present Silero Team — MIT License",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": null,
+        "url": "https://github.com/snakers4/silero-vad",
+        "revision": null,
+        "files": [
+          { "path": "src/silero_vad/data/silero_vad.onnx", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 1, "recommended_accel": ["cpu"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["vad"],
+      "status": "default",
+      "notes": "ADR-004. Petit modèle (~2 Mo) : candidat à l'embarquement dans l'installeur. Fixer un tag v6.x. Des badges « CC BY-NC 4.0 » subsistent sur d'anciennes pages : le LICENSE amont est MIT."
+    },
+    {
+      "id": "pyannote-segmentation-3.0",
+      "name": "pyannote segmentation 3.0 (export ONNX sherpa-onnx)",
+      "kind": "diarization_segmentation",
+      "runtime": "sherpa_onnx",
+      "languages": ["*"],
+      "code_switching": null,
+      "license": "MIT",
+      "commercial_use": true,
+      "attribution": "pyannote/segmentation-3.0 © 2022 CNRS — MIT License",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": null,
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models",
+        "revision": null,
+        "files": [
+          { "path": "sherpa-onnx-pyannote-segmentation-3-0.tar.bz2", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 1, "recommended_accel": ["cpu"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["diarization"],
+      "status": "default",
+      "notes": "ADR-005. Le dépôt amont HF est « gated » (acceptation de conditions), mais la licence MIT autorise la redistribution : sherpa-onnx republie l'export ONNX sans token."
+    },
+    {
+      "id": "wespeaker-voxceleb-resnet34-lm",
+      "name": "WeSpeaker ResNet34-LM (VoxCeleb)",
+      "kind": "speaker_embedding",
+      "runtime": "sherpa_onnx",
+      "languages": ["*"],
+      "code_switching": null,
+      "license": "CC-BY-4.0",
+      "commercial_use": true,
+      "attribution": "WeSpeaker ResNet34-LM (VoxCeleb) © WeNet community — CC BY 4.0 ; entraîné sur VoxCeleb (CC BY 4.0) ; converti en ONNX",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": false,
+      "source": {
+        "hf_repo": null,
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models",
+        "revision": null,
+        "files": [
+          { "path": "wespeaker_en_voxceleb_resnet34_LM.onnx", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 1, "recommended_accel": ["cpu"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["diarization"],
+      "status": "default",
+      "notes": "Même extracteur que pyannote 3.1 / community-1 ; servira aussi à l'enrôlement de voix (V2). WeSpeaker indique que ses poids suivent la licence du jeu de données (VoxCeleb, CC-BY-4.0) ; certains miroirs indiquent Apache-2.0. Nom de fichier à confirmer (le tag de release amont s'écrit bien « recongition »)."
+    },
+    {
+      "id": "3dspeaker-eres2net-base",
+      "name": "3D-Speaker ERes2Net base",
+      "kind": "speaker_embedding",
+      "runtime": "sherpa_onnx",
+      "languages": ["*"],
+      "code_switching": null,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "3D-Speaker ERes2Net © Alibaba DAMO Academy (3D-Speaker) — Apache License 2.0 ; converti en ONNX",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": false,
+      "source": {
+        "hf_repo": null,
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models",
+        "revision": null,
+        "files": [
+          { "path": "3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 1, "recommended_accel": ["cpu"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["diarization"],
+      "status": "candidate",
+      "notes": "Modèle d'exemple de la doc sherpa-onnx. Entraîné sur des données en chinois : vérifier la qualité sur FR/EN (S4). Apache-2.0 déduite du dépôt 3D-Speaker / ModelScope, non confirmée pour ce fichier précis."
+    },
+    {
+      "id": "pyannote-community-1",
+      "name": "pyannote speaker-diarization community-1",
+      "kind": "diarization_segmentation",
+      "runtime": null,
+      "languages": ["*"],
+      "code_switching": null,
+      "license": "CC-BY-4.0",
+      "commercial_use": true,
+      "attribution": "pyannote speaker-diarization-community-1 © pyannoteAI — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "gated": true,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "pyannote/speaker-diarization-community-1",
+        "revision": null,
+        "files": []
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 4, "recommended_accel": ["cuda", "metal"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["diarization"],
+      "status": "candidate",
+      "notes": "Mode « qualité » envisagé (spike S4). Accès gated : connexion HF + acceptation des conditions + token. Aucun runtime Rust officiel : port ONNX à évaluer. Redistribution autorisée par CC-BY mais contourne le gate : revue juridique requise avant tout miroir."
+    },
+    {
+      "id": "diarizen-wavlm-large-s80-md",
+      "name": "DiariZen WavLM-large s80 (md)",
+      "kind": "diarization_segmentation",
+      "runtime": null,
+      "languages": ["*"],
+      "code_switching": null,
+      "license": "CC-BY-NC-4.0",
+      "commercial_use": false,
+      "attribution": "DiariZen © Brno University of Technology (BUT Speech@FIT) — CC BY-NC 4.0",
+      "gated": false,
+      "redistributable": false,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "BUT-FIT/diarizen-wavlm-large-s80-md",
+        "revision": null,
+        "files": []
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 8, "recommended_accel": ["cuda"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["diarization"],
+      "status": "rejected",
+      "notes": "Écarté : poids non commerciaux (code MIT). Référence de benchmark interne uniquement (meilleur DER AMI ≈ 13,9 %), jamais proposé au téléchargement."
+    },
+    {
+      "id": "qwen3.5-2b-q4_k_m",
+      "name": "Qwen3.5 2B (GGUF Q4_K_M)",
+      "kind": "llm",
+      "runtime": "llama_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Qwen3.5-2B © Alibaba Cloud (Qwen Team) — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "unsloth/Qwen3.5-2B-GGUF",
+        "revision": null,
+        "files": [
+          { "path": "Qwen3.5-2B-Q4_K_M.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 8, "recommended_accel": ["cpu", "metal", "cuda", "vulkan"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["cleaning"],
+      "status": "candidate",
+      "notes": "Nettoyage de dictée sur machines 8 Go (préréglage « Instantané »). Dépôt GGUF tiers à confirmer (ou dépôt GGUF officiel Qwen s'il existe)."
+    },
+    {
+      "id": "qwen3.5-4b-q4_k_m",
+      "name": "Qwen3.5 4B (GGUF Q4_K_M)",
+      "kind": "llm",
+      "runtime": "llama_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Qwen3.5-4B © Alibaba Cloud (Qwen Team) — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "unsloth/Qwen3.5-4B-GGUF",
+        "revision": null,
+        "files": [
+          { "path": "Qwen3.5-4B-Q4_K_M.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 8, "recommended_accel": ["cpu", "metal", "cuda", "vulkan"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["cleaning", "summary"],
+      "status": "default",
+      "notes": "Défaut provisoire du nettoyage (préréglage « Équilibré », LLM 3-4B) et du résumé sur 8 Go. À confirmer par S3/S7."
+    },
+    {
+      "id": "qwen3.5-9b-q4_k_m",
+      "name": "Qwen3.5 9B (GGUF Q4_K_M)",
+      "kind": "llm",
+      "runtime": "llama_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Qwen3.5-9B © Alibaba Cloud (Qwen Team) — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "unsloth/Qwen3.5-9B-GGUF",
+        "revision": null,
+        "files": [
+          { "path": "Qwen3.5-9B-Q4_K_M.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 16, "recommended_accel": ["metal", "cuda", "vulkan", "cpu"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["summary", "cleaning"],
+      "status": "default",
+      "notes": "Défaut provisoire du résumé / chapitres / actions sur 16 Go et du nettoyage « Précis » (LLM 7-9B). À confirmer par S3."
+    },
+    {
+      "id": "gemma-4-e2b-it-q4_k_m",
+      "name": "Gemma 4 E2B it (GGUF Q4_K_M)",
+      "kind": "llm",
+      "runtime": "llama_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Gemma 4 E2B © Google — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "unsloth/gemma-4-E2B-it-GGUF",
+        "revision": null,
+        "files": [
+          { "path": "gemma-4-E2B-it-Q4_K_M.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 8, "recommended_accel": ["cpu", "metal", "cuda", "vulkan"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["cleaning"],
+      "status": "candidate",
+      "notes": "Alternative 8 Go pour la dictée. Premier Gemma sous Apache-2.0 (les versions antérieures relevaient des Gemma Terms of Use)."
+    },
+    {
+      "id": "gemma-4-e4b-it-q4_k_m",
+      "name": "Gemma 4 E4B it (GGUF Q4_K_M)",
+      "kind": "llm",
+      "runtime": "llama_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Gemma 4 E4B © Google — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "unsloth/gemma-4-E4B-it-GGUF",
+        "revision": null,
+        "files": [
+          { "path": "gemma-4-E4B-it-Q4_K_M.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 8, "recommended_accel": ["cpu", "metal", "cuda", "vulkan"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["cleaning", "summary"],
+      "status": "candidate",
+      "notes": "Alternative à Qwen3.5-4B."
+    },
+    {
+      "id": "gemma-4-12b-it-q4_k_m",
+      "name": "Gemma 4 12B it (GGUF Q4_K_M)",
+      "kind": "llm",
+      "runtime": "llama_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Gemma 4 12B © Google — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": false,
+      "source": {
+        "hf_repo": "unsloth/gemma-4-12b-it-GGUF",
+        "revision": null,
+        "files": [
+          { "path": "gemma-4-12b-it-Q4_K_M.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 16, "recommended_accel": ["metal", "cuda", "vulkan", "cpu"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["summary"],
+      "status": "candidate",
+      "notes": "« Gemma 4 12B Unified », ajouté après le lancement (absent du billet initial) : licence et support llama.cpp à confirmer."
+    },
+    {
+      "id": "ministral-3-3b-instruct-2512-q4_k_m",
+      "name": "Ministral 3 3B Instruct 2512 (GGUF Q4_K_M)",
+      "kind": "llm",
+      "runtime": "llama_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Ministral 3 3B © Mistral AI — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
+        "revision": null,
+        "files": [
+          { "path": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 8, "recommended_accel": ["cpu", "metal", "cuda", "vulkan"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["summary", "cleaning"],
+      "status": "candidate",
+      "notes": "Résumé sur 8 Go ; réputé bon en français."
+    },
+    {
+      "id": "ministral-3-8b-instruct-2512-q4_k_m",
+      "name": "Ministral 3 8B Instruct 2512 (GGUF Q4_K_M)",
+      "kind": "llm",
+      "runtime": "llama_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Ministral 3 8B © Mistral AI — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "unsloth/Ministral-3-8B-Instruct-2512-GGUF",
+        "revision": null,
+        "files": [
+          { "path": "Ministral-3-8B-Instruct-2512-Q4_K_M.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 16, "recommended_accel": ["metal", "cuda", "vulkan", "cpu"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["summary", "cleaning"],
+      "status": "candidate",
+      "notes": "Très bon en FR : concurrent direct de Qwen3.5-9B pour le résumé (S3)."
+    },
+    {
+      "id": "qwen3.6-35b-a3b-q4_k_m",
+      "name": "Qwen3.6 35B-A3B (GGUF Q4_K_M)",
+      "kind": "llm",
+      "runtime": "llama_cpp",
+      "languages": ["fr", "en", "*"],
+      "code_switching": true,
+      "license": "Apache-2.0",
+      "commercial_use": true,
+      "attribution": "Qwen3.6-35B-A3B © Alibaba Cloud (Qwen Team) — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": false,
+      "source": {
+        "hf_repo": "unsloth/Qwen3.6-35B-A3B-GGUF",
+        "revision": null,
+        "files": [
+          { "path": "Qwen3.6-35B-A3B-Q4_K_M.gguf", "sha256": null, "size_bytes": null }
+        ]
+      },
+      "pinned": false,
+      "requirements": { "min_ram_gb": 32, "recommended_accel": ["metal", "cuda", "cpu"] },
+      "profiles": ["fr_en_mixed", "french", "english", "other"],
+      "roles": ["summary"],
+      "status": "candidate",
+      "notes": "MoE (3B actifs), rapide sur CPU pour les machines 32 Go et plus. Apache-2.0 selon les miroirs ; la version NVIDIA NIM ajoute la NVIDIA Open Model License (ne pas l'utiliser). LICENSE Qwen officiel non consulté."
+    }
+  ]
+}

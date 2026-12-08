@@ -3321,7 +3321,10 @@ dependencies = [
 name = "ta-models"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "ta-core",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

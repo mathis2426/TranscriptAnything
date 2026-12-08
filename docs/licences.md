@@ -1,0 +1,166 @@
+# Registre des licences — modèles et composants tiers
+
+> Lot 0.6 (phase 0). État au **2026-12-08**. Version machine : [`models/catalog.json`](../models/catalog.json) (schéma : [`models/catalog.schema.json`](../models/catalog.schema.json)), lu par `crates/ta-models`.
+>
+> **Méthode et limites.** Recherches web du 2026-12-08. `huggingface.co` et `k2-fsa.github.io` n'étaient **pas joignables** depuis l'environnement : les cartes de modèles Hugging Face n'ont pas pu être lues directement. Les licences ont été recoupées via les extraits des moteurs de recherche, les miroirs, les rapports techniques et, quand c'était possible, les fichiers `LICENSE` / `README` des dépôts GitHub (lus directement).
+> - **✅ confirmé** : lu sur la source primaire (fichier LICENSE / README amont, page officielle) ou sur plusieurs sources concordantes dont la carte officielle.
+> - **⚠️ à vérifier** : déduit de miroirs ou de sources secondaires, ou sources contradictoires. Champ `license_verified: false` dans le catalogue.
+>
+> Ce registre n'est **pas un avis juridique**. Voir la dernière section.
+
+**Règles du projet** (CLAUDE.md) : toute nouvelle dépendance ou tout nouveau modèle doit être ajouté ici **et** dans `models/catalog.json` avant d'être utilisé. Une entrée `default` du catalogue ne peut jamais avoir `commercial_use: false` (vérifié par les tests de `ta-models`). Les crates Rust sont couverts séparément par `cargo deny` (lot 0.4).
+
+Légende des colonnes :
+- **Commercial** : usage dans un produit commercial autorisé par la licence des poids / du code.
+- **Attribution** : mention obligatoire (dans l'écran *À propos* et/ou à côté du binaire).
+- **Gated** : téléchargement conditionné (compte + acceptation de conditions + token HF).
+- **Installeur** : la licence permet d'embarquer le fichier dans l'installeur (par défaut, les modèles sont **téléchargés à la demande**, ADR-010 / doc 03 §2.8).
+
+---
+
+## 1. Modèles de reconnaissance vocale (ASR)
+
+| Modèle | Licence | Commercial | Attribution | Gated | Installeur | Statut | Vérif. | Sources |
+|---|---|---|---|---|---|---|---|---|
+| **Kyutai stt-1b-en_fr** (poids) | CC-BY-4.0 | Oui | **Oui** (CC-BY : auteur, licence, lien, modifications) | Non | Oui | **Retenu** — live + final, profil FR+EN (GPU/Apple) | ✅ README amont : « The weights for the speech-to-text models are released under the CC-BY 4.0 license » ; code Python MIT, backend Rust Apache-2.0 | [HF](https://huggingface.co/kyutai/stt-1b-en_fr) · [GitHub](https://github.com/kyutai-labs/delayed-streams-modeling) |
+| **NVIDIA Nemotron 3.5 ASR Streaming 0.6B** | OpenMDW-1.1 (nom, pas d'ID SPDX vérifié) | Oui (licence permissive) | **Oui** (conserver licence et avis) | Non | Oui (à confirmer) | **Retenu** — live CPU, tous profils live | ⚠️ OpenMDW-1.1 selon la page NIM (via extraits) et plusieurs miroirs ; un miroir MLX cite la *NVIDIA Open Model License*, un port Core ML une licence d'évaluation non commerciale (discussion ouverte) | [HF](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) · [NIM](https://build.nvidia.com/nvidia/nemotron-asr-streaming/modelcard) · [discussion Core ML](https://huggingface.co/FluidInference/Nemotron-3.5-ASR-Streaming-Multilingual-0.6b-CoreML/discussions/2) |
+| **Qwen3-ASR 1.7B** | Apache-2.0 | Oui | Oui (avis de licence / NOTICE) | Non | Oui | **Retenu** — passe finale FR+EN | ⚠️ rapport technique (arXiv 2601.21337) + miroirs ; carte officielle non lue | [arXiv](https://arxiv.org/abs/2601.21337) · [GitHub](https://github.com/QwenLM/Qwen3-ASR) |
+| Qwen3-ASR 0.6B | Apache-2.0 | Oui | Oui (avis) | Non | Oui | Candidat (passe 2 légère) | ⚠️ idem ; GGUF transcribe.cpp confirmé | [GGUF](https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf) |
+| **NVIDIA Parakeet TDT 0.6B v3** | CC-BY-4.0 | Oui | **Oui** | Non | Oui | **Retenu** — profils monolingues (avec garde-fou) | ⚠️ CC-BY-4.0 sur HF et NGC (« ready for commercial/non-commercial use ») **mais** build.nvidia.com cite la *NVIDIA Open Model License* | [HF](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) · [NGC](https://catalog.ngc.nvidia.com/orgs/nim/nvidia/containers/parakeet-0.6b-tdt/-) |
+| NVIDIA Canary-1B-v2 | CC-BY-4.0 | Oui | **Oui** | Non | Oui | Candidat (haute précision GPU) | ✅ carte HF (« governed by the CC-BY-4.0 license », « ready for commercial use ») | [HF](https://huggingface.co/nvidia/canary-1b-v2) · [blog NVIDIA](https://blogs.nvidia.com/blog/speech-ai-dataset-models) |
+| **Whisper large-v3-turbo** | MIT | Oui | Oui (avis MIT) | Non | Oui | **Retenu** — batch multilingue | ✅ dépôt officiel `openai/whisper-large-v3-turbo` tagué MIT ; OpenAI publie code et poids sous MIT | [HF](https://huggingface.co/openai/whisper-large-v3-turbo) · [S. Willison](https://simonwillison.net/2024/Oct/1/whisper-large-v3-turbo-model) |
+| Whisper large-v3 | MIT | Oui | Oui (avis MIT) | Non | Oui | Candidat | ✅ | [HF](https://huggingface.co/openai/whisper-large-v3) |
+
+**Conversions** : les fichiers réellement téléchargés sont des conversions (GGUF `handy-computer/*`, `ggerganov/whisper.cpp`, exports ONNX sherpa-onnx). Elles **héritent** de la licence amont ; pour CC-BY, la quantification est une **modification** à signaler dans l'attribution (« converti au format GGUF »).
+
+## 2. VAD et diarisation
+
+| Modèle | Licence | Commercial | Attribution | Gated | Installeur | Statut | Vérif. | Sources |
+|---|---|---|---|---|---|---|---|---|
+| **Silero VAD v6** | MIT | Oui | Oui (avis MIT, © Silero Team) | Non | **Oui** (≈ 2 Mo, candidat à l'embarquement) | **Retenu** (ADR-004) | ✅ LICENSE amont lu (« MIT License — Copyright (c) 2020-present Silero Team »). D'anciennes pages affichent encore un badge CC BY-NC : obsolète | [GitHub](https://github.com/snakers4/silero-vad) |
+| **Segmentation pyannote 3.0** (export ONNX sherpa-onnx) | MIT | Oui | Oui (© 2022 CNRS) | Amont : **oui** (conditions HF) ; release sherpa-onnx : non | Oui | **Retenu** (ADR-005) | ✅ carte HF `license: mit` ; l'archive sherpa-onnx contient le LICENSE | [HF](https://huggingface.co/pyannote/segmentation-3.0) · [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) |
+| **WeSpeaker ResNet34-LM (VoxCeleb)** — embeddings | CC-BY-4.0 | Oui | **Oui** | Non | Oui | **Retenu** (embeddings par défaut) | ⚠️ WeSpeaker : « le modèle suit la licence de son jeu de données » (VoxCeleb, CC-BY-4.0) ; carte pyannote tagguée CC-BY-4.0 ; certains miroirs disent Apache-2.0 | [WeSpeaker](https://github.com/wenet-e2e/wespeaker/blob/master/docs/pretrained.md) · [HF pyannote](https://huggingface.co/pyannote/wespeaker-voxceleb-resnet34-LM) |
+| 3D-Speaker ERes2Net / CAM++ — embeddings | Apache-2.0 | Oui | Oui (avis) | Non | Oui | Candidat | ⚠️ Apache-2.0 déduite du projet 3D-Speaker / d'un miroir ERes2NetV2 ; non confirmée pour le fichier sherpa-onnx exact. Modèle `zh-cn` entraîné sur du chinois | [3D-Speaker](https://github.com/modelscope/3D-Speaker) |
+| pyannote **community-1** | CC-BY-4.0 | Oui | **Oui** | **Oui** (compte HF + conditions + token) | Juridiquement oui (CC-BY), mais contourne le gate : **à valider** | Candidat (mode « qualité », S4) | ✅ carte HF + blog pyannote ; texte exact des conditions du gate non lu | [HF](https://huggingface.co/pyannote/speaker-diarization-community-1) · [blog](https://pyannote.ai/blog/community-1) |
+| DiariZen (WavLM, BUT) | Poids **CC-BY-NC-4.0** ; code MIT | **Non** | — | Non | **Non** | **Écarté** (benchmark interne seulement) | ✅ README amont : « The pre-trained model weights are released under the CC BY-NC 4.0 license » | [GitHub](https://github.com/BUTSpeechFIT/DiariZen) |
+
+*Hors registre v0, à surveiller* : Streaming Sortformer v2.1 (NVIDIA Open Model License, live ≤ 4 locuteurs), Nemotron 3 Diarization (OpenMDW, sans ONNX). À ajouter ici avant tout test produit. Attention aussi aux modèles **reverb-diarization** (Rev) proposés dans la doc sherpa-onnx : **non commerciaux**.
+
+## 3. LLM (GGUF, via llama.cpp)
+
+| Modèle | Licence | Commercial | Attribution | Gated | Installeur | Statut | Vérif. | Sources |
+|---|---|---|---|---|---|---|---|---|
+| Qwen3.5 2B | Apache-2.0 | Oui | Oui (avis) | Non | Oui | Candidat (dictée 8 Go) | ✅ famille 0.8B/2B/4B/9B annoncée Apache-2.0 (mars 2026), cartes HF | [HF 2B](https://huggingface.co/Qwen/Qwen3.5-2B) · [Artificial Analysis](https://artificialanalysis.ai/articles/qwen3-5-small-models) |
+| **Qwen3.5 4B** | Apache-2.0 | Oui | Oui (avis) | Non | Oui | **Retenu** provisoire (nettoyage, résumé 8 Go) | ✅ (déclaration de famille ; carte 4B non lue isolément) | idem |
+| **Qwen3.5 9B** | Apache-2.0 | Oui | Oui (avis) | Non | Oui | **Retenu** provisoire (résumé 16 Go) | ✅ carte HF `license: apache-2.0` | [HF 9B](https://huggingface.co/Qwen/Qwen3.5-9B) |
+| Gemma 4 E2B / E4B | Apache-2.0 | Oui | Oui (avis) | Non (à confirmer sur HF) | Oui | Candidats | ✅ billet Google : premier Gemma sous Apache-2.0 ; cartes HF E2B/E4B | [Google](https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/) · [HF E2B](https://huggingface.co/google/gemma-4-E2B) |
+| Gemma 4 12B (« Unified ») | Apache-2.0 | Oui | Oui (avis) | ? | Oui | Candidat | ⚠️ présent dans la doc développeur (5 tailles) mais absent du billet de lancement ; licence présumée identique | [ai.google.dev](https://ai.google.dev/gemma/docs/core/model_card_4) |
+| Ministral 3 3B / 8B (Instruct 2512) | Apache-2.0 | Oui | Oui (avis) | Non | Oui | Candidats | ✅ annonce Mistral, cartes HF, arXiv 2601.08584 | [Mistral](https://mistral.ai/news/mistral-3) · [HF 8B](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512) |
+| Qwen3.6-35B-A3B (MoE) | Apache-2.0 | Oui | Oui (avis) | Non | Oui (≈ 20 Go : téléchargement seulement) | Candidat (32 Go +) | ⚠️ miroirs (GGUF Unsloth, galerie Raschka) ; LICENSE Qwen non lu. La version **NVIDIA NIM** ajoute la *NVIDIA Open Model License* : ne pas l'utiliser | [GGUF](https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF) · [NGC](https://catalog.ngc.nvidia.com/orgs/nim/teams/qwen/models/qwen3.6-35b-a3b) |
+
+**GGUF tiers** (Unsloth, bartowski…) : ils héritent de la licence amont, mais un dépôt dérivé peut changer de licence (ex. un fine-tune Qwen3.5-2B publié sous BSL 1.1). Vérifier le champ `license` du dépôt GGUF **au moment de figer la révision** (S1/S3), et préférer les GGUF officiels de l'éditeur quand ils existent.
+
+## 4. Runtimes et composants tiers
+
+| Composant | Licence | Commercial | Attribution | Installeur | Statut | Vérif. | Sources |
+|---|---|---|---|---|---|---|---|
+| **sherpa-onnx** (k2-fsa) | Apache-2.0 | Oui | Oui (LICENSE + NOTICE éventuel) | Oui (lié) | **Retenu** (VAD, diarisation, ASR ONNX) | ✅ LICENSE amont lu | [GitHub](https://github.com/k2-fsa/sherpa-onnx) |
+| **whisper.cpp** (ggml) | MIT | Oui | Oui | Oui (lié) | **Retenu** (Whisper) | ✅ LICENSE amont lu (© The ggml authors) | [GitHub](https://github.com/ggml-org/whisper.cpp) |
+| **llama.cpp / llama-server** | MIT | Oui | Oui | Oui (sidecar) | **Retenu** (ADR-006) | ✅ LICENSE amont lu | [GitHub](https://github.com/ggml-org/llama.cpp) |
+| **transcribe.cpp** | MIT (ggml et miniz vendorisés : MIT) | Oui | Oui (+ THIRD-PARTY-LICENSES.md) | Oui (lié) | Candidat runtime unique (Nemotron, Qwen3-ASR, Parakeet, Canary) | ✅ README amont lu. **Ne gère pas Kyutai** | [GitHub](https://github.com/handy-computer/transcribe.cpp) |
+| **ONNX Runtime** | MIT | Oui | Oui (© Microsoft) + avis tiers de ses dépendances | Oui (lié par sherpa-onnx) | **Retenu** (via sherpa-onnx) | ✅ LICENSE amont lu | [GitHub](https://github.com/microsoft/onnxruntime) |
+| **candle** (Hugging Face) | MIT OU Apache-2.0 | Oui | Oui | Oui (lié) | Candidat (Kyutai) | ✅ README amont (LICENSE-MIT + LICENSE-APACHE) | [GitHub](https://github.com/huggingface/candle) |
+| **ffmpeg** (build LGPL) | LGPL-2.1-or-later (sans `--enable-gpl` ni `--enable-nonfree`) | Oui sous conditions LGPL | Oui (mention + texte LGPL + offre de sources) | Sidecar téléchargé à la demande (ADR-010) | **Retenu** | ✅ (licence connue ; build à auditer) | [ffmpeg legal](https://www.ffmpeg.org/legal.html) |
+| **yt-dlp** | Unlicense (domaine public) | Oui | Non requise (courtoisie) | Sidecar téléchargé à la demande | **Retenu** (fonction optionnelle) | ✅ PyPI / dépôt. Le binaire autonome embarque Python et des dépendances aux licences propres : à inventorier | [GitHub](https://github.com/yt-dlp/yt-dlp) |
+| **Deno** (runtime JS requis par yt-dlp pour YouTube) | MIT | Oui | Oui (© the Deno authors) + avis tiers (V8 : BSD-3-Clause…) | Sidecar téléchargé à la demande | **Retenu** (avec yt-dlp) | ✅ LICENSE.md amont lu | [GitHub](https://github.com/denoland/deno) · [yt-dlp #15012](https://github.com/yt-dlp/yt-dlp/issues/15012) |
+
+---
+
+## 5. Synthèse : points bloquants et incertitudes
+
+| Sujet | Gravité | Action |
+|---|---|---|
+| DiariZen non commercial | Bloquant (résolu) | Écarté ; benchmark interne seulement, jamais téléchargé par l'app |
+| Nemotron 3.5 Streaming : OpenMDW-1.1 vs NVIDIA Open Model License vs licence d'évaluation (miroirs) | **Élevée** (modèle par défaut du live CPU) | Lire la carte et le LICENSE officiels HF avant S1 ; conserver le texte OpenMDW dans l'app |
+| Parakeet v3 : CC-BY-4.0 (HF, NGC) vs NVIDIA Open Model License (build.nvidia.com) | Moyenne (les deux autorisent l'usage commercial) | Se fonder sur le dépôt HF effectivement téléchargé ; archiver sa licence à la révision figée |
+| Embeddings WeSpeaker : CC-BY-4.0 vs Apache-2.0 | Faible (deux licences permissives) | Appliquer la plus contraignante (CC-BY, attribution) |
+| pyannote community-1 : redistribution d'un modèle « gated » | Moyenne | Ne pas créer de miroir ; téléchargement par l'utilisateur avec son token, ou revue juridique |
+| Qwen3-ASR, Qwen3.6 : cartes officielles non lues | Faible | Vérifier au moment de figer les révisions (S1/S3) |
+| Dépôts GGUF supposés (Nemotron, Qwen3-ASR 1.7B, LLM Unsloth) | Faible (technique) | Confirmer noms de dépôts et fichiers au spike S1 (`pinned: true`) |
+
+---
+
+## 6. Obligations d'attribution (texte de l'écran « À propos »)
+
+Texte à afficher dans *Paramètres → À propos → Licences tierces*, généré à terme depuis le champ `attribution` de `models/catalog.json` (seuls les modèles **installés** sont listés) et depuis `cargo about` / `cargo deny` pour les crates. Les textes complets des licences (MIT, Apache-2.0, CC BY 4.0, OpenMDW-1.1, LGPL-2.1) sont livrés dans l'application (`licenses/`).
+
+```text
+Transcript Anything utilise les modèles et logiciels tiers suivants.
+
+Modèles (téléchargés à la demande ; certains sont convertis au format GGUF ou ONNX,
+ce qui constitue une modification de l'œuvre d'origine) :
+- Kyutai stt-1b-en_fr © Kyutai — CC BY 4.0 — https://huggingface.co/kyutai/stt-1b-en_fr
+- NVIDIA Nemotron 3.5 ASR Streaming 0.6B © NVIDIA Corporation — OpenMDW License 1.1
+- NVIDIA Parakeet TDT 0.6B v3 © NVIDIA Corporation — CC BY 4.0 — converti au format GGUF
+- NVIDIA Canary-1B-v2 © NVIDIA Corporation — CC BY 4.0 — converti au format GGUF
+- Qwen3-ASR (0.6B, 1.7B) © Alibaba Cloud (Qwen Team) — Apache License 2.0
+- Whisper large-v3 / large-v3-turbo © OpenAI — MIT License
+- Silero VAD © 2020-present Silero Team — MIT License
+- pyannote/segmentation-3.0 © 2022 CNRS — MIT License
+- WeSpeaker ResNet34-LM © WeNet community — CC BY 4.0 (entraîné sur VoxCeleb, CC BY 4.0) — converti en ONNX
+- 3D-Speaker ERes2Net © Alibaba DAMO Academy — Apache License 2.0 — converti en ONNX
+- pyannote speaker-diarization-community-1 © pyannoteAI — CC BY 4.0
+- Qwen3.5 / Qwen3.6 © Alibaba Cloud (Qwen Team) — Apache License 2.0 — quantifiés en GGUF
+- Gemma 4 © Google — Apache License 2.0 — quantifié en GGUF
+- Ministral 3 © Mistral AI — Apache License 2.0 — quantifié en GGUF
+
+Logiciels :
+- sherpa-onnx © k2-fsa — Apache License 2.0
+- ONNX Runtime © Microsoft Corporation — MIT License
+- whisper.cpp, llama.cpp, ggml © The ggml authors — MIT License
+- transcribe.cpp © handy-computer — MIT License
+- candle © Hugging Face — MIT License / Apache License 2.0
+- FFmpeg — LGPL v2.1 ou ultérieure — https://ffmpeg.org (sources de la version
+  distribuée disponibles sur demande / à l'adresse indiquée)
+- yt-dlp — The Unlicense
+- Deno © the Deno authors — MIT License
+
+Licence CC BY 4.0 : https://creativecommons.org/licenses/by/4.0/
+```
+
+Règles :
+- **CC-BY-4.0** : nom de l'auteur, titre, lien vers la licence, lien vers la source et **mention des modifications** (quantification, conversion). Ne pas suggérer un parrainage de l'auteur.
+- **MIT / Apache-2.0** : inclure le texte de licence et l'avis de copyright ; pour Apache-2.0, reproduire le fichier `NOTICE` s'il existe.
+- **OpenMDW-1.1** : inclure le texte de licence et les avis fournis avec les poids (à confirmer à la lecture du texte officiel).
+- **LGPL (ffmpeg)** : voir les points juridiques ci-dessous.
+
+---
+
+## 7. Points à faire valider juridiquement
+
+1. **Licence exacte de Nemotron 3.5 ASR Streaming** (OpenMDW-1.1 ?) et obligations précises de l'OpenMDW (attribution, transmission des avis, éventuelles restrictions d'usage). Idem pour **Parakeet v3** si la *NVIDIA Open Model License* s'applique (clauses de résiliation, garde-fous IA).
+2. **CC-BY-4.0 et quantification** : la conversion GGUF/ONNX est-elle bien une « adaptation » ? Forme acceptable de l'attribution dans l'application (écran *À propos* + fichier livré) et pour les fichiers téléchargés.
+3. **Modèles « gated »** (pyannote community-1, segmentation-3.0 amont) : peut-on servir ces poids depuis un miroir propre au projet (la licence le permet) sans enfreindre les conditions d'accès Hugging Face acceptées ? Sinon : téléchargement par l'utilisateur avec son propre token.
+4. **ffmpeg LGPL** : build sans composants GPL / non libres, liaison dynamique ou sidecar, publication des sources et options de configuration de la version distribuée, texte LGPL fourni. **Brevets** sur certains codecs (AAC, H.264/HEVC) selon les pays de distribution.
+5. **yt-dlp + Deno** : risque vis-à-vis des **CGU de YouTube** (fonction optionnelle, déclenchée par l'utilisateur, avertissement) ; inventaire des licences embarquées dans le binaire autonome yt-dlp.
+6. **Embeddings de locuteurs et enrôlement de voix (V2)** : une empreinte vocale peut constituer une **donnée biométrique** (RGPD art. 9) ; consentement explicite et stockage local à cadrer. Les poids sont entraînés sur VoxCeleb (contenus YouTube) : vérifier qu'aucune condition du jeu de données ne s'étend aux modèles.
+7. **Licence du projet Transcript Anything** (lot 0.1) : compatibilité de la licence retenue avec Apache-2.0, MIT, CC-BY et LGPL (sidecar) — aucune dépendance copyleft forte (GPL/AGPL) n'est retenue à ce jour.
+8. **Marques** : usage des noms « Whisper », « Gemma », « Qwen », « NVIDIA », etc. dans l'interface (sélecteur de modèles) — usage nominatif uniquement, sans logo.
+
+---
+
+## 8. Sources principales
+- Kyutai : https://github.com/kyutai-labs/delayed-streams-modeling · https://huggingface.co/kyutai/stt-1b-en_fr
+- Nemotron 3.5 ASR : https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b · https://build.nvidia.com/nvidia/nemotron-asr-streaming/modelcard · https://www.marktechpost.com/2026/06/06/nvidia-releases-nemotron-3-5-asr-a-600m-parameter-cache-aware-streaming-model-transcribing-40-language-locales-in-real-time/
+- Qwen3-ASR : https://arxiv.org/abs/2601.21337 · https://github.com/QwenLM/Qwen3-ASR
+- Parakeet / Canary : https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 · https://huggingface.co/nvidia/canary-1b-v2 · https://arxiv.org/html/2509.14128v2
+- Whisper : https://huggingface.co/openai/whisper-large-v3-turbo
+- Silero VAD : https://github.com/snakers4/silero-vad
+- pyannote : https://huggingface.co/pyannote/segmentation-3.0 · https://huggingface.co/pyannote/speaker-diarization-community-1 · https://pyannote.ai/blog/community-1
+- WeSpeaker : https://wenet-e2e.github.io/wespeaker/pretrained.html · 3D-Speaker : https://github.com/modelscope/3D-Speaker
+- DiariZen : https://github.com/BUTSpeechFIT/DiariZen
+- Qwen3.5 : https://artificialanalysis.ai/articles/qwen3-5-small-models · Qwen3.6 : https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
+- Gemma 4 : https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/ · https://ai.google.dev/gemma/docs/core/model_card_4
+- Ministral 3 : https://mistral.ai/news/mistral-3 · https://arxiv.org/abs/2601.08584
+- Runtimes : https://github.com/k2-fsa/sherpa-onnx · https://github.com/ggml-org/whisper.cpp · https://github.com/ggml-org/llama.cpp · https://github.com/handy-computer/transcribe.cpp · https://github.com/microsoft/onnxruntime · https://github.com/huggingface/candle
+- ffmpeg : https://www.ffmpeg.org/legal.html · yt-dlp : https://github.com/yt-dlp/yt-dlp · Deno : https://github.com/denoland/deno
