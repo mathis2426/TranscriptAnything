@@ -20,7 +20,9 @@ pub enum Track {
 pub struct AudioChunk {
     pub track: Track,
     pub sample_rate: u32,
-    /// Start of the chunk, in seconds since the recording started.
+    /// Start of the chunk, in seconds since the source was started. Consumers
+    /// that combine several sources (e.g. the dual-track recorder) add the
+    /// offset between the source start and the recording start.
     pub t0: f64,
     pub samples: Vec<f32>,
 }

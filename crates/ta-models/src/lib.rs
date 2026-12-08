@@ -19,6 +19,6 @@ pub use catalog::{
 };
 pub use hardware::{Backend, DiskInfo, DiskKind, GpuInfo, GpuSource, GpuVendor, HardwareInfo};
 pub use memory::{
-    MemoryBudget, MemoryEstimate, ModelPlacement, ModelRequest, Phase, PhasedPlan, Placement,
-    PlacementPlan, PlanRole,
+    MemoryBudget, MemoryEstimate, ModelPlacement, ModelRequest, Phase, PhasedPlan, PlacementPlan,
+    PlanRole, PlannedPlacement,
 };

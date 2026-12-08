@@ -16,6 +16,7 @@ pub mod job;
 pub mod lang;
 pub mod latency;
 pub mod llm;
+pub mod placement;
 pub mod transcript;
 
 #[cfg(any(test, feature = "testing"))]

@@ -24,46 +24,7 @@ use ta_core::{Error, Result};
 
 use crate::client::{ClientConfig, Health, OpenAiCompatClient, check_health, health_agent};
 
-/// Where the model weights live (doc 07, §1 and §4).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Placement {
-    /// Every layer in VRAM.
-    Gpu,
-    /// The first `gpu_layers` layers in VRAM, the rest in RAM (`-ngl N`).
-    Hybrid { gpu_layers: u32 },
-    /// Everything in RAM, CPU inference.
-    Cpu,
-    /// CPU inference with weights memory-mapped from the SSD and paged in on
-    /// demand, for models larger than the RAM. Deferred jobs only.
-    CpuMmap,
-}
-
-impl Placement {
-    /// Parses `gpu`, `hybrid:N`, `cpu` or `mmap` (CLI and lab syntax).
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "gpu" => Some(Placement::Gpu),
-            "cpu" => Some(Placement::Cpu),
-            "mmap" | "cpu-mmap" => Some(Placement::CpuMmap),
-            _ => s
-                .strip_prefix("hybrid:")
-                .and_then(|n| n.parse().ok())
-                .map(|gpu_layers| Placement::Hybrid { gpu_layers }),
-        }
-    }
-}
-
-/// Mixture-of-Experts offload: expert weights in RAM, the rest per
-/// [`Placement`] (typically `Gpu`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum MoeOffload {
-    #[default]
-    None,
-    /// All expert weights in RAM (`--cpu-moe`).
-    AllExperts,
-    /// Expert weights of the first N layers in RAM (`--n-cpu-moe N`).
-    FirstLayers(u32),
-}
+pub use ta_core::placement::{MoeOffload, Placement};
 
 /// Model loading mode override.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

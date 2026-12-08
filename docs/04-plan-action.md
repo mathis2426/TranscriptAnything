@@ -69,7 +69,9 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | **S6 — Médias** | yt-dlp (+ Deno) et ffmpeg LGPL en sidecars, téléchargement à la demande, extraction audio 16 kHz | URL YouTube → WAV en < 30 s pour 10 min | Agent Intégrations |
 
 **Dette d'intégration à traiter à la vague 2 (orchestrateur)**
-- Unifier `Placement` (défini à la fois dans `ta-models::memory` et `ta-llm::server`) dans `ta-core`, avec l'offload MoE.
+- ✅ `Placement` / `MoeOffload` / `LaunchPlacement` unifiés dans `ta-core::placement` ; le planificateur (`ta-models`) garde `PlannedPlacement` (avec `DoesNotFit`) et le convertit via `to_launch()`.
+- ✅ Sémantique de `AudioChunk::t0` précisée (relative au démarrage de la source).
+- `AudioSource` sans canal d'événements (périphérique perdu/changé) : trait local `CaptureSource` dans `ta-audio` ; à remonter dans `ta-core` si le pipeline en a besoin.
 - Ajouter à `ta-core` le signal « effacer la dernière injection » (aujourd'hui `CleanReport::erase_previous` dans `ta-llm`) pour `ta-dictate`.
 - Décider d'un champ `topics` dans `Summary`, ou garder les sujets dans `key_points`.
 - Exposer les outils de test (`hwinfo`, `record_meeting`, `llm_lab`, `inject_test`) dans un écran **« Labo / Tester mon PC »** de l'application, pour que le porteur n'ait pas à utiliser `cargo`.

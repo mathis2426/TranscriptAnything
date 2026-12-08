@@ -16,7 +16,7 @@ use ta_core::lang::LanguageProfile;
 use crate::catalog::{Accel, Catalog, ModelEntry, ModelKind, ModelStatus, Runtime};
 use crate::hardware::HardwareInfo;
 use crate::memory::{
-    self, MemoryBudget, MemoryEstimate, ModelRequest, Phase, PhasedPlan, Placement, PlanRole,
+    self, MemoryBudget, MemoryEstimate, ModelRequest, Phase, PhasedPlan, PlanRole, PlannedPlacement,
 };
 
 /// Model ladders, best first (doc 07 §3). Entries absent from the catalog or
@@ -263,14 +263,14 @@ fn ladders<'a>(catalog: &'a Catalog, profile: &LanguageProfile) -> Vec<Ladder<'a
 }
 
 /// Whether the configuration can keep this placement as is.
-fn acceptable(role: PlanRole, placement: Placement, cpu_friendly: bool) -> bool {
+fn acceptable(role: PlanRole, placement: PlannedPlacement, cpu_friendly: bool) -> bool {
     match placement {
-        Placement::Gpu => true,
+        PlannedPlacement::Gpu => true,
         // Partial offload is fine after the meeting, too slow for the live.
-        Placement::Hybrid { .. } => role.phase() == Phase::PostMeeting,
-        Placement::Cpu => cpu_friendly,
+        PlannedPlacement::Hybrid { .. } => role.phase() == Phase::PostMeeting,
+        PlannedPlacement::Cpu => cpu_friendly,
         // Reading weights from the SSD is a last resort, never proposed first.
-        Placement::CpuMmap | Placement::DoesNotFit => false,
+        PlannedPlacement::CpuMmap | PlannedPlacement::DoesNotFit => false,
     }
 }
 
@@ -297,7 +297,7 @@ fn configure(tier: Tier, budget: &MemoryBudget, ladders: &[Ladder<'_>]) -> Confi
             .filter(|(role, m)| !acceptable(*role, m.placement, m.cpu_friendly))
             .map(|(role, m)| {
                 // On the CPU while a GPU could run it: VRAM was short.
-                let memory_issue = m.placement != Placement::Cpu || m.gpu_compatible;
+                let memory_issue = m.placement != PlannedPlacement::Cpu || m.gpu_compatible;
                 (role, memory_issue)
             })
             .collect();
@@ -375,15 +375,15 @@ fn configure(tier: Tier, budget: &MemoryBudget, ladders: &[Ladder<'_>]) -> Confi
     }
 }
 
-fn speed_of(placement: Placement, cpu_friendly: bool, live: bool) -> Speed {
+fn speed_of(placement: PlannedPlacement, cpu_friendly: bool, live: bool) -> Speed {
     match placement {
-        Placement::Gpu => Speed::Fast,
-        Placement::Hybrid { .. } => Speed::Medium,
-        Placement::Cpu if live && !cpu_friendly => Speed::VerySlow,
-        Placement::Cpu if live => Speed::Medium,
-        Placement::Cpu => Speed::Slow,
-        Placement::CpuMmap => Speed::VerySlow,
-        Placement::DoesNotFit => Speed::Unavailable,
+        PlannedPlacement::Gpu => Speed::Fast,
+        PlannedPlacement::Hybrid { .. } => Speed::Medium,
+        PlannedPlacement::Cpu if live && !cpu_friendly => Speed::VerySlow,
+        PlannedPlacement::Cpu if live => Speed::Medium,
+        PlannedPlacement::Cpu => Speed::Slow,
+        PlannedPlacement::CpuMmap => Speed::VerySlow,
+        PlannedPlacement::DoesNotFit => Speed::Unavailable,
     }
 }
 
@@ -445,7 +445,7 @@ mod tests {
         &c.choice(role).expect("role").model_id
     }
 
-    fn placement(c: &Configuration, role: PlanRole) -> Placement {
+    fn placement(c: &Configuration, role: PlanRole) -> PlannedPlacement {
         c.plan.get(role).expect("placed").placement
     }
 
@@ -490,7 +490,7 @@ mod tests {
                 .live
                 .models
                 .iter()
-                .all(|m| m.placement == Placement::Gpu)
+                .all(|m| m.placement == PlannedPlacement::Gpu)
         );
 
         // Doc 07 §3: Kyutai + Qwen3.5-4B live, the final pass shrinks to
@@ -500,14 +500,17 @@ mod tests {
         assert_eq!(id(balanced, PlanRole::Cleaning), "qwen3.5-4b-q4_k_m");
         assert_eq!(id(balanced, PlanRole::FinalStt), "qwen3-asr-0.6b");
         assert_eq!(id(balanced, PlanRole::Summary), "qwen3.5-9b-q4_k_m");
-        assert_eq!(placement(balanced, PlanRole::Summary), Placement::Gpu);
+        assert_eq!(
+            placement(balanced, PlanRole::Summary),
+            PlannedPlacement::Gpu
+        );
         assert!(
             balanced
                 .plan
                 .live
                 .models
                 .iter()
-                .all(|m| m.placement == Placement::Gpu)
+                .all(|m| m.placement == PlannedPlacement::Gpu)
         );
         assert_eq!(balanced.estimate.live, Some(Speed::Fast));
         assert!(!balanced.downgrades.is_empty());
@@ -534,14 +537,20 @@ mod tests {
         assert_eq!(id(balanced, PlanRole::Summary), "qwen3.5-9b-q4_k_m");
         assert!(matches!(
             placement(balanced, PlanRole::Summary),
-            Placement::Hybrid {
+            PlannedPlacement::Hybrid {
                 cpu_moe_layers: 0,
                 ..
             }
         ));
         assert_eq!(balanced.estimate.summary, Speed::Medium);
-        assert_eq!(placement(balanced, PlanRole::LiveStt), Placement::Gpu);
-        assert_eq!(placement(balanced, PlanRole::Cleaning), Placement::Gpu);
+        assert_eq!(
+            placement(balanced, PlanRole::LiveStt),
+            PlannedPlacement::Gpu
+        );
+        assert_eq!(
+            placement(balanced, PlanRole::Cleaning),
+            PlannedPlacement::Gpu
+        );
 
         let light = pick(&all, Tier::Light);
         assert!(
@@ -550,9 +559,9 @@ mod tests {
                 .live
                 .models
                 .iter()
-                .all(|m| m.placement == Placement::Gpu)
+                .all(|m| m.placement == PlannedPlacement::Gpu)
         );
-        assert_eq!(placement(light, PlanRole::Summary), Placement::Gpu);
+        assert_eq!(placement(light, PlanRole::Summary), PlannedPlacement::Gpu);
     }
 
     #[test]
@@ -565,7 +574,7 @@ mod tests {
             assert_eq!(id(c, PlanRole::FinalStt), "qwen3-asr-0.6b");
             assert_eq!(c.plan.peak_vram_mb(), 0);
             for m in c.plan.live.models.iter() {
-                assert_eq!(m.placement, Placement::Cpu);
+                assert_eq!(m.placement, PlannedPlacement::Cpu);
                 assert!(m.cpu_friendly);
             }
             assert_ne!(c.estimate.live, Some(Speed::VerySlow));
@@ -579,7 +588,10 @@ mod tests {
         );
         // The 9B summary does not fit in ≈ 5 GB of RAM: 4B on CPU.
         assert_eq!(id(balanced, PlanRole::Summary), "qwen3.5-4b-q4_k_m");
-        assert_eq!(placement(balanced, PlanRole::Summary), Placement::Cpu);
+        assert_eq!(
+            placement(balanced, PlanRole::Summary),
+            PlannedPlacement::Cpu
+        );
     }
 
     #[test]
@@ -588,7 +600,7 @@ mod tests {
         check_invariants(&all);
         let quality = pick(&all, Tier::Quality);
         assert_eq!(id(quality, PlanRole::Summary), "qwen3.6-35b-a3b-q4_k_m");
-        let Placement::Hybrid {
+        let PlannedPlacement::Hybrid {
             gpu_layers,
             cpu_moe_layers,
         } = placement(quality, PlanRole::Summary)
@@ -603,7 +615,10 @@ mod tests {
         let balanced = pick(&all, Tier::Balanced);
         assert!(quality.estimate.quality >= balanced.estimate.quality);
         assert_eq!(id(balanced, PlanRole::Summary), "qwen3.5-9b-q4_k_m");
-        assert_eq!(placement(balanced, PlanRole::Summary), Placement::Gpu);
+        assert_eq!(
+            placement(balanced, PlanRole::Summary),
+            PlannedPlacement::Gpu
+        );
     }
 
     #[test]
@@ -618,7 +633,10 @@ mod tests {
             id(balanced, PlanRole::LiveStt),
             "nemotron-3.5-asr-streaming-0.6b"
         );
-        assert_eq!(placement(balanced, PlanRole::LiveStt), Placement::Gpu);
+        assert_eq!(
+            placement(balanced, PlanRole::LiveStt),
+            PlannedPlacement::Gpu
+        );
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //!
 //! Pure functions, no I/O: given a [`MemoryBudget`] (usually built from
 //! [`HardwareInfo`]) and the models requested for each [`PlanRole`], decide
-//! where each model goes ([`Placement`]) and explain the trade-offs in French.
+//! where each model goes ([`PlannedPlacement`]) and explain the trade-offs in French.
 //!
 //! Rules:
 //! - **Budget**: free VRAM minus a safety margin of 10 % of the total, at least
@@ -14,7 +14,7 @@
 //!   loaded; afterwards ([`Phase::PostMeeting`]) they are unloaded and the
 //!   summary LLM gets the whole budget.
 //! - **Cascade**: whole model on the GPU, else partial offload for LLMs
-//!   ([`Placement::Hybrid`]: dense = layers split, MoE = experts in RAM), else
+//!   ([`PlannedPlacement::Hybrid`]: dense = layers split, MoE = experts in RAM), else
 //!   CPU/RAM, else memory-mapped from the SSD — the latter only after the
 //!   meeting, never for the live.
 //!
@@ -236,10 +236,12 @@ pub struct ModelRequest {
     pub mmap: bool,
 }
 
-/// Where a model runs.
+/// Where the planner decided a model runs. Richer than the launch contract
+/// [`ta_core::placement::Placement`]: it can report [`PlannedPlacement::DoesNotFit`]
+/// and carries the MoE expert offload. Convert with [`PlannedPlacement::to_launch`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum Placement {
+pub enum PlannedPlacement {
     /// Entirely in VRAM.
     Gpu,
     /// Split: `gpu_layers` layers offloaded (llama.cpp `-ngl`); for a MoE,
@@ -256,21 +258,44 @@ pub enum Placement {
     DoesNotFit,
 }
 
-impl Placement {
+impl PlannedPlacement {
+    /// The launch decision for the engine, or `None` when the model does not fit.
+    pub fn to_launch(self) -> Option<ta_core::placement::LaunchPlacement> {
+        use ta_core::placement::{LaunchPlacement, MoeOffload, Placement};
+        let launch = |placement, moe| Some(LaunchPlacement { placement, moe });
+        match self {
+            PlannedPlacement::Gpu => launch(Placement::Gpu, MoeOffload::None),
+            PlannedPlacement::Hybrid {
+                gpu_layers,
+                cpu_moe_layers,
+            } => {
+                let moe = if cpu_moe_layers == 0 {
+                    MoeOffload::None
+                } else {
+                    MoeOffload::FirstLayers(cpu_moe_layers)
+                };
+                launch(Placement::Hybrid { gpu_layers }, moe)
+            }
+            PlannedPlacement::Cpu => launch(Placement::Cpu, MoeOffload::None),
+            PlannedPlacement::CpuMmap => launch(Placement::CpuMmap, MoeOffload::None),
+            PlannedPlacement::DoesNotFit => None,
+        }
+    }
+
     /// Short French label.
     pub fn label(self) -> String {
         match self {
-            Placement::Gpu => "GPU".to_owned(),
-            Placement::Hybrid {
+            PlannedPlacement::Gpu => "GPU".to_owned(),
+            PlannedPlacement::Hybrid {
                 gpu_layers,
                 cpu_moe_layers: 0,
             } => format!("GPU + RAM ({gpu_layers} couches GPU)"),
-            Placement::Hybrid { cpu_moe_layers, .. } => {
+            PlannedPlacement::Hybrid { cpu_moe_layers, .. } => {
                 format!("GPU + experts en RAM ({cpu_moe_layers} couches)")
             }
-            Placement::Cpu => "Processeur (RAM)".to_owned(),
-            Placement::CpuMmap => "Disque (mmap)".to_owned(),
-            Placement::DoesNotFit => "Ne tient pas".to_owned(),
+            PlannedPlacement::Cpu => "Processeur (RAM)".to_owned(),
+            PlannedPlacement::CpuMmap => "Disque (mmap)".to_owned(),
+            PlannedPlacement::DoesNotFit => "Ne tient pas".to_owned(),
         }
     }
 }
@@ -281,7 +306,7 @@ pub struct ModelPlacement {
     pub id: String,
     pub name: String,
     pub role: PlanRole,
-    pub placement: Placement,
+    pub placement: PlannedPlacement,
     pub vram_mb: u64,
     pub ram_mb: u64,
     /// A GPU backend of the machine can run this model.
@@ -291,7 +316,7 @@ pub struct ModelPlacement {
     pub warnings: Vec<String>,
 }
 
-/// Placement of the models of one phase.
+/// PlannedPlacement of the models of one phase.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlacementPlan {
     pub phase: Phase,
@@ -314,7 +339,7 @@ impl PlacementPlan {
     pub fn all_fit(&self) -> bool {
         self.models
             .iter()
-            .all(|m| m.placement != Placement::DoesNotFit)
+            .all(|m| m.placement != PlannedPlacement::DoesNotFit)
     }
 
     pub fn get(&self, role: PlanRole) -> Option<&ModelPlacement> {
@@ -421,7 +446,11 @@ fn place(
 
     let (placement, vram_mb, ram_mb) =
         if gpu_compatible && total <= vram_left && (!unified || total <= ram_left) {
-            (Placement::Gpu, total, if unified { total } else { 0 })
+            (
+                PlannedPlacement::Gpu,
+                total,
+                if unified { total } else { 0 },
+            )
         } else if let Some(split) = gpu_compatible
             .then(|| hybrid(est, vram_left, ram_left))
             .flatten()
@@ -429,11 +458,11 @@ fn place(
         {
             split
         } else if total <= ram_left {
-            (Placement::Cpu, 0, total)
+            (PlannedPlacement::Cpu, 0, total)
         } else if request.mmap && post_meeting && est.overhead_mb <= ram_left {
-            (Placement::CpuMmap, 0, est.overhead_mb)
+            (PlannedPlacement::CpuMmap, 0, est.overhead_mb)
         } else {
-            (Placement::DoesNotFit, 0, 0)
+            (PlannedPlacement::DoesNotFit, 0, 0)
         };
 
     let warnings = warnings_for(
@@ -461,7 +490,11 @@ fn place(
 ///
 /// The runtime overhead (KV cache, buffers) is counted on the GPU side, which
 /// keeps the VRAM estimate conservative.
-fn hybrid(est: &MemoryEstimate, vram_left: u64, ram_left: u64) -> Option<(Placement, u64, u64)> {
+fn hybrid(
+    est: &MemoryEstimate,
+    vram_left: u64,
+    ram_left: u64,
+) -> Option<(PlannedPlacement, u64, u64)> {
     let n = est.n_layers?;
     let layers = u64::from(n);
     if est.moe {
@@ -480,7 +513,7 @@ fn hybrid(est: &MemoryEstimate, vram_left: u64, ram_left: u64) -> Option<(Placem
             let vram = shared + experts.saturating_sub(ram);
             let cpu_moe_layers = u32::try_from(cpu_moe).unwrap_or(n);
             return Some((
-                Placement::Hybrid {
+                PlannedPlacement::Hybrid {
                     gpu_layers: n,
                     cpu_moe_layers,
                 },
@@ -505,7 +538,7 @@ fn hybrid(est: &MemoryEstimate, vram_left: u64, ram_left: u64) -> Option<(Placem
     }
     let gpu_layers = u32::try_from(gpu).unwrap_or(n);
     Some((
-        Placement::Hybrid {
+        PlannedPlacement::Hybrid {
             gpu_layers,
             cpu_moe_layers: 0,
         },
@@ -522,7 +555,7 @@ pub fn format_gb(mb: u64) -> String {
 fn warnings_for(
     budget: &MemoryBudget,
     request: &ModelRequest,
-    placement: Placement,
+    placement: PlannedPlacement,
     gpu_compatible: bool,
     vram_left: u64,
     ram_left: u64,
@@ -532,8 +565,8 @@ fn warnings_for(
     let total = request.estimate.total_mb();
     let mut out = Vec::new();
     match placement {
-        Placement::Gpu => {}
-        Placement::Hybrid {
+        PlannedPlacement::Gpu => {}
+        PlannedPlacement::Hybrid {
             gpu_layers,
             cpu_moe_layers: 0,
         } => {
@@ -542,7 +575,7 @@ fn warnings_for(
                 "{name} : {gpu_layers}/{n} couches sur le GPU, le reste en RAM — plus lent."
             ));
         }
-        Placement::Hybrid {
+        PlannedPlacement::Hybrid {
             gpu_layers,
             cpu_moe_layers,
         } => {
@@ -551,7 +584,7 @@ fn warnings_for(
                  couches en RAM — plus lent qu'entièrement en VRAM."
             ));
         }
-        Placement::Cpu => {
+        PlannedPlacement::Cpu => {
             if budget.has_gpu() {
                 if gpu_compatible {
                     out.push(format!(
@@ -570,13 +603,13 @@ fn warnings_for(
                 ));
             }
         }
-        Placement::CpuMmap => out.push(format!(
+        PlannedPlacement::CpuMmap => out.push(format!(
             "{name} ne tient pas en RAM (≈ {} nécessaires, {} disponibles) : lecture depuis le \
              disque (SSD), très lent. Réservé au traitement après la réunion.",
             format_gb(total),
             format_gb(ram_left)
         )),
-        Placement::DoesNotFit => out.push(format!(
+        PlannedPlacement::DoesNotFit => out.push(format!(
             "{name} ne tient pas en mémoire (≈ {} nécessaires ; VRAM libre {}, RAM libre {}).",
             format_gb(total),
             format_gb(vram_left),
@@ -667,7 +700,7 @@ mod tests {
             Phase::Live,
         );
         let m = &plan.models[0];
-        assert_eq!(m.placement, Placement::Gpu);
+        assert_eq!(m.placement, PlannedPlacement::Gpu);
         assert_eq!(m.vram_mb, 1500 + 375 + 200);
         assert_eq!(m.ram_mb, 0);
         assert!(m.warnings.is_empty());
@@ -689,14 +722,14 @@ mod tests {
         );
         assert_eq!(
             plan.get(PlanRole::LiveStt).unwrap().placement,
-            Placement::Gpu
+            PlannedPlacement::Gpu
         );
         assert_eq!(
             plan.get(PlanRole::Cleaning).unwrap().placement,
-            Placement::Gpu
+            PlannedPlacement::Gpu
         );
         let final_pass = plan.get(PlanRole::FinalStt).unwrap();
-        assert_eq!(final_pass.placement, Placement::Cpu);
+        assert_eq!(final_pass.placement, PlannedPlacement::Cpu);
         assert!(final_pass.warnings[0].contains("utilisera la RAM, plus lent"));
         assert!(final_pass.warnings[1].contains("trop lent sur processeur"));
         assert!(plan.vram_used_mb() <= 5600);
@@ -708,7 +741,7 @@ mod tests {
         let req = llm("9b", PlanRole::Summary, 5600, 32, false);
         let plan = plan_phase(&cuda(5130, 10650), &[req], Phase::PostMeeting);
         let m = &plan.models[0];
-        let Placement::Hybrid {
+        let PlannedPlacement::Hybrid {
             gpu_layers,
             cpu_moe_layers,
         } = m.placement
@@ -729,7 +762,7 @@ mod tests {
         let req = llm("moe", PlanRole::Summary, 21000, 40, true);
         let plan = plan_phase(&cuda(6973, 20889), &[req], Phase::PostMeeting);
         let m = &plan.models[0];
-        let Placement::Hybrid {
+        let PlannedPlacement::Hybrid {
             gpu_layers,
             cpu_moe_layers,
         } = m.placement
@@ -749,7 +782,7 @@ mod tests {
         let req = llm("moe", PlanRole::Summary, 21000, 40, true);
         let plan = plan_phase(&cuda(6973, 10650), &[req], Phase::PostMeeting);
         let m = &plan.models[0];
-        assert_eq!(m.placement, Placement::CpuMmap);
+        assert_eq!(m.placement, PlannedPlacement::CpuMmap);
         assert_eq!(m.vram_mb, 0);
         assert!(m.warnings[0].contains("SSD"));
     }
@@ -759,7 +792,7 @@ mod tests {
         let mut req = llm("big", PlanRole::Cleaning, 21000, 40, false);
         req.mmap = true;
         let plan = plan_phase(&MemoryBudget::cpu_only(8000), &[req], Phase::Live);
-        assert_eq!(plan.models[0].placement, Placement::DoesNotFit);
+        assert_eq!(plan.models[0].placement, PlannedPlacement::DoesNotFit);
         assert!(!plan.all_fit());
         assert!(plan.models[0].warnings[0].contains("ne tient pas en mémoire"));
     }
@@ -779,7 +812,7 @@ mod tests {
         // After the meeting, the summary gets the whole VRAM back.
         assert_eq!(
             phased.get(PlanRole::Summary).unwrap().placement,
-            Placement::Gpu
+            PlannedPlacement::Gpu
         );
         assert!(phased.all_fit());
         assert_eq!(
@@ -799,7 +832,7 @@ mod tests {
         ];
         let plan = plan_phase(&MemoryBudget::cpu_only(5120), &requests, Phase::Live);
         for m in &plan.models {
-            assert_eq!(m.placement, Placement::Cpu);
+            assert_eq!(m.placement, PlannedPlacement::Cpu);
             assert!(!m.gpu_compatible);
             // No GPU at all: running on the CPU is the normal case, no warning.
             assert!(m.warnings.is_empty());
@@ -813,7 +846,7 @@ mod tests {
         req.gpu_backends = vec![Backend::Cuda, Backend::Metal];
         let budget = MemoryBudget::with_gpu(7000, 10000, vec![Backend::Vulkan]);
         let m = &plan_phase(&budget, &[req], Phase::Live).models[0];
-        assert_eq!(m.placement, Placement::Cpu);
+        assert_eq!(m.placement, PlannedPlacement::Cpu);
         assert!(!m.gpu_compatible);
         assert!(m.warnings[0].contains("ne peut pas utiliser ce GPU"));
     }
@@ -829,7 +862,7 @@ mod tests {
         let mut a = llm("a", PlanRole::Cleaning, 2700, 32, false);
         a.gpu_backends = vec![Backend::Metal];
         let m = &plan_phase(&budget, &[a], Phase::Live).models[0];
-        assert_eq!(m.placement, Placement::Gpu);
+        assert_eq!(m.placement, PlannedPlacement::Gpu);
         assert_eq!(m.vram_mb, m.ram_mb);
     }
 
@@ -841,13 +874,16 @@ mod tests {
             llm("moe", PlanRole::Summary, 21000, 40, true),
         ];
         let phased = plan(&MemoryBudget::cpu_only(0), &requests);
-        assert_eq!(phased.live.models[0].placement, Placement::DoesNotFit);
+        assert_eq!(
+            phased.live.models[0].placement,
+            PlannedPlacement::DoesNotFit
+        );
         assert!(
             phased
                 .post_meeting
                 .models
                 .iter()
-                .all(|m| m.placement == Placement::DoesNotFit)
+                .all(|m| m.placement == PlannedPlacement::DoesNotFit)
         );
         assert!(!phased.all_fit());
     }
@@ -856,5 +892,35 @@ mod tests {
     fn format_gb_is_french() {
         assert_eq!(format_gb(1536), "1,5 Go");
         assert_eq!(format_gb(0), "0,0 Go");
+    }
+}
+
+#[cfg(test)]
+mod launch_tests {
+    use super::PlannedPlacement;
+    use ta_core::placement::{MoeOffload, Placement};
+
+    #[test]
+    fn planned_placement_converts_to_launch_contract() {
+        let moe = PlannedPlacement::Hybrid {
+            gpu_layers: 40,
+            cpu_moe_layers: 35,
+        }
+        .to_launch()
+        .unwrap();
+        assert_eq!(moe.placement, Placement::Hybrid { gpu_layers: 40 });
+        assert_eq!(moe.moe, MoeOffload::FirstLayers(35));
+        let dense = PlannedPlacement::Hybrid {
+            gpu_layers: 23,
+            cpu_moe_layers: 0,
+        }
+        .to_launch()
+        .unwrap();
+        assert_eq!(dense.moe, MoeOffload::None);
+        assert_eq!(
+            PlannedPlacement::Gpu.to_launch().unwrap().placement,
+            Placement::Gpu
+        );
+        assert!(PlannedPlacement::DoesNotFit.to_launch().is_none());
     }
 }
