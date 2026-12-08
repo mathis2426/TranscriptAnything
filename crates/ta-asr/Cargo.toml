@@ -1,9 +1,62 @@
 [package]
 name = "ta-asr"
-description = "Speech-to-text engines (Kyutai, Nemotron, Qwen3-ASR, Parakeet, Whisper)"
+description = "Speech-to-text engines (Kyutai, Nemotron, Qwen3-ASR, Parakeet) and Silero VAD"
 version.workspace = true
 edition.workspace = true
 publish = false
 
+# Every inference runtime sits behind a feature so the default build stays
+# pure Rust and light. CI runs `--all-features`: each feature must therefore
+# build on Linux, macOS and Windows without a GPU toolkit.
+#
+# CUDA is NOT a feature (it needs nvcc at build time, which `--all-features`
+# on the CI runners cannot provide). It is switched on with the custom cfg
+# `ta_cuda`, see the `[target.'cfg(ta_cuda)'.dependencies]` table below and
+# `crates/ta-asr/README.md`.
+[features]
+default = []
+# sherpa-onnx (Apache-2.0) + ONNX Runtime (MIT), prebuilt static libraries
+# downloaded from the sherpa-onnx GitHub release by `sherpa-onnx-sys`'s build
+# script (or taken from `SHERPA_ONNX_LIB_DIR`). Silero VAD, Parakeet TDT v3,
+# Nemotron 3.5 Streaming, Qwen3-ASR.
+sherpa = ["dep:sherpa-onnx", "dep:sherpa-onnx-sys"]
+# Kyutai stt-1b-en_fr through the official `moshi` crate on candle (CPU here;
+# CUDA with `--cfg ta_cuda`). Metal (macOS, later) would follow the same cfg
+# pattern: a `metal` feature would break `--all-features` on Linux/Windows.
+kyutai = ["dep:moshi", "dep:candle", "dep:candle-nn", "dep:candle-transformers"]
+
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
 ta-core.workspace = true
+thiserror.workspace = true
+
+# sherpa-onnx official Rust bindings (Apache-2.0). Pinned: the sys crate's
+# build script downloads the prebuilt archive of exactly this version.
+sherpa-onnx = { version = "=2.0.3", optional = true }
+sherpa-onnx-sys = { version = "=2.0.3", optional = true }
+
+# Kyutai's official Rust implementation (MIT OR Apache-2.0) and the candle
+# version it is built against (MIT OR Apache-2.0).
+moshi = { version = "0.6.4", optional = true }
+candle = { package = "candle-core", version = "0.9.1", optional = true }
+candle-nn = { version = "0.9.1", optional = true }
+candle-transformers = { version = "0.9.1", optional = true }
+
+# CUDA build of Kyutai: `RUSTFLAGS="--cfg ta_cuda" cargo build --features kyutai`.
+# Needs the CUDA toolkit (nvcc + cuBLAS/cuRAND/NVRTC import libraries) and
+# `CUDA_COMPUTE_CAP` when no GPU is present on the build machine.
+[target.'cfg(ta_cuda)'.dependencies]
+moshi = { version = "0.6.4", optional = true, features = ["cuda"] }
+candle = { package = "candle-core", version = "0.9.1", optional = true, features = ["cuda"] }
+candle-nn = { version = "0.9.1", optional = true, features = ["cuda"] }
+
+[dev-dependencies]
+# WAV reading in the `asr_lab` example (Apache-2.0, already used by ta-audio).
+hound = "3.5.1"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(ta_cuda)"] }
+
+[[example]]
+name = "asr_lab"
