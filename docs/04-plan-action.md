@@ -1,0 +1,186 @@
+# 04 — Plan d'action détaillé
+
+> Durées données **à titre indicatif**, en semaines de travail (S), pour un développement piloté par un orchestrateur et des agents IA spécialisés, sous la supervision du porteur de projet. Chaque phase se termine par un **jalon démontrable**.
+
+## 0. Décisions d'architecture retenues (ADR initiaux)
+
+| # | Décision | Justification | Réversibilité |
+|---|---|---|---|
+| ADR-001 | **Tauri 2 + cœur Rust + UI React/TypeScript** | Bundle léger, inférence native, précédents Handy, Meetily, Vibe | Faible : structurant |
+| ADR-002 | **Inférence in-process en Rust, sans Python** | Packaging et signature simples, démarrage rapide | Moyenne |
+| ADR-003 | **STT par défaut : Parakeet TDT 0.6B v3 int8** (dictée + batch FR/EN) ; **Whisper large-v3-turbo** pour le multilingue | Meilleur ratio qualité/vitesse en FR, CPU seul possible | Élevée : trait `AsrEngine` |
+| ADR-004 | **VAD Silero v6** | Référence, licence MIT | Élevée |
+| ADR-005 | **Diarisation sherpa-onnx** + astuce des deux pistes (micro / système) | Sans token HF, sur CPU, Apache-2.0 | Élevée : trait `Diarizer` |
+| ADR-006 | **LLM : llama-server (llama.cpp) en sidecar**, modèles GGUF Apache-2.0 (Qwen3.5, Gemma 4, Ministral 3), endpoint compatible OpenAI | Crash isolé, JSON contraint, option « mon Ollama » gratuite | Élevée : trait `LlmClient` |
+| ADR-007 | **SQLite + FTS5** (puis sqlite-vec en V2) | Local, robuste, recherche accentuée FR | Moyenne |
+| ADR-008 | **MCP : binaire `ta-mcp` stdio (rmcp)**, lecture seule par défaut | Branchable sur Claude Desktop et tout client MCP | Élevée |
+| ADR-009 | **Notion via l'API REST officielle**, export à l'initiative de l'utilisateur, token dans le trousseau OS | Déterministe, sans LLM cloud | Élevée |
+| ADR-010 | **yt-dlp et ffmpeg (LGPL) en sidecars téléchargés à la demande** | Mises à jour découplées, licences maîtrisées | Élevée |
+| ADR-011 | **Jobs lourds dans un process worker** (même binaire, `--worker`) | Un crash FFI ne fait pas tomber l'UI | Moyenne |
+| ADR-012 | **Zéro télémétrie, aucun réseau pendant le traitement** ; test « hors ligne » en CI | Promesse produit | Non négociable |
+
+> Les ADR 003, 005 et 006 seront **confirmés ou amendés par les spikes de la phase 1**.
+
+---
+
+## Phase 0 — Cadrage & fondations (S1-S2)
+
+**Objectif** : un dépôt prêt pour le travail en parallèle de plusieurs agents.
+
+| Lot | Tâches | Agent | Livrable |
+|---|---|---|---|
+| 0.1 Décisions produit | Trancher les questions ouvertes (plateforme prioritaire, licence, matériel minimal, intégrations) | Orchestrateur + porteur | `docs/01-contexte.md` mis à jour |
+| 0.2 Scaffold monorepo | Workspace Cargo + pnpm, `apps/desktop` (Tauri 2 + React + Vite + TS), `apps/mcp`, crates vides `ta-*`, `rust-toolchain.toml` | Agent DevOps | App « hello » qui se lance sur 3 OS |
+| 0.3 Contrats d'interfaces | Dans `ta-core`, définir les traits et types : `AudioSource`, `AsrEngine`, `Diarizer`, `LlmClient`, `Transcript`, `Segment`, `Speaker`, `Job`, `JobEvent`, et les erreurs | **Orchestrateur / Architecte** | Contrats figés, qui permettent ensuite le travail en parallèle |
+| 0.4 CI | GitHub Actions : matrice macos-14 / windows / ubuntu ; fmt, clippy, nextest, vitest, `cargo deny` (licences), `cargo audit` | Agent DevOps | CI verte |
+| 0.5 Corpus de benchmark | 10-15 extraits FR/EN (réunion 2-4 locuteurs, dictée, YouTube bruité) avec transcription de référence et annotation locuteurs (RTTM) ; script WER/DER | Agent QA / Bench | `fixtures/` + `scripts/bench` |
+| 0.6 Politique licences | Registre des modèles et dépendances (licence, attribution, usage commercial) | Agent Docs | `docs/licences.md` + `models/catalog.json` v0 |
+
+**Jalon J0** : la CI est verte sur 3 OS, les contrats sont mergés et le corpus de benchmark est disponible.
+
+---
+
+## Phase 1 — Spikes techniques de dérisquage (S2-S4, en parallèle)
+
+Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un **worktree isolé**, et se termine par un court rapport (mesures + recommandation) qui confirme ou amende un ADR.
+
+| Spike | Question | Critère de succès | Agent |
+|---|---|---|---|
+| **S1 — Banc STT** | Parakeet v3 vs Whisper turbo vs Canary : WER FR/EN, RTF, latence, RAM | WER FR < 10 % ; dictée < 1 s sur CPU récent | Agent ML |
+| **S2 — Capture audio système** | Capture micro + système sur macOS (process taps / ScreenCaptureKit), Windows (WASAPI loopback) et Linux (PipeWire) | 30 min d'appel visio enregistrées en 2 pistes synchronisées sur chaque OS | Agent Audio |
+| **S3 — LLM local** | llama-server en sidecar : démarrage, JSON contraint, résumé map-reduce d'une réunion d'1 h, latence de correction de dictée | Résumé valide en JSON ; correction < 700 ms avec un modèle 2-4B | Agent LLM |
+| **S4 — Diarisation** | sherpa-onnx vs pyannote community-1 : DER sur le corpus, vitesse CPU | DER < 20 % ; > 5× temps réel sur CPU | Agent ML |
+| **S5 — Dictée système** | Raccourci global push-to-talk + injection (presse-papier / enigo) sur 3 OS, Wayland compris | Insertion fiable dans navigateur, VS Code, Word, Slack | Agent Desktop |
+| **S6 — Médias** | yt-dlp (+ Deno) et ffmpeg LGPL en sidecars, téléchargement à la demande, extraction audio 16 kHz | URL YouTube → WAV en < 30 s pour 10 min | Agent Intégrations |
+
+**Jalon J1** : rapport de synthèse des spikes, ADR mis à jour, choix des modèles par défaut figés dans `catalog.json`.
+
+---
+
+## Phase 2 — MVP « Fichiers & YouTube » (S5-S8)
+
+> On commence par le mode **batch**, le plus simple : il fait naître tout le pipeline (ASR → diarisation → LLM → stockage → export) que les autres modes réutiliseront.
+
+| Lot | Contenu | Agent |
+|---|---|---|
+| 2.1 `ta-models` | Catalogue, détection matériel, téléchargement reprenable + sha256, écran « Modèles » | Agent ML |
+| 2.2 `ta-media` | Import de fichiers (glisser-déposer), URL YouTube, normalisation audio, sous-titres existants en option | Agent Intégrations |
+| 2.3 `ta-pipeline` + `ta-asr` | Jobs (file d'attente, progression, annulation, process worker), VAD, chunking, transcription horodatée mot à mot | Agent Core |
+| 2.4 `ta-diarize` | Diarisation offline, renommage manuel des locuteurs | Agent ML |
+| 2.5 `ta-llm` | Résumé, chapitres, points clés (map-reduce, JSON validé), modèles de prompts FR/EN | Agent LLM |
+| 2.6 `ta-store` | SQLite + migrations, FTS5, conservation de l'audio optionnelle | Agent Core |
+| 2.7 UI | Bibliothèque, vue transcription (lecteur synchronisé, édition, locuteurs colorés), vue résumé, recherche | Agent Frontend |
+| 2.8 `ta-export` | Markdown, TXT, SRT, VTT, JSON, DOCX | Agent Intégrations |
+| 2.9 QA | Tests du pipeline sur le corpus (seuils WER/DER), snapshots des exports, test « réseau coupé » | Agent QA |
+
+**Jalon J2 — Démo** : glisser une vidéo ou coller une URL YouTube → transcription avec locuteurs → résumé et chapitres → export Markdown. Tout se fait hors ligne, sauf le téléchargement YouTube.
+
+---
+
+## Phase 3 — Mode Dictée (S9-S11)
+
+| Lot | Contenu | Agent |
+|---|---|---|
+| 3.1 `ta-dictate` | Raccourci global (push-to-talk / bascule), overlay d'enregistrement minimal, injection de texte, restauration du presse-papier | Agent Desktop |
+| 3.2 Streaming | Capture micro → VAD → Parakeet par énoncé, résultat partiel affiché | Agent Core |
+| 3.3 Correction IA | Modes **Brut / Propre / Reformulé / Personnalisé**, vocabulaire personnel (noms propres, jargon), diff des corrections, température 0 | Agent LLM |
+| 3.4 Commandes vocales | « nouvelle ligne », « point », « supprime ça »… traitées de façon **déterministe** | Agent LLM |
+| 3.5 Onboarding | Permissions (Micro, Accessibilité macOS), test du raccourci, choix du modèle selon le matériel | Agent Frontend |
+| 3.6 Historique | Les dictées sont enregistrées dans la bibliothèque (désactivable) | Agent Core |
+
+**Jalon J3** : dictée en français dans n'importe quelle application, latence < 1 s, corrections pertinentes, sur les 3 OS.
+
+---
+
+## Phase 4 — Mode Réunion (S12-S16)
+
+| Lot | Contenu | Agent |
+|---|---|---|
+| 4.1 `ta-audio` prod | Capture 2 pistes (micro + système) par OS, mixage, AEC, écriture continue sur disque (résistante aux crashs) | Agent Audio |
+| 4.2 Live | Transcription en direct pendant la réunion (moi / eux), prise de notes manuelle horodatée | Agent Core + Frontend |
+| 4.3 Post-traitement | À la fin : re-transcription haute qualité, diarisation fine de la piste « eux », chapitres, résumé structuré (décisions, actions avec responsable et échéance, questions ouvertes) | Agent ML + LLM |
+| 4.4 Modèles de CR | Gabarits : réunion d'équipe, client, entretien, cours, 1:1 ; personnalisables | Agent LLM |
+| 4.5 Détection de réunion | Option : suggestion d'enregistrer quand Zoom, Teams ou Meet utilisent le micro | Agent Desktop |
+| 4.6 Conformité | Rappel de consentement à l'enregistrement, politique de rétention, suppression sécurisée | Agent Docs + Frontend |
+
+**Jalon J4** : une visio d'1 h sur Teams, Meet ou Zoom est enregistrée sans bot, avec compte rendu structuré disponible en moins de 5 min après la fin (machine 16 Go).
+
+---
+
+## Phase 5 — Intégrations MCP / API / Notion (S17-S19)
+
+| Lot | Contenu | Agent |
+|---|---|---|
+| 5.1 `ta-mcp` (stdio) | Outils `search_transcripts`, `list_recordings`, `get_transcript`, `get_summary`, `list_action_items`, `list_speakers` ; ressources `transcript://{id}` ; prompts « résumer », « extraire les actions ». Lecture seule par défaut. Lancement depuis l'app. | Agent Intégrations |
+| 5.2 Outils d'écriture (option) | `transcribe_file`, `transcribe_url` (déclenchent un job local) | Agent Intégrations |
+| 5.3 `ta-api` | API HTTP locale (127.0.0.1, token, vérification de l'Origin, désactivée par défaut) + MCP Streamable HTTP | Agent Intégrations |
+| 5.4 `ta-notion` | Connexion (token d'intégration dans le trousseau), choix de la page ou base cible, export transcription + résumé + actions, pièce jointe SRT | Agent Intégrations |
+| 5.5 Doc utilisateurs | Guide « Brancher Transcript Anything à Claude Desktop / Cursor », guide Notion | Agent Docs |
+| 5.6 QA | Conformité MCP (MCP Inspector CLI), tests d'intégration Notion sur un espace de test | Agent QA |
+
+**Jalon J5** : depuis Claude Desktop, demander « Quelles actions m'ont été assignées dans mes réunions cette semaine ? » → réponse fondée sur la bibliothèque locale. Export d'un CR dans Notion en 1 clic.
+
+---
+
+## Phase 6 — Durcissement & bêta publique (S20-S23)
+
+| Lot | Contenu | Agent |
+|---|---|---|
+| 6.1 Packaging | DMG notarisé, MSI/NSIS signé (Azure Artifact Signing), AppImage/deb/rpm ; signature des sidecars ; auto-update signé | Agent DevOps |
+| 6.2 Variantes GPU | Build Metal / Vulkan par défaut, artefact CUDA optionnel | Agent DevOps |
+| 6.3 Performance | Profilage mémoire et CPU, modèles adaptés au matériel, gestion batterie | Agent Core |
+| 6.4 Audit confidentialité | Vérification qu'aucun appel réseau n'a lieu hors des actions explicites ; doc « Privacy » ; revue de sécurité (API locale, MCP) | Agent QA + `/security-review` |
+| 6.5 UX & i18n | Interface FR/EN, accessibilité, raccourcis, thème clair/sombre | Agent Frontend |
+| 6.6 Bêta | Programme de bêta-testeurs, canal de retours, crash reports **locaux et opt-in** | Orchestrateur |
+
+**Jalon J6** : **v0.1 bêta** publique signée sur les 3 OS.
+
+---
+
+## V2 et au-delà (backlog priorisé)
+
+1. Enrôlement de voix (reconnaître les participants récurrents).
+2. Recherche sémantique (sqlite-vec + embeddings multilingues) et **questions-réponses sur tout l'historique**.
+3. Diarisation live (Sortformer / Nemotron Diarization).
+4. Intégrations Obsidian, Google Docs, Slack, webhooks.
+5. Dictée contextuelle (texte autour du curseur, en local).
+6. Traduction (Canary), sous-titrage incrusté.
+7. Synchronisation multi-appareils chiffrée de bout en bout, puis mobile.
+
+---
+
+## Calendrier synthétique
+
+```
+S1  S2  S3  S4  S5  S6  S7  S8  S9  S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23
+[P0 ]                                                                                       J0
+    [ P1 Spikes ]                                                                            J1
+                [   P2 MVP Fichiers/YouTube  ]                                               J2
+                                [ P3 Dictée  ]                                               J3
+                                            [    P4 Réunions     ]                           J4
+                                                                [ P5 MCP/API/Notion]         J5
+                                                                            [ P6 Bêta     ]  J6
+```
+
+## Indicateurs de suivi
+
+| Indicateur | Cible bêta |
+|---|---|
+| WER FR (corpus interne) | < 8 % (batch), < 10 % (dictée) |
+| DER réunions | < 15 % (avec l'astuce 2 pistes) |
+| Latence dictée (fin de parole → texte) | < 1 s (p90) |
+| Délai du CR après une réunion d'1 h (16 Go) | < 5 min |
+| Appels réseau non sollicités | **0** |
+| Taille de l'installeur (hors modèles) | < 60 Mo |
+| Couverture de tests du cœur Rust | > 70 % |
+
+## Risques projet
+
+| Risque | Probabilité | Impact | Mitigation |
+|---|---|---|---|
+| Capture audio système instable sur un OS | Moyenne | Fort | Spike S2 tôt, backends multiples, OS prioritaire d'abord |
+| Qualité du résumé insuffisante avec de petits LLM | Moyenne | Moyen | Map-reduce, jeu d'évaluation, option « mon Ollama / modèle plus gros » |
+| Licences de modèles (NVIDIA, pyannote) | Moyenne | Fort | Registre des licences, alternatives prêtes (Whisper MIT), revue juridique avant la bêta |
+| Dérive de périmètre (3 produits en 1) | Élevée | Fort | Phasage strict, moteur commun, chaque phase livrable seule |
+| YouTube qui casse yt-dlp | Élevée | Faible | Mise à jour découplée, fonction optionnelle |
+| Concurrence (Superwhisper, Anarlog) | Élevée | Moyen | Différenciation open source + multiplateforme + MCP corpus |
