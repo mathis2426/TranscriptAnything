@@ -8,7 +8,7 @@
 |---|---|---|---|
 | ADR-001 | **Tauri 2 + cœur Rust + UI React/TypeScript** | Bundle léger, inférence native, précédents Handy, Meetily, Vibe | Faible : structurant |
 | ADR-002 | **Inférence in-process en Rust, sans Python** | Packaging et signature simples, démarrage rapide | Moyenne |
-| ADR-003 | **STT par défaut : Parakeet TDT 0.6B v3 int8** (dictée + batch FR/EN) ; **Whisper large-v3-turbo** pour le multilingue | Meilleur ratio qualité/vitesse en FR, CPU seul possible | Élevée : trait `AsrEngine` |
+| ADR-003 *(révisé le 2026-12-08)* | **STT choisi selon le profil de langue** (voir doc 06). Profil « FR+EN mélangés » : **Kyutai stt-1b-en_fr** / **Nemotron Streaming** en live, **Qwen3-ASR 1.7B** en passe finale. Profils monolingues : Parakeet v3 (avec garde-fou anti-dérive) / Canary. Multilingue : Whisper turbo. | Parakeet v3 et Whisper en mode auto **dérivent vers l'anglais** sur du FR spontané mélangé | Élevée : traits `StreamingAsr` / `AsrEngine` |
 | ADR-004 | **VAD Silero v6** | Référence, licence MIT | Élevée |
 | ADR-005 | **Diarisation sherpa-onnx** + astuce des deux pistes (micro / système) | Sans token HF, sur CPU, Apache-2.0 | Élevée : trait `Diarizer` |
 | ADR-006 | **LLM : llama-server (llama.cpp) en sidecar**, modèles GGUF Apache-2.0 (Qwen3.5, Gemma 4, Ministral 3), endpoint compatible OpenAI | Crash isolé, JSON contraint, option « mon Ollama » gratuite | Élevée : trait `LlmClient` |
@@ -17,9 +17,11 @@
 | ADR-009 | **Notion via l'API REST officielle**, export à l'initiative de l'utilisateur, token dans le trousseau OS | Déterministe, sans LLM cloud | Élevée |
 | ADR-010 | **yt-dlp et ffmpeg (LGPL) en sidecars téléchargés à la demande** | Mises à jour découplées, licences maîtrisées | Élevée |
 | ADR-011 | **Jobs lourds dans un process worker** (même binaire, `--worker`) | Un crash FFI ne fait pas tomber l'UI | Moyenne |
+| ADR-013 | **Pipeline live en 3 passes** : provisoire (streaming) → final (batch sur l'énoncé) → nettoyage (règles + LLM) ; **3 préréglages de latence** | Texte rapide **et** précis, qui se corrige en direct | Moyenne |
+| ADR-014 | **Le nettoyage LLM renvoie des éditions (suppressions de spans), jamais du texte libre** ; verbatim toujours conservé | Pas d'hallucination ni de traduction, diff affichable, auditabilité | Élevée |
 | ADR-012 | **Zéro télémétrie, aucun réseau pendant le traitement** ; test « hors ligne » en CI | Promesse produit | Non négociable |
 
-> Les ADR 003, 005 et 006 seront **confirmés ou amendés par les spikes de la phase 1**.
+> Les ADR 003, 005, 006, 013 et 014 seront **confirmés ou amendés par les spikes de la phase 1**.
 
 ---
 
@@ -33,7 +35,7 @@
 | 0.2 Scaffold monorepo | Workspace Cargo + pnpm, `apps/desktop` (Tauri 2 + React + Vite + TS), `apps/mcp`, crates vides `ta-*`, `rust-toolchain.toml` | Agent DevOps | App « hello » qui se lance sur 3 OS |
 | 0.3 Contrats d'interfaces | Dans `ta-core`, définir les traits et types : `AudioSource`, `AsrEngine`, `Diarizer`, `LlmClient`, `Transcript`, `Segment`, `Speaker`, `Job`, `JobEvent`, et les erreurs | **Orchestrateur / Architecte** | Contrats figés, qui permettent ensuite le travail en parallèle |
 | 0.4 CI | GitHub Actions : matrice macos-14 / windows / ubuntu ; fmt, clippy, nextest, vitest, `cargo deny` (licences), `cargo audit` | Agent DevOps | CI verte |
-| 0.5 Corpus de benchmark | 10-15 extraits FR/EN (réunion 2-4 locuteurs, dictée, YouTube bruité) avec transcription de référence et annotation locuteurs (RTTM) ; script WER/DER | Agent QA / Bench | `fixtures/` + `scripts/bench` |
+| 0.5 Corpus de benchmark | 10-15 extraits FR/EN (réunion 2-4 locuteurs, dictée, YouTube bruité) avec transcription de référence et annotation locuteurs (RTTM) ; **corpus code-switching FR/EN de 45-60 min annoté en langue par mot** ; **jeu d'auto-corrections FR/EN** ; scripts WER/DER/taux de dérive/erasure (cf. doc 06 §3) | Agent QA / Bench | `fixtures/` + `scripts/bench` |
 | 0.6 Politique licences | Registre des modèles et dépendances (licence, attribution, usage commercial) | Agent Docs | `docs/licences.md` + `models/catalog.json` v0 |
 
 **Jalon J0** : la CI est verte sur 3 OS, les contrats sont mergés et le corpus de benchmark est disponible.
@@ -46,11 +48,12 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 
 | Spike | Question | Critère de succès | Agent |
 |---|---|---|---|
-| **S1 — Banc STT** | Parakeet v3 vs Whisper turbo vs Canary : WER FR/EN, RTF, latence, RAM | WER FR < 10 % ; dictée < 1 s sur CPU récent | Agent ML |
+| **S1 — Banc STT** | Kyutai stt-1b-en_fr, Nemotron Streaming, Qwen3-ASR, Parakeet v3, Canary, Whisper turbo : WER FR/EN, **code-switching** (dérive, WER aux bascules), RTF, latence, RAM, sur CPU / Apple / NVIDIA | WER FR < 10 % ; **0 dérive** ; WER aux bascules < 15 % ; dictée < 1 s | Agent ML |
 | **S2 — Capture audio système** | Capture micro + système sur macOS (process taps / ScreenCaptureKit), Windows (WASAPI loopback) et Linux (PipeWire) | 30 min d'appel visio enregistrées en 2 pistes synchronisées sur chaque OS | Agent Audio |
 | **S3 — LLM local** | llama-server en sidecar : démarrage, JSON contraint, résumé map-reduce d'une réunion d'1 h, latence de correction de dictée | Résumé valide en JSON ; correction < 700 ms avec un modèle 2-4B | Agent LLM |
 | **S4 — Diarisation** | sherpa-onnx vs pyannote community-1 : DER sur le corpus, vitesse CPU | DER < 20 % ; > 5× temps réel sur CPU | Agent ML |
 | **S5 — Dictée système** | Raccourci global push-to-talk + injection (presse-papier / enigo) sur 3 OS, Wayland compris | Insertion fiable dans navigateur, VS Code, Word, Slack | Agent Desktop |
+| **S7 — Live auto-correctif** | Prototype du pipeline en 3 passes avec les 3 préréglages ; nettoyage par éditions de spans (JSON GBNF) ; mesure du TTFT, de la finalisation et de l'erasure ; taux de fausses suppressions | Cibles des préréglages tenues ; fausses suppressions < 1 % ; auto-corrections appliquées > 85 % | Agent ML + Agent LLM |
 | **S6 — Médias** | yt-dlp (+ Deno) et ffmpeg LGPL en sidecars, téléchargement à la demande, extraction audio 16 kHz | URL YouTube → WAV en < 30 s pour 10 min | Agent Intégrations |
 
 **Jalon J1** : rapport de synthèse des spikes, ADR mis à jour, choix des modèles par défaut figés dans `catalog.json`.
@@ -82,8 +85,9 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | Lot | Contenu | Agent |
 |---|---|---|
 | 3.1 `ta-dictate` | Raccourci global (push-to-talk / bascule), overlay d'enregistrement minimal, injection de texte, restauration du presse-papier | Agent Desktop |
-| 3.2 Streaming | Capture micro → VAD → Parakeet par énoncé, résultat partiel affiché | Agent Core |
-| 3.3 Correction IA | Modes **Brut / Propre / Reformulé / Personnalisé**, vocabulaire personnel (noms propres, jargon), diff des corrections, température 0 | Agent LLM |
+| 3.2 Streaming | Pipeline live en 3 passes (doc 06), profils de langue, **préréglages de latence Instantané / Équilibré / Précis** + curseur, garde-fou anti-dérive | Agent Core + Agent ML |
+| 3.3 Correction IA | Modes **Brut / Propre / Reformulé / Personnalisé** ; **auto-corrections orales FR/EN** (« non pardon », « I mean »…) par éditions de spans ; glossaire bilingue personnel ; consigne « ne traduis rien » ; diff des corrections | Agent LLM |
+| 3.3b Aperçu & injection | Fenêtre d'aperçu flottante (gris → noir → nettoyé) ; politiques d'injection À la fin / Par phrase / Frappe live (expérimentale) ; « efface ça / scratch that » avant et après injection | Agent Desktop + Frontend |
 | 3.4 Commandes vocales | « nouvelle ligne », « point », « supprime ça »… traitées de façon **déterministe** | Agent LLM |
 | 3.5 Onboarding | Permissions (Micro, Accessibilité macOS), test du raccourci, choix du modèle selon le matériel | Agent Frontend |
 | 3.6 Historique | Les dictées sont enregistrées dans la bibliothèque (désactivable) | Agent Core |
@@ -97,7 +101,7 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | Lot | Contenu | Agent |
 |---|---|---|
 | 4.1 `ta-audio` prod | Capture 2 pistes (micro + système) par OS, mixage, AEC, écriture continue sur disque (résistante aux crashs) | Agent Audio |
-| 4.2 Live | Transcription en direct pendant la réunion (moi / eux), prise de notes manuelle horodatée | Agent Core + Frontend |
+| 4.2 Live | Transcription en direct auto-corrective (moi / eux) avec couches **verbatim / nettoyé**, scellement des segments, préréglage de latence ; prise de notes horodatée | Agent Core + Frontend |
 | 4.3 Post-traitement | À la fin : re-transcription haute qualité, diarisation fine de la piste « eux », chapitres, résumé structuré (décisions, actions avec responsable et échéance, questions ouvertes) | Agent ML + LLM |
 | 4.4 Modèles de CR | Gabarits : réunion d'équipe, client, entretien, cours, 1:1 ; personnalisables | Agent LLM |
 | 4.5 Détection de réunion | Option : suggestion d'enregistrer quand Zoom, Teams ou Meet utilisent le micro | Agent Desktop |
@@ -167,6 +171,9 @@ S1  S2  S3  S4  S5  S6  S7  S8  S9  S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 
 | Indicateur | Cible bêta |
 |---|---|
 | WER FR (corpus interne) | < 8 % (batch), < 10 % (dictée) |
+| Code-switching FR/EN | 0 dérive ; WER aux bascules < 15 % ; WER global < 12 % |
+| Live (Équilibré) | TTFT ≤ 800 ms ; finalisation ≤ 1,5 s |
+| Nettoyage | fausses suppressions < 1 % ; auto-corrections appliquées > 85 % |
 | DER réunions | < 15 % (avec l'astuce 2 pistes) |
 | Latence dictée (fin de parole → texte) | < 1 s (p90) |
 | Délai du CR après une réunion d'1 h (16 Go) | < 5 min |
@@ -180,6 +187,7 @@ S1  S2  S3  S4  S5  S6  S7  S8  S9  S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 
 |---|---|---|---|
 | Capture audio système instable sur un OS | Moyenne | Fort | Spike S2 tôt, backends multiples, OS prioritaire d'abord |
 | Qualité du résumé insuffisante avec de petits LLM | Moyenne | Moyen | Map-reduce, jeu d'évaluation, option « mon Ollama / modèle plus gros » |
+| Aucun moteur ne gère bien le FR/EN mélangé | Moyenne | Fort | Matrice de test S1, post-correction LLM bilingue, glossaire, puis fine-tuning léger sur données synthétiques |
 | Licences de modèles (NVIDIA, pyannote) | Moyenne | Fort | Registre des licences, alternatives prêtes (Whisper MIT), revue juridique avant la bêta |
 | Dérive de périmètre (3 produits en 1) | Élevée | Fort | Phasage strict, moteur commun, chaque phase livrable seule |
 | YouTube qui casse yt-dlp | Élevée | Faible | Mise à jour découplée, fonction optionnelle |

@@ -47,6 +47,7 @@ Un sidecar Python avec torch pèserait plus d'1 Go et compliquerait la signature
 |------|-------|----------|
 | ASR Whisper | `whisper-rs` (features metal / vulkan / cuda) | Whisper large-v3-turbo et variantes |
 | ASR multi-moteurs | `transcribe-rs` (issu de Handy) | Whisper, Parakeet TDT v3 int8, Moonshine, Canary… |
+| ASR streaming bilingue | Kyutai stt-1b-en_fr (candle / MLX), Nemotron Streaming (sherpa-onnx / transcribe.cpp), Qwen3-ASR (transcribe.cpp) | Profil FR+EN mélangés, voir doc 06 ; transcribe.cpp évalué comme runtime unique |
 | Diarisation | `sherpa-onnx` (bindings officiels) | Segmentation pyannote + embeddings. `sherpa-rs` semble archivé |
 | ONNX générique | `ort` 2.0 (RC) | Version exacte à figer |
 | LLM | `llama-cpp-2`, **ou** `llama-server` en sidecar | Le sidecar isole les crashs ; à décider au spike S3 |

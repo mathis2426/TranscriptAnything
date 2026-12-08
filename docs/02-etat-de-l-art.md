@@ -34,6 +34,9 @@
 **Streaming Whisper** : LocalAgreement (whisper_streaming) a été supplanté par SimulStreaming. Les modèles nativement streaming rendent ces surcouches moins nécessaires.
 
 ### 1.3 Recommandation
+
+> ⚠️ **Révisé le 2026-12-08** : Parakeet v3 et Whisper (en mode auto) **dérivent vers l'anglais** sur du français spontané mélangé d'anglais. Pour le profil « FR+EN mélangés », voir [06 — Bilingue & live auto-correctif](06-live-bilingue-autocorrection.md) : Kyutai stt-1b-en_fr / Nemotron Streaming en live, Qwen3-ASR en passe finale. Le tableau ci-dessous reste valable pour les **profils monolingues**.
+
 | Usage | Par défaut | Plan B |
 |---|---|---|
 | **Dictée temps réel** | **Parakeet TDT 0.6B v3 int8** + Silero VAD (via sherpa-onnx / transcribe-rs) : latence perçue 300-600 ms, CPU seul | Voxtral Realtime / Kyutai (GPU, vrai streaming) ; Whisper small (petites machines) |
