@@ -3,6 +3,7 @@ name = "ta-pipeline"
 description = "Job orchestration, VAD, chunking and the 3-pass live pipeline"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 ta-core.workspace = true

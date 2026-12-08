@@ -3,6 +3,7 @@ name = "ta-llm"
 description = "Local LLM client (llama-server sidecar), summaries and cleaning edits"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 ta-core.workspace = true

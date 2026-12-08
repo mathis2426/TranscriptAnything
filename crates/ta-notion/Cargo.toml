@@ -3,6 +3,7 @@ name = "ta-notion"
 description = "Notion export through the official REST API"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 ta-core.workspace = true

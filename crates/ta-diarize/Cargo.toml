@@ -3,6 +3,7 @@ name = "ta-diarize"
 description = "Speaker diarization (sherpa-onnx)"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 ta-core.workspace = true

@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Cancel superseded runs on PR branches; keep every run on main.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: short
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-latest, ubuntu-22.04]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Tauri system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            libasound2-dev
+
+      # Installs the toolchain and components pinned in rust-toolchain.toml.
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # The Tauri crate expects the frontend output folder (`frontendDist`) to exist.
+      # The frontend itself is built and checked by the `frontend` job.
+      - name: Create frontend dist placeholder
+        shell: bash
+        run: mkdir -p apps/desktop/dist
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace --all-features --locked
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # pnpm version comes from the `packageManager` field of package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build (tsc + vite)
+        run: pnpm --filter desktop build
+
+      - name: Unit tests (Vitest)
+        run: pnpm --filter desktop test --if-present
+
+  licenses:
+    name: Licenses & advisories (cargo-deny)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --all-features
+
+  bench-tools:
+    name: Bench tools (pytest)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # `hashFiles` is not available in job-level `if`, so each step is gated instead.
+      - name: Skip notice
+        if: hashFiles('scripts/bench/**') == ''
+        run: echo "scripts/bench does not exist yet, nothing to test."
+
+      - uses: actions/setup-python@v7
+        if: hashFiles('scripts/bench/**') != ''
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        if: hashFiles('scripts/bench/**') != ''
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f scripts/bench/requirements.txt ]; then
+            python -m pip install -r scripts/bench/requirements.txt
+          fi
+          python -m pip install pytest
+
+      - name: pytest
+        if: hashFiles('scripts/bench/**') != ''
+        run: python -m pytest scripts/bench

@@ -3,6 +3,7 @@ name = "ta-core"
 description = "Domain types and engine contracts shared by every Transcript Anything crate"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [features]
 # Fake engine implementations so crates can be developed before real engines exist.

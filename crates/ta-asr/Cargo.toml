@@ -3,6 +3,7 @@ name = "ta-asr"
 description = "Speech-to-text engines (Kyutai, Nemotron, Qwen3-ASR, Parakeet, Whisper)"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 ta-core.workspace = true

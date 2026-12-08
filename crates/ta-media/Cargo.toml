@@ -3,6 +3,7 @@ name = "ta-media"
 description = "ffmpeg and yt-dlp sidecars, audio extraction"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 ta-core.workspace = true
