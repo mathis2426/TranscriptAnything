@@ -72,7 +72,10 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 - ✅ `Placement` / `MoeOffload` / `LaunchPlacement` unifiés dans `ta-core::placement` ; le planificateur (`ta-models`) garde `PlannedPlacement` (avec `DoesNotFit`) et le convertit via `to_launch()`.
 - ✅ Sémantique de `AudioChunk::t0` précisée (relative au démarrage de la source).
 - `AudioSource` sans canal d'événements (périphérique perdu/changé) : trait local `CaptureSource` dans `ta-audio` ; à remonter dans `ta-core` si le pipeline en a besoin.
-- Ajouter à `ta-core` le signal « effacer la dernière injection » (aujourd'hui `CleanReport::erase_previous` dans `ta-llm`) pour `ta-dictate`.
+- Ajouter à `ta-core` le signal « effacer la dernière injection » (aujourd'hui `CleanReport::erase_previous` dans `ta-llm` et `LiveNotice::ErasePreviousInjection` dans `ta-pipeline`) pour `ta-dictate`.
+- Remonter dans `ta-core::job` les avertissements du pipeline live (`LiveNotice::Warning` : nettoyage reporté/désactivé/repris) et un horodatage d'émission des `JobEvent`.
+- Préciser dans `ta-core::asr` que les horodatages des mots sont en **temps du flux** (hypothèse retenue par `ta-pipeline`).
+- Brancher `LivePipeline` (`ta-pipeline`, spike S7 ✅ en simulation) sur `ta-audio`, sur l'événement Tauri `segment-updated` et sur `ta-dictate`.
 - Décider d'un champ `topics` dans `Summary`, ou garder les sujets dans `key_points`.
 - Exposer les outils de test (`hwinfo`, `record_meeting`, `llm_lab`, `inject_test`) dans un écran **« Labo / Tester mon PC »** de l'application, pour que le porteur n'ait pas à utiliser `cargo`.
 
