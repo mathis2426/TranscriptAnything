@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dictation-shortcut"
+description = "Enables the dictation_shortcut command without any pre-configured scope."
+commands.allow = ["dictation_shortcut"]
+
+[[permission]]
+identifier = "deny-dictation-shortcut"
+description = "Denies the dictation_shortcut command without any pre-configured scope."
+commands.deny = ["dictation_shortcut"]

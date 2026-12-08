@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-live-params"
+description = "Enables the live_params command without any pre-configured scope."
+commands.allow = ["live_params"]
+
+[[permission]]
+identifier = "deny-live-params"
+description = "Denies the live_params command without any pre-configured scope."
+commands.deny = ["live_params"]

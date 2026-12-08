@@ -12,11 +12,31 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Transcript Anything",
         "width": 1200,
         "height": 800,
         "minWidth": 800,
         "minHeight": 560
+      },
+      {
+        "label": "overlay",
+        "title": "Transcript Anything — aperçu de la dictée",
+        "url": "index.html#/overlay",
+        "width": 520,
+        "height": 76,
+        "visible": false,
+        "focus": false,
+        "focusable": false,
+        "alwaysOnTop": true,
+        "visibleOnAllWorkspaces": true,
+        "decorations": false,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "skipTaskbar": true,
+        "shadow": false
       }
     ],
     "security": {
