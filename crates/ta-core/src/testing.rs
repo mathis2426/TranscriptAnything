@@ -10,6 +10,7 @@ use crate::diarize::{DiarizeOptions, Diarizer, SpeakerTurn};
 use crate::lang::Lang;
 use crate::llm::{LlmClient, LlmRequest};
 use crate::transcript::{SpeakerId, Word};
+use crate::vad::{Vad, VadConfig, VadEvent};
 
 fn fake_info(streaming: bool) -> EngineInfo {
     EngineInfo {
@@ -160,6 +161,92 @@ impl LlmClient for FakeLlm {
     }
 }
 
+/// Energy-based VAD: speech when the RMS of a 30 ms frame exceeds a level.
+/// Good enough for synthetic test signals (tones vs zeros).
+pub struct EnergyVad {
+    pub config: VadConfig,
+    pub rms_threshold: f32,
+    frame: Vec<f32>,
+    samples_seen: u64,
+    in_speech: bool,
+    speech_start: f64,
+    last_voice: f64,
+}
+
+impl EnergyVad {
+    const FRAME: usize = (ENGINE_SAMPLE_RATE as usize * 30) / 1000;
+
+    pub fn new(config: VadConfig) -> Self {
+        Self {
+            config,
+            rms_threshold: 0.02,
+            frame: Vec::with_capacity(Self::FRAME),
+            samples_seen: 0,
+            in_speech: false,
+            speech_start: 0.0,
+            last_voice: 0.0,
+        }
+    }
+
+    fn now(&self) -> f64 {
+        self.samples_seen as f64 / f64::from(ENGINE_SAMPLE_RATE)
+    }
+}
+
+impl Vad for EnergyVad {
+    fn push(&mut self, samples: &[f32]) -> Result<Vec<VadEvent>> {
+        let mut events = Vec::new();
+        for &s in samples {
+            self.frame.push(s);
+            self.samples_seen += 1;
+            if self.frame.len() < Self::FRAME {
+                continue;
+            }
+            let rms =
+                (self.frame.iter().map(|x| x * x).sum::<f32>() / self.frame.len() as f32).sqrt();
+            self.frame.clear();
+            let t = self.now();
+            if rms >= self.rms_threshold {
+                if !self.in_speech {
+                    self.in_speech = true;
+                    self.speech_start = t - 0.03;
+                }
+                self.last_voice = t;
+            } else if self.in_speech
+                && (t - self.last_voice) * 1000.0 >= f64::from(self.config.end_silence_ms)
+            {
+                self.in_speech = false;
+                if (self.last_voice - self.speech_start) * 1000.0
+                    >= f64::from(self.config.min_speech_ms)
+                {
+                    events.push(VadEvent::SpeechStart {
+                        t: self.speech_start,
+                    });
+                    events.push(VadEvent::SpeechEnd { t: self.last_voice });
+                }
+            }
+        }
+        Ok(events)
+    }
+
+    fn flush(&mut self) -> Vec<VadEvent> {
+        if !self.in_speech {
+            return Vec::new();
+        }
+        self.in_speech = false;
+        vec![
+            VadEvent::SpeechStart {
+                t: self.speech_start,
+            },
+            VadEvent::SpeechEnd { t: self.last_voice },
+        ]
+    }
+
+    fn reset(&mut self) {
+        *self = Self::new(self.config);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +259,29 @@ mod tests {
         assert_eq!(h.stable_len, 0);
         let h = s.finish_utterance().unwrap();
         assert_eq!(h.stable_len, 3);
+    }
+
+    #[test]
+    fn energy_vad_cuts_utterances() {
+        let sr = ENGINE_SAMPLE_RATE as usize;
+        let tone: Vec<f32> = (0..sr).map(|i| (i as f32 * 0.05).sin() * 0.3).collect();
+        let silence = vec![0.0; sr];
+        let mut vad = EnergyVad::new(VadConfig::default());
+        let mut events = vad.push(&tone).unwrap();
+        events.extend(vad.push(&silence).unwrap());
+        events.extend(vad.push(&tone).unwrap());
+        events.extend(vad.flush());
+        let ends = events
+            .iter()
+            .filter(|e| matches!(e, VadEvent::SpeechEnd { .. }))
+            .count();
+        assert_eq!(ends, 2);
+        if let VadEvent::SpeechEnd { t } = events[1] {
+            assert!(
+                (t - 1.0).abs() < 0.05,
+                "first utterance ends near 1 s, got {t}"
+            );
+        }
     }
 
     #[test]
