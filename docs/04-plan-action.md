@@ -74,6 +74,7 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 - `AudioSource` sans canal d'événements (périphérique perdu/changé) : trait local `CaptureSource` dans `ta-audio` ; à remonter dans `ta-core` si le pipeline en a besoin.
 - Ajouter à `ta-core` le signal « effacer la dernière injection » (aujourd'hui `CleanReport::erase_previous` dans `ta-llm` et `LiveNotice::ErasePreviousInjection` dans `ta-pipeline`) pour `ta-dictate`.
 - Remonter dans `ta-core::job` les avertissements du pipeline live (`LiveNotice::Warning` : nettoyage reporté/désactivé/repris) et un horodatage d'émission des `JobEvent`.
+- Remonter `CancelToken` (aujourd'hui dans `ta_models::download`, réexporté par `ta-media`) dans `ta-core` pour l'annulation partagée des tâches.
 - Préciser dans `ta-core::asr` que les horodatages des mots sont en **temps du flux** (hypothèse retenue par `ta-pipeline`).
 - Brancher `LivePipeline` (`ta-pipeline`, spike S7 ✅ en simulation) sur `ta-audio`, sur l'événement Tauri `segment-updated` et sur `ta-dictate`.
 - Décider d'un champ `topics` dans `Summary`, ou garder les sujets dans `key_points`.

@@ -64,7 +64,11 @@ impl AudioSource for FakeSource {
     }
 
     fn stop(&mut self) -> Result<()> {
-        self.stop.store(true, Ordering::SeqCst);
+        // An unpaced script is delivered in full (it takes microseconds):
+        // interrupting it would make the number of written samples racy.
+        if self.pace.is_some() {
+            self.stop.store(true, Ordering::SeqCst);
+        }
         if let Some(h) = self.handle.take() {
             h.join().unwrap();
         }

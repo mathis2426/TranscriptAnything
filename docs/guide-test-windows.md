@@ -23,6 +23,7 @@ Dans la même page **Artifacts**, téléchargez aussi **transcript-anything-wind
 | `3-test-enregistrement-2min.bat` | 2 min | Enregistrement simultané du micro et du son du PC | « Les deux fichiers s'écoutent bien » ou non |
 | `4-test-visio-30min.bat` | 30 min | Le vrai cas : une visio Teams/Meet/Zoom | Le fichier `manifest.json` |
 | `5-test-ia-locale.bat` | 10 min | L'IA locale (optionnel, plus technique) | Le texte affiché à la fin |
+| `6-test-youtube.bat` | 3 min | Téléchargement des outils vidéo, puis du son d'une vidéo YouTube (collez son adresse quand on vous la demande) | Le fichier `media-lab\rapport-media.json` |
 
 ## 4. Ce que vous pouvez tester dans l'application
 | Écran | À faire | Ce qui doit se passer |

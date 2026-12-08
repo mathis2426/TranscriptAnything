@@ -194,3 +194,19 @@ Règles :
 | clipboard-win, error-code (transitives) | BSL-1.0 | Presse-papier Windows |
 | image, moxcms, pxfm, zune-jpeg (transitives d'arboard) | MIT / Apache-2.0 / BSD-3-Clause / Zlib | Images du presse-papier |
 | ureq (+ ureq-proto, utf8-zero) | MIT OR Apache-2.0 | Client HTTP local vers llama-server (`ta-llm`) |
+| sha2 | MIT OR Apache-2.0 | Sommes SHA-256 des modèles et sidecars (`ta-models`) |
+| native-tls, schannel (Windows) | MIT OR Apache-2.0 / MIT | HTTPS des téléchargements via le magasin de certificats Windows |
+| rustls, rustls-platform-verifier, rustls-native-certs (hors Windows) | Apache-2.0 OR ISC OR MIT / MIT OR Apache-2.0 | HTTPS des téléchargements sous Linux / macOS |
+| ring, rustls-webpki, untrusted | Apache-2.0 AND ISC / ISC / ISC | Cryptographie TLS (hors Windows) |
+| subtle, zeroize | BSD-3-Clause / Apache-2.0 OR MIT | Transitives de rustls |
+| zip (lecture seule), flate2, zlib-rs, typed-path | MIT / MIT OR Apache-2.0 / Zlib / MIT OR Apache-2.0 | Décompression des sidecars ffmpeg et Deno (`ta-media`) |
+| webpki-root-certs | CDLA-Permissive-2.0 | Présente dans `Cargo.lock` mais compilée pour Android seulement : jamais livrée |
+
+### Sources des sidecars téléchargés à la demande (Windows x64)
+| Sidecar | Origine | Vérification | Remarque |
+|---|---|---|---|
+| yt-dlp | release `latest` du dépôt GitHub yt-dlp/yt-dlp (`yt-dlp.exe`) | `SHA2-256SUMS` de la release | Binaire PyInstaller : licences embarquées dans `THIRD_PARTY_LICENSES.txt` de la release, à reprendre dans « À propos » |
+| ffmpeg | builds automatiques FFmpeg-Builds (BtbN), variante `win64-lgpl-shared` | `checksums.sha256` de la release | LGPL sans GPL ni non-free ; seuls `bin/` (sans ffplay) et `LICENSE.txt` sont extraits. Les builds `latest` changent chaque jour : figer une somme avant la version publique |
+| Deno | release `latest` du dépôt GitHub denoland/deno | `<fichier>.sha256sum` | Placé en tête du `PATH` de yt-dlp uniquement |
+
+La somme est publiée dans la même release que le fichier : elle détecte une corruption, pas une release compromise. Pour la version publique, figer les sommes dans l'application (`SidecarSource::with_sha256`).

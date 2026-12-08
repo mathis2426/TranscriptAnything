@@ -29,4 +29,10 @@ puis « Exécuter quand même » (la version de test n'est pas signée).
                               puis modifier les 2 chemins en haut du fichier .bat
                               (clic droit → Modifier).
 
-Aucun de ces tests n'envoie de données sur Internet.
+6-test-youtube.bat            Télécharge les outils vidéo (yt-dlp, ffmpeg, Deno),
+                              puis récupère le son d'une vidéo YouTube dont
+                              vous collez l'adresse.
+                              → envoyez media-lab\rapport-media.json.
+
+Aucun de ces tests n'envoie vos données sur Internet. Seuls le test 6
+(et le téléchargement de l'IA du test 5) téléchargent des fichiers.

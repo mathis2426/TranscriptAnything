@@ -137,14 +137,14 @@ jobs:
 
       # Test tools for the project owner (no Rust install needed on their PC).
       - name: Build Windows lab tools
-        run: cargo build --release --locked -p ta-models -p ta-audio -p ta-llm -p ta-dictate --examples
+        run: cargo build --release --locked -p ta-models -p ta-audio -p ta-llm -p ta-dictate -p ta-media --examples
 
       - name: Assemble lab kit
         shell: pwsh
         run: |
           $kit = "lab-kit"
           New-Item -ItemType Directory -Force -Path $kit | Out-Null
-          foreach ($exe in "hwinfo", "record_meeting", "llm_lab", "inject_test") {
+          foreach ($exe in "hwinfo", "record_meeting", "llm_lab", "inject_test", "media_lab") {
             Copy-Item "target/release/examples/$exe.exe" $kit
           }
           Copy-Item scripts/windows-lab/* $kit
