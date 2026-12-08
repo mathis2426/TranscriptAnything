@@ -139,6 +139,12 @@ jobs:
       - name: Build Windows lab tools
         run: cargo build --release --locked -p ta-models -p ta-audio -p ta-llm -p ta-dictate -p ta-media --examples
 
+      # Spike S1: CPU ASR lab (sherpa-onnx). Experimental: the prebuilt static
+      # sherpa library may clash with the MSVC CRT, so it never blocks the kit.
+      - name: Build ASR lab (sherpa-onnx, CPU)
+        continue-on-error: true
+        run: cargo build --release --locked -p ta-asr --features sherpa --example asr_lab
+
       - name: Assemble lab kit
         shell: pwsh
         run: |
@@ -146,6 +152,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path $kit | Out-Null
           foreach ($exe in "hwinfo", "record_meeting", "llm_lab", "inject_test", "media_lab") {
             Copy-Item "target/release/examples/$exe.exe" $kit
+          }
+          if (Test-Path target/release/examples/asr_lab.exe) {
+            Copy-Item target/release/examples/asr_lab.exe $kit
           }
           Copy-Item scripts/windows-lab/* $kit
 

@@ -75,7 +75,8 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 - Ajouter à `ta-core` le signal « effacer la dernière injection » (aujourd'hui `CleanReport::erase_previous` dans `ta-llm` et `LiveNotice::ErasePreviousInjection` dans `ta-pipeline`) pour `ta-dictate`.
 - Remonter dans `ta-core::job` les avertissements du pipeline live (`LiveNotice::Warning` : nettoyage reporté/désactivé/repris) et un horodatage d'émission des `JobEvent`.
 - Remonter `CancelToken` (aujourd'hui dans `ta_models::download`, réexporté par `ta-media`) dans `ta-core` pour l'annulation partagée des tâches.
-- Préciser dans `ta-core::asr` que les horodatages des mots sont en **temps du flux** (hypothèse retenue par `ta-pipeline`).
+- **Contradiction à trancher** : `ta-pipeline` suppose des horodatages `StreamingAsr` en **temps du flux**, alors que `ta-asr` (Nemotron) les renvoie **relatifs à l'énoncé en cours**. Fixer la règle dans `ta-core::asr` (proposition : temps du flux, le moteur ajoute le décalage) et aligner `ta-asr`.
+- Kyutai (`ta-asr`, feature `kyutai`) compilé mais jamais exécuté : à lancer sur un PC NVIDIA (build CUDA à ajouter à la CI ; `--dtype f16` sous compute capability 8.0).
 - Brancher `LivePipeline` (`ta-pipeline`, spike S7 ✅ en simulation) sur `ta-audio`, sur l'événement Tauri `segment-updated` et sur `ta-dictate`.
 - Décider d'un champ `topics` dans `Summary`, ou garder les sujets dans `key_points`.
 - Exposer les outils de test (`hwinfo`, `record_meeting`, `llm_lab`, `inject_test`) dans un écran **« Labo / Tester mon PC »** de l'application, pour que le porteur n'ait pas à utiliser `cargo`.

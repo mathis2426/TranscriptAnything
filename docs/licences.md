@@ -201,6 +201,9 @@ Règles :
 | subtle, zeroize | BSD-3-Clause / Apache-2.0 OR MIT | Transitives de rustls |
 | zip (lecture seule), flate2, zlib-rs, typed-path | MIT / MIT OR Apache-2.0 / Zlib / MIT OR Apache-2.0 | Décompression des sidecars ffmpeg et Deno (`ta-media`) |
 | webpki-root-certs | CDLA-Permissive-2.0 | Présente dans `Cargo.lock` mais compilée pour Android seulement : jamais livrée |
+| sherpa-onnx, sherpa-onnx-sys (+ ONNX Runtime précompilé) | Apache-2.0 (ONNX Runtime : MIT) | Moteurs ASR Silero VAD, Parakeet, Nemotron, Qwen3-ASR (`ta-asr`, feature `sherpa`) |
+| moshi, candle-core, candle-nn, candle-transformers | MIT OR Apache-2.0 | Kyutai stt-1b-en_fr (`ta-asr`, feature `kyutai`). candle 0.9 tire `zip` 7.4 (avis RUSTSEC ignorés dans `deny.toml` : aucune extraction d'archive) |
+| libbz2-rs-sys, webpki-roots | bzip2-1.0.6 / CDLA-Permissive-2.0 | Outils de build seulement (script de `sherpa-onnx-sys`) : jamais livrés |
 
 ### Sources des sidecars téléchargés à la demande (Windows x64)
 | Sidecar | Origine | Vérification | Remarque |
