@@ -19,6 +19,7 @@
         "hf_repo": "kyutai/stt-1b-en_fr-candle",
         "revision": null,
         "files": [
+          { "path": "config.json", "sha256": null, "size_bytes": null },
           { "path": "model.safetensors", "sha256": null, "size_bytes": null },
           { "path": "tokenizer_en_fr_audio_8000.model", "sha256": null, "size_bytes": null },
           { "path": "mimi-pytorch-e351c8d8@125.safetensors", "sha256": null, "size_bytes": null }
@@ -29,13 +30,13 @@
       "profiles": ["fr_en_mixed"],
       "roles": ["live_pass1", "final_pass2"],
       "status": "default",
-      "notes": "Bilingue natif FR/EN, streaming avec délai fixe ≈ 0,5 s (ADR-003, doc 06 §2.1). Réservé à Apple Silicon / GPU ; trop lent sur CPU seul (à mesurer en S1). Code Rust (moshi) sous Apache-2.0. Noms de fichiers à confirmer au spike S1."
+      "notes": "Bilingue natif FR/EN, streaming avec délai fixe ≈ 0,5 s (ADR-003, doc 06 §2.1). Réservé à Apple Silicon / GPU ; trop lent sur CPU seul (à mesurer en S1). Code Rust (crate moshi 0.6.4) sous MIT OU Apache-2.0. Fichiers confirmés au spike S1 d'après l'exemple officiel `delayed-streams-modeling/stt-rs` (config.json + poids + tokenizer SentencePiece + Mimi) ; tailles et empreintes non relevées (huggingface.co inaccessible depuis l'environnement de dev)."
     },
     {
       "id": "nemotron-3.5-asr-streaming-0.6b",
       "name": "NVIDIA Nemotron 3.5 ASR Streaming 0.6B",
       "kind": "asr_streaming",
-      "runtime": "transcribe_cpp",
+      "runtime": "sherpa_onnx",
       "languages": ["fr", "en", "*"],
       "code_switching": true,
       "license": "OpenMDW-1.1",
@@ -45,10 +46,11 @@
       "redistributable": true,
       "license_verified": false,
       "source": {
-        "hf_repo": "handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf",
+        "hf_repo": null,
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models",
         "revision": null,
         "files": [
-          { "path": "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf", "sha256": null, "size_bytes": null }
+          { "path": "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2", "sha256": null, "size_bytes": null }
         ]
       },
       "pinned": false,
@@ -56,7 +58,7 @@
       "profiles": ["fr_en_mixed", "french", "english"],
       "roles": ["live_pass1"],
       "status": "default",
-      "notes": "Streaming cache-aware (morceaux 80-1120 ms), 40 locales (~36 langues), langue forcée (fr-FR, en-US) ou auto. Live du profil mixte sur CPU seul (mode auto), live des profils monolingues (langue verrouillée). Bascules intra-phrase annoncées par NVIDIA mais contestées : à mesurer en S1. Licence OpenMDW-1.1 lue sur des miroirs, carte officielle non consultée (huggingface.co inaccessible). Dépôt GGUF supposé (non trouvé) ; alternative ONNX : onnx-community/nemotron-3.5-asr-streaming-0.6b-onnx-int4."
+      "notes": "Streaming cache-aware (morceaux 80-1120 ms), 40 locales (~36 langues), langue forcée (fr-FR, en-US) ou auto. Live du profil mixte sur CPU seul (mode auto), live des profils monolingues (langue verrouillée). Bascules intra-phrase annoncées par NVIDIA mais contestées : à mesurer en S1. Licence OpenMDW-1.1 lue sur des miroirs, carte officielle non consultée (huggingface.co inaccessible). Spike S1 : export int8 officiel de sherpa-onnx (archive de la release `asr-models`, encodeur/décodeur/joiner + tokens.txt), une archive par taille de morceau (160, 560, 1120 ms ; 560 ms = préréglage Équilibré). Le dépôt GGUF supposé n'existe pas."
     },
     {
       "id": "qwen3-asr-1.7b",
@@ -89,7 +91,7 @@
       "id": "qwen3-asr-0.6b",
       "name": "Qwen3-ASR 0.6B",
       "kind": "asr_batch",
-      "runtime": "transcribe_cpp",
+      "runtime": "sherpa_onnx",
       "languages": ["fr", "en", "*"],
       "code_switching": true,
       "license": "Apache-2.0",
@@ -99,10 +101,11 @@
       "redistributable": true,
       "license_verified": false,
       "source": {
-        "hf_repo": "handy-computer/Qwen3-ASR-0.6B-gguf",
+        "hf_repo": null,
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models",
         "revision": null,
         "files": [
-          { "path": "Qwen3-ASR-0.6B-Q8_0.gguf", "sha256": null, "size_bytes": null }
+          { "path": "sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2", "sha256": null, "size_bytes": null }
         ]
       },
       "pinned": false,
@@ -110,13 +113,13 @@
       "profiles": ["fr_en_mixed"],
       "roles": ["final_pass2", "batch"],
       "status": "candidate",
-      "notes": "Variante légère pour la passe 2 du préréglage « Instantané » ou les machines sans GPU. Mêmes réserves de licence que la 1.7B."
+      "notes": "Variante légère pour la passe 2 du préréglage « Instantané » ou les machines sans GPU. Mêmes réserves de licence que la 1.7B. Spike S1 : export int8 officiel de sherpa-onnx (conv_frontend + encodeur + décodeur + dossier tokenizer) ; pas d'horodatage mot ni de probabilités (aligneur à prévoir)."
     },
     {
       "id": "parakeet-tdt-0.6b-v3",
       "name": "NVIDIA Parakeet TDT 0.6B v3",
       "kind": "asr_batch",
-      "runtime": "transcribe_cpp",
+      "runtime": "sherpa_onnx",
       "languages": ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"],
       "code_switching": false,
       "license": "CC-BY-4.0",
@@ -126,10 +129,11 @@
       "redistributable": true,
       "license_verified": false,
       "source": {
-        "hf_repo": "handy-computer/parakeet-tdt-0.6b-v3-gguf",
+        "hf_repo": null,
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models",
         "revision": null,
         "files": [
-          { "path": "parakeet-tdt-0.6b-v3-Q8_0.gguf", "sha256": null, "size_bytes": null }
+          { "path": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2", "sha256": null, "size_bytes": null }
         ]
       },
       "pinned": false,
@@ -137,7 +141,7 @@
       "profiles": ["french", "english"],
       "roles": ["final_pass2", "batch"],
       "status": "default",
-      "notes": "Profils monolingues uniquement, avec garde-fou anti-dérive (doc 06 §2.1) : dérive vers l'anglais sur du FR mélangé. Licence : CC-BY-4.0 sur Hugging Face et NGC, mais build.nvidia.com cite la NVIDIA Open Model License (conflit à lever). Alternative runtime : export int8 sherpa-onnx."
+      "notes": "Profils monolingues uniquement, avec garde-fou anti-dérive (doc 06 §2.1) : dérive vers l'anglais sur du FR mélangé. Licence : CC-BY-4.0 sur Hugging Face et NGC, mais build.nvidia.com cite la NVIDIA Open Model License (conflit à lever). Spike S1 : export int8 officiel de sherpa-onnx (encodeur/décodeur/joiner + tokens.txt), horodatage et log-probabilités par jeton (confiance du garde-fou)."
     },
     {
       "id": "canary-1b-v2",
@@ -235,18 +239,18 @@
       "license_verified": true,
       "source": {
         "hf_repo": null,
-        "url": "https://github.com/snakers4/silero-vad",
-        "revision": null,
+        "url": "https://raw.githubusercontent.com/snakers4/silero-vad/v6.3",
+        "revision": "v6.3",
         "files": [
-          { "path": "src/silero_vad/data/silero_vad.onnx", "sha256": null, "size_bytes": null }
+          { "path": "src/silero_vad/data/silero_vad.onnx", "sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31", "size_bytes": 2204103 }
         ]
       },
-      "pinned": false,
+      "pinned": true,
       "requirements": { "min_ram_gb": 1, "recommended_accel": ["cpu"], "est_size_mb": 2 },
       "profiles": ["fr_en_mixed", "french", "english", "other"],
       "roles": ["vad"],
       "status": "default",
-      "notes": "ADR-004. Petit modèle (~2 Mo) : candidat à l'embarquement dans l'installeur. Fixer un tag v6.x. Des badges « CC BY-NC 4.0 » subsistent sur d'anciennes pages : le LICENSE amont est MIT."
+      "notes": "ADR-004. Petit modèle (~2 Mo) : candidat à l'embarquement dans l'installeur. Figé au tag v6.3 (spike S1, empreinte relevée sur le fichier téléchargé ; testé avec sherpa-onnx 2.0.3). Des badges « CC BY-NC 4.0 » subsistent sur d'anciennes pages : le LICENSE amont est MIT."
     },
     {
       "id": "pyannote-segmentation-3.0",

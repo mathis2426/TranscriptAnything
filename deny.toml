@@ -37,6 +37,19 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained, transitive via tauri-plugin-opener -> zbus 5" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained, transitive via tauri-plugin-opener -> zbus 5" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained, transitive via tauri-plugin-opener -> zbus 5" },
+    # ta-asr feature `kyutai`: moshi 0.6.4 pins candle 0.9, which pulls
+    # gemm 0.19 (paste) and zip 7.4. candle only reads safetensors/gguf/npz
+    # entries in memory, never calls `ZipArchive::extract`. Remove when moshi
+    # moves to candle >= 0.11 (zip >= 9.1.3).
+    { id = "RUSTSEC-2024-0436", reason = "paste unmaintained (no vulnerability), via candle-core -> gemm 0.19" },
+    { id = "RUSTSEC-2026-0367", reason = "zip 7.4 extract(): unused by candle-core (no extraction)" },
+    { id = "RUSTSEC-2026-0368", reason = "zip 7.4 extract(): unused by candle-core (no extraction)" },
+    { id = "RUSTSEC-2026-0369", reason = "zip 7.4 extract(): unused by candle-core (no extraction)" },
+    { id = "RUSTSEC-2026-0429", reason = "zip 7.4 via candle-core; only reads trusted model files" },
+    { id = "RUSTSEC-2026-0545", reason = "zip 7.4 via candle-core; only reads trusted model files" },
+    { id = "RUSTSEC-2026-0546", reason = "zip 7.4 via candle-core; only reads trusted model files" },
+    { id = "RUSTSEC-2026-0547", reason = "zip 7.4 via candle-core; only reads trusted model files" },
+    { id = "RUSTSEC-2026-0548", reason = "zip 7.4 via candle-core; only reads trusted model files" },
 ]
 
 [licenses]
@@ -62,6 +75,10 @@ allow = [
 ]
 confidence-threshold = 0.8
 exceptions = [
+    # Build-time only (sherpa-onnx-sys build script downloads/extracts the
+    # prebuilt sherpa-onnx library); nothing of these crates ships in the app.
+    { allow = ["bzip2-1.0.6"], crate = "libbz2-rs-sys" },
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
 ]
 
 [licenses.private]
