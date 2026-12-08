@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mathis2426/TranscriptAnything/models/catalog.schema.json",
+  "title": "Transcript Anything model catalog",
+  "description": "Versioned catalog of downloadable models. See docs/licences.md for the licence register and docs/03-architecture.md §2.8.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "models"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": {
+      "description": "Catalog format version. Bump on breaking changes.",
+      "const": 1
+    },
+    "models": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/model" }
+    }
+  },
+  "$defs": {
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "runtime",
+        "languages",
+        "code_switching",
+        "license",
+        "commercial_use",
+        "attribution",
+        "gated",
+        "redistributable",
+        "license_verified",
+        "source",
+        "pinned",
+        "requirements",
+        "profiles",
+        "roles",
+        "status",
+        "notes"
+      ],
+      "properties": {
+        "id": {
+          "description": "Stable identifier, unique in the catalog.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": {
+          "enum": [
+            "asr_streaming",
+            "asr_batch",
+            "vad",
+            "diarization_segmentation",
+            "speaker_embedding",
+            "llm"
+          ]
+        },
+        "runtime": {
+          "description": "Inference runtime. null = no runtime planned (e.g. rejected or benchmark-only model).",
+          "oneOf": [
+            { "enum": ["sherpa_onnx", "whisper_cpp", "transcribe_cpp", "candle", "llama_cpp"] },
+            { "type": "null" }
+          ]
+        },
+        "languages": {
+          "description": "ISO 639-1 codes. \"*\" means \"and many other languages\" (see notes).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^([a-z]{2}|\\*)$" }
+        },
+        "code_switching": {
+          "description": "ASR: handles intra-sentence FR/EN switching (claimed, to be measured in spike S1). LLM: handles mixed FR/EN text. null = not applicable (language-agnostic model).",
+          "type": ["boolean", "null"]
+        },
+        "license": {
+          "description": "SPDX identifier when one exists, otherwise the licence name.",
+          "type": "string",
+          "minLength": 1
+        },
+        "commercial_use": {
+          "description": "Whether the weights may be used in a commercial product (conditions in attribution/notes).",
+          "type": "boolean"
+        },
+        "attribution": {
+          "description": "Attribution text to display in the About screen, or null if none is required.",
+          "type": ["string", "null"]
+        },
+        "gated": {
+          "description": "Download requires accepting conditions / a Hugging Face token.",
+          "type": "boolean"
+        },
+        "redistributable": {
+          "description": "The licence allows shipping the weights inside the installer.",
+          "type": "boolean"
+        },
+        "license_verified": {
+          "description": "false = licence not confirmed on the primary source (\"à vérifier\" in docs/licences.md).",
+          "type": "boolean"
+        },
+        "source": { "$ref": "#/$defs/source" },
+        "pinned": {
+          "description": "true once revision and every sha256/size are frozen (spike S1 / J1).",
+          "type": "boolean"
+        },
+        "requirements": { "$ref": "#/$defs/requirements" },
+        "profiles": {
+          "description": "Language profiles in which this model serves.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["fr_en_mixed", "french", "english", "other"] }
+        },
+        "roles": {
+          "description": "Pipeline roles this model can fill (doc 06 §2.2).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "live_pass1",
+              "final_pass2",
+              "batch",
+              "vad",
+              "diarization",
+              "cleaning",
+              "summary"
+            ]
+          }
+        },
+        "status": { "enum": ["candidate", "default", "rejected"] },
+        "notes": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "default" } } },
+          "then": { "properties": { "commercial_use": { "const": true } } }
+        },
+        {
+          "if": { "properties": { "pinned": { "const": true } } },
+          "then": {
+            "properties": {
+              "source": {
+                "properties": {
+                  "revision": { "type": "string" },
+                  "files": {
+                    "minItems": 1,
+                    "items": {
+                      "properties": {
+                        "sha256": { "type": "string" },
+                        "size_bytes": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hf_repo", "revision", "files"],
+      "properties": {
+        "hf_repo": {
+          "description": "Hugging Face repository (owner/name), or null when hosted elsewhere.",
+          "type": ["string", "null"]
+        },
+        "url": {
+          "description": "Base URL when the files are not on Hugging Face (e.g. a GitHub release).",
+          "type": ["string", "null"]
+        },
+        "revision": {
+          "description": "Git commit / tag to pin. null until spike S1.",
+          "type": ["string", "null"]
+        },
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/file" }
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "size_bytes"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": {
+          "oneOf": [
+            { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "size_bytes": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_ram_gb", "recommended_accel"],
+      "properties": {
+        "min_ram_gb": {
+          "description": "Indicative minimum system RAM (GB) to run comfortably.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "recommended_accel": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["cpu", "metal", "cuda", "vulkan"] }
+        }
+      }
+    }
+  }
+}
