@@ -1,5 +1,8 @@
 use ta_core::latency::LiveParams;
 
+mod dictation;
+mod overlay;
+
 /// Live parameters for a position of the latency slider (`0` = Instant,
 /// `0.5` = Balanced, `1` = Accurate). The UI shows them next to the slider.
 #[tauri::command]
@@ -11,7 +14,22 @@ fn live_params(slider: f32) -> LiveParams {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![live_params])
+        .setup(|app| {
+            dictation::setup(app.handle())?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            live_params,
+            dictation::dictation_inject,
+            dictation::dictation_event,
+            dictation::dictation_erase_last,
+            dictation::dictation_undo_erase,
+            dictation::dictation_settings,
+            dictation::set_dictation_settings,
+            dictation::dictation_shortcut,
+            dictation::set_dictation_shortcut,
+            dictation::dictation_preview,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

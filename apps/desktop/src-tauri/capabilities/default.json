@@ -5,6 +5,16 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "opener:default"
+    "opener:default",
+    "allow-live-params",
+    "allow-dictation-inject",
+    "allow-dictation-event",
+    "allow-dictation-erase-last",
+    "allow-dictation-undo-erase",
+    "allow-dictation-settings",
+    "allow-set-dictation-settings",
+    "allow-dictation-shortcut",
+    "allow-set-dictation-shortcut",
+    "allow-dictation-preview"
   ]
 }

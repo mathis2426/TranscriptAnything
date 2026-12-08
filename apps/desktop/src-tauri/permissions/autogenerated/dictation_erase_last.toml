@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dictation-erase-last"
+description = "Enables the dictation_erase_last command without any pre-configured scope."
+commands.allow = ["dictation_erase_last"]
+
+[[permission]]
+identifier = "deny-dictation-erase-last"
+description = "Denies the dictation_erase_last command without any pre-configured scope."
+commands.deny = ["dictation_erase_last"]

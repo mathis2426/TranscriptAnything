@@ -5,5 +5,25 @@ version.workspace = true
 edition.workspace = true
 publish = false
 
+[features]
+default = ["os"]
+# Real OS injection (clipboard + synthetic keystrokes). Without it, only the
+# pure logic (policies, normalisation, history, shortcut tracker) is built.
+os = ["dep:arboard", "dep:enigo"]
+
 [dependencies]
 ta-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+# MIT OR Apache-2.0. `image-data` (default feature) lets us save and restore an
+# image held in the clipboard (e.g. a screenshot) around a paste.
+arboard = { version = "3.7", optional = true }
+# MIT. Default backend on Linux is x11rb (pure Rust, no libxdo needed).
+enigo = { version = "0.6", optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[[example]]
+name = "inject_test"
+required-features = ["os"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dictation-undo-erase"
+description = "Enables the dictation_undo_erase command without any pre-configured scope."
+commands.allow = ["dictation_undo_erase"]
+
+[[permission]]
+identifier = "deny-dictation-undo-erase"
+description = "Denies the dictation_undo_erase command without any pre-configured scope."
+commands.deny = ["dictation_undo_erase"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dictation-inject"
+description = "Enables the dictation_inject command without any pre-configured scope."
+commands.allow = ["dictation_inject"]
+
+[[permission]]
+identifier = "deny-dictation-inject"
+description = "Denies the dictation_inject command without any pre-configured scope."
+commands.deny = ["dictation_inject"]
