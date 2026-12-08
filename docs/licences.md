@@ -183,4 +183,9 @@ Règles :
 | windows | MIT OR Apache-2.0 | DXGI : détection GPU sous Windows |
 | nvml-wrapper (+ nvml-wrapper-sys, wrapcenum-derive) | MIT OR Apache-2.0 | VRAM NVIDIA (NVML chargé à l'exécution) |
 | libloading | ISC | Détection de CUDA / Vulkan |
+| cpal | Apache-2.0 | Capture micro multiplateforme (`ta-audio`) |
+| wasapi | MIT | Capture du son système (loopback) sous Windows |
+| rubato (+ audioadapter*) | MIT OR Apache-2.0 | Rééchantillonnage 16 kHz |
+| hound | Apache-2.0 | Écriture WAV |
+| windowfunctions | MIT | Fenêtres du rééchantillonneur |
 | ureq (+ ureq-proto, utf8-zero) | MIT OR Apache-2.0 | Client HTTP local vers llama-server (`ta-llm`) |
