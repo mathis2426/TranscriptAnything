@@ -6,4 +6,11 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
 ta-core.workspace = true
+# Pass 3 adapter (`LlmCleaner` → `ta_llm::clean_segment_report`). Internal crate.
+ta-llm = { path = "../ta-llm" }
+
+[dev-dependencies]
+ta-core = { workspace = true, features = ["testing"] }
