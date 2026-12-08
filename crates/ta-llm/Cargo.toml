@@ -6,4 +6,31 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
 ta-core.workspace = true
+# Blocking HTTP/1.1 client, no TLS (local endpoints only), no proxy from env.
+ureq = { version = "3.6", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+# SIGTERM for a graceful stop, PR_SET_PDEATHSIG on Linux.
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# Job Object: the OS kills llama-server when the app exits or crashes.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+ta-core = { workspace = true, features = ["testing"] }
+
+# Fake llama-server used by the lifecycle tests and to develop without a GPU.
+[[bin]]
+name = "ta-fake-llama-server"
+path = "src/bin/fake_llama_server.rs"
+test = false
+doc = false
