@@ -138,11 +138,24 @@ pub struct ModelSource {
 }
 
 /// Indicative hardware requirements.
+///
+/// The `est_*`, `n_layers` and `moe` fields feed the memory planner
+/// (`crate::memory`). They are **indicative orders of magnitude** until the
+/// files are pinned (exact sizes) and measured at spike S3.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Requirements {
     pub min_ram_gb: u32,
     pub recommended_accel: Vec<Accel>,
+    /// Indicative size of the weights in MB, used while `size_bytes` is unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub est_size_mb: Option<u64>,
+    /// Number of transformer layers (LLMs): enables partial GPU offload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub n_layers: Option<u32>,
+    /// Mixture-of-experts model: experts can stay in RAM (`--n-cpu-moe`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub moe: bool,
 }
 
 /// One catalog entry.
@@ -192,6 +205,20 @@ impl ModelEntry {
             LanguageProfile::Other { lang: Some(code) } => self.supports_language(code),
             _ => true,
         }
+    }
+
+    /// Size of the weights in MB: exact when every file size is pinned,
+    /// otherwise the indicative `requirements.est_size_mb`.
+    pub fn size_mb(&self) -> Option<u64> {
+        let files = &self.source.files;
+        let exact: Option<u64> = if files.is_empty() {
+            None
+        } else {
+            files.iter().map(|f| f.size_bytes).sum::<Option<u64>>()
+        };
+        exact
+            .map(|bytes| bytes.div_ceil(1024 * 1024))
+            .or(self.requirements.est_size_mb)
     }
 
     fn is_fully_pinned(&self) -> bool {
@@ -448,6 +475,57 @@ mod tests {
             let kind = serde_json::to_value(ProfileKind::from(&profile)).unwrap();
             assert_eq!(tag, kind);
         }
+    }
+
+    #[test]
+    fn runnable_models_have_a_size_estimate() {
+        let catalog = real_catalog();
+        for m in &catalog.models {
+            if m.runtime.is_some() && m.status != ModelStatus::Rejected {
+                assert!(m.size_mb().is_some(), "{}: no est_size_mb", m.id);
+            }
+            if m.kind == ModelKind::Llm {
+                assert!(m.requirements.n_layers.is_some(), "{}: no n_layers", m.id);
+            }
+        }
+        assert!(
+            catalog
+                .get("qwen3.6-35b-a3b-q4_k_m")
+                .unwrap()
+                .requirements
+                .moe
+        );
+        assert!(!catalog.get("qwen3.5-9b-q4_k_m").unwrap().requirements.moe);
+    }
+
+    #[test]
+    fn exact_sizes_win_over_estimates() {
+        let mut entry = real_catalog().get("qwen3.5-4b-q4_k_m").unwrap().clone();
+        assert_eq!(entry.size_mb(), entry.requirements.est_size_mb);
+        entry.source.files[0].size_bytes = Some(3 * 1024 * 1024 * 1024 + 1);
+        assert_eq!(entry.size_mb(), Some(3 * 1024 + 1));
+        entry.requirements.est_size_mb = None;
+        entry.source.files[0].size_bytes = None;
+        assert_eq!(entry.size_mb(), None);
+    }
+
+    #[test]
+    fn estimate_fields_are_optional_and_round_trip() {
+        let minimal: Requirements =
+            serde_json::from_str(r#"{ "min_ram_gb": 2, "recommended_accel": ["cpu"] }"#).unwrap();
+        assert_eq!(minimal.est_size_mb, None);
+        assert!(!minimal.moe);
+        // Absent optional fields are not serialized back.
+        let json = serde_json::to_value(&minimal).unwrap();
+        assert_eq!(json.as_object().unwrap().len(), 2);
+        let full: Requirements = serde_json::from_str(
+            r#"{ "min_ram_gb": 32, "recommended_accel": ["cuda"], "est_size_mb": 21000, "n_layers": 40, "moe": true }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::from_value::<Requirements>(serde_json::to_value(&full).unwrap()).unwrap(),
+            full
+        );
     }
 
     #[test]

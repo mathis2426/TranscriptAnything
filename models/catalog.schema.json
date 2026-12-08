@@ -216,6 +216,20 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": { "enum": ["cpu", "metal", "cuda", "vulkan"] }
+        },
+        "est_size_mb": {
+          "description": "INDICATIVE size of the weights in MB (order of magnitude, to be measured at spike S3). Used by the memory planner while source.files[].size_bytes is unknown.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "n_layers": {
+          "description": "INDICATIVE number of transformer layers (LLMs). Enables partial GPU offload (llama.cpp -ngl).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "moe": {
+          "description": "Mixture-of-experts model: in hybrid mode the experts stay in RAM (llama.cpp --n-cpu-moe). Defaults to false.",
+          "type": "boolean"
         }
       }
     }
