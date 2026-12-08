@@ -1,4 +1,33 @@
-//! ffmpeg and yt-dlp sidecars, audio extraction.
+//! Media sidecars and audio extraction (lot 2.2, spike S6).
 //!
-//! Stub created in phase 0; implemented by its owning agent (see
-//! `docs/05-orchestration-agents.md`) against the contracts of `ta-core`.
+//! - [`sidecar`]: yt-dlp, ffmpeg (LGPL build) and Deno downloaded on demand
+//!   (ADR-010) through the `ta-models` downloader (host allow-list, resume,
+//!   SHA-256), versions recorded, yt-dlp updated independently of the app.
+//! - [`ffmpeg`]: any local audio / video file → WAV 16 kHz mono, with
+//!   progress and cancellation.
+//! - [`youtube`]: URL validation, metadata (`yt-dlp -J`), existing subtitles,
+//!   audio download then conversion; [`youtube::YOUTUBE_TOS_WARNING_FR`] for
+//!   the UI.
+//!
+//! Sidecars run without a shell, without a console window on Windows, and
+//! are killed with their whole process tree on cancellation. Network access
+//! happens only for downloads the user asked for (CLAUDE.md).
+
+pub mod error;
+pub mod ffmpeg;
+mod process;
+pub mod sidecar;
+pub mod youtube;
+
+pub use error::MediaError;
+pub use ffmpeg::{ExtractedAudio, Ffmpeg, FfmpegProgress, TARGET_SAMPLE_RATE};
+pub use process::Stream;
+pub use sidecar::{
+    Packaging, SidecarKind, SidecarManager, SidecarRecord, SidecarSource, SidecarStatus,
+};
+pub use ta_models::download::{CancelToken, Progress as DownloadFileProgress};
+pub use youtube::{
+    AudioRequest, DownloadProgress, MediaProgress, SubtitleFile, SubtitleRequest, VideoInfo,
+    YOUTUBE_TOS_WARNING_FR, YoutubeAudio, YtDlp, YtDlpOptions, fetch_audio_16k,
+    validate_youtube_url,
+};

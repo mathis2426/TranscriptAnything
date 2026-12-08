@@ -12,6 +12,22 @@ ta-core.workspace = true
 thiserror.workspace = true
 # RAM, CPU and disk probing (MIT). Only the modules we use.
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
+# Streaming SHA-256 of downloaded files (MIT OR Apache-2.0).
+sha2 = "0.11"
+
+[features]
+# Local HTTP file server (Range, redirects, cut connections) used by the
+# download tests of this crate and of `ta-media`. Never enabled in the app.
+testing = []
+
+[dev-dependencies]
+ta-models = { path = ".", features = ["testing"] }
+
+[target.'cfg(not(windows))'.dependencies]
+# Same client elsewhere (Linux dev/CI, macOS): rustls with the `ring` provider
+# (Apache-2.0 AND ISC) and the OS certificate store (rustls-platform-verifier).
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 # Runtime probing of optional GPU libraries (ISC). Already pulled by nvml-wrapper.
@@ -21,5 +37,10 @@ libloading = "0.9"
 nvml-wrapper = "0.13"
 
 [target.'cfg(windows)'.dependencies]
+# Blocking HTTP client for model / sidecar downloads (MIT OR Apache-2.0).
+# Windows: TLS through SChannel (native-tls + schannel, MIT OR Apache-2.0):
+# no C toolchain needed, Windows certificate store and corporate proxies with a
+# private root CA work. `-no-default` avoids the CDLA-licensed webpki roots.
+ureq = { version = "3.6", default-features = false, features = ["native-tls-no-default"] }
 # Official Microsoft bindings, DXGI adapter enumeration only (MIT OR Apache-2.0).
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dxgi"] }

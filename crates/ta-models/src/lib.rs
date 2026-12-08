@@ -4,11 +4,12 @@
 //! - [`hardware`] (lot 2.1b): GPU / RAM / CPU / disk detection.
 //! - [`memory`] (lot 2.1b): VRAM → RAM → SSD placement planner (pure).
 //! - [`calibration`] (lot 2.1b): Léger / Équilibré / Qualité configurations.
-//!
-//! Downloads with checksums come in lot 2.1.
+//! - [`download`] (lot 2.1): resumable, checksummed downloads (host allow-list)
+//!   and the local [`ModelStore`].
 
 pub mod calibration;
 pub mod catalog;
+pub mod download;
 pub mod hardware;
 pub mod memory;
 
@@ -16,6 +17,10 @@ pub use calibration::{CalibrationError, Configuration, Estimate, RoleChoice, Spe
 pub use catalog::{
     Accel, Catalog, CatalogError, ModelEntry, ModelFile, ModelKind, ModelSource, ModelStatus,
     ProfileKind, Requirements, Role, Runtime, SUPPORTED_CATALOG_VERSION,
+};
+pub use download::{
+    CancelToken, DownloadError, Downloader, DownloaderConfig, Expected, FileReport, HostPolicy,
+    ModelLocalStatus, ModelManifest, ModelReport, ModelState, ModelStore, Progress,
 };
 pub use hardware::{Backend, DiskInfo, DiskKind, GpuInfo, GpuSource, GpuVendor, HardwareInfo};
 pub use memory::{
