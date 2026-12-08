@@ -183,3 +183,4 @@ Règles :
 | windows | MIT OR Apache-2.0 | DXGI : détection GPU sous Windows |
 | nvml-wrapper (+ nvml-wrapper-sys, wrapcenum-derive) | MIT OR Apache-2.0 | VRAM NVIDIA (NVML chargé à l'exécution) |
 | libloading | ISC | Détection de CUDA / Vulkan |
+| ureq (+ ureq-proto, utf8-zero) | MIT OR Apache-2.0 | Client HTTP local vers llama-server (`ta-llm`) |

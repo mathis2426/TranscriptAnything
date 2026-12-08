@@ -68,6 +68,12 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | **S7 — Live auto-correctif** | Prototype du pipeline en 3 passes avec les 3 préréglages ; nettoyage par éditions de spans (JSON GBNF) ; mesure du TTFT, de la finalisation et de l'erasure ; taux de fausses suppressions | Cibles des préréglages tenues ; fausses suppressions < 1 % ; auto-corrections appliquées > 85 % | Agent ML + Agent LLM |
 | **S6 — Médias** | yt-dlp (+ Deno) et ffmpeg LGPL en sidecars, téléchargement à la demande, extraction audio 16 kHz | URL YouTube → WAV en < 30 s pour 10 min | Agent Intégrations |
 
+**Dette d'intégration à traiter à la vague 2 (orchestrateur)**
+- Unifier `Placement` (défini à la fois dans `ta-models::memory` et `ta-llm::server`) dans `ta-core`, avec l'offload MoE.
+- Ajouter à `ta-core` le signal « effacer la dernière injection » (aujourd'hui `CleanReport::erase_previous` dans `ta-llm`) pour `ta-dictate`.
+- Décider d'un champ `topics` dans `Summary`, ou garder les sujets dans `key_points`.
+- Exposer les outils de test (`hwinfo`, `record_meeting`, `llm_lab`, `inject_test`) dans un écran **« Labo / Tester mon PC »** de l'application, pour que le porteur n'ait pas à utiliser `cargo`.
+
 **Jalon J1** : rapport de synthèse des spikes, ADR mis à jour, choix des modèles par défaut figés dans `catalog.json`.
 
 ---
