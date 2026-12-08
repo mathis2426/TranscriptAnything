@@ -26,6 +26,7 @@ Le tout se connecte à vos outils via **MCP** (Claude Desktop, Cursor…), une *
 | [05 — Orchestration multi-agents](docs/05-orchestration-agents.md) | Rôles des agents, processus, DoD |
 | [06 — Bilingue & live auto-correctif](docs/06-live-bilingue-autocorrection.md) | FR/EN mélangés, transcription live qui se corrige, préréglages de latence |
 | [07 — Matériel & mémoire](docs/07-materiel-memoire.md) | Windows prioritaire, GPU 6-8 Go, calibrage, répartition VRAM → RAM → SSD |
+| [Guide de test Windows](docs/guide-test-windows.md) | Télécharger et essayer la version de test sur votre PC |
 | [Licences](docs/licences.md) | Registre des licences des modèles et composants |
 
 ## Stack (cible)

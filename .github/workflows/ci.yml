@@ -95,6 +95,46 @@ jobs:
       - name: Unit tests (Vitest)
         run: pnpm --filter desktop test
 
+  windows-installer:
+    name: Windows test installer (unsigned)
+    runs-on: windows-latest
+    # Built only on pushes and manual runs, so testers can download it.
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # tauri build runs `pnpm build` (beforeBuildCommand) then bundles an NSIS installer.
+      - name: Build NSIS installer
+        run: pnpm --filter desktop tauri build --bundles nsis
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: transcript-anything-windows-x64-setup
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
   licenses:
     name: Licenses & advisories (cargo-deny)
     runs-on: ubuntu-22.04
