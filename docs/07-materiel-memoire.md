@@ -67,6 +67,18 @@ Budget du live sur GPU 8 Go : environ 1,5 + 3 + 3 = 7,5 Go, ce qui est trop just
 - **Spike S3 étendu** : mesurer le *offload* (couches GPU/RAM, MoE experts en RAM, mmap SSD) sur 6 et 8 Go de VRAM.
 - **Nouveau lot 2.1b** : écran « Tester mon PC » (calibrage) + gestionnaire de mémoire.
 
-## 6. Informations à confirmer par le porteur
-- **Marque des cartes graphiques** (NVIDIA → CUDA ; AMD/Intel → Vulkan).
-- **Quantité de RAM** de chaque PC (16 ou 32 Go ?), ce qui conditionne l'offload et le mode « Qualité ».
+## 6. Informations confirmées par le porteur (2026-12-08)
+- **Cartes graphiques NVIDIA** (8 Go et 6 Go de VRAM). Conséquences :
+  - **CUDA est le backend principal** sous Windows (llama.cpp CUDA, whisper.cpp/transcribe.cpp CUDA, candle CUDA pour Kyutai) ;
+  - Vulkan sert de repli, puis CPU ;
+  - les bibliothèques CUDA (≈ 0,5-1 Go) sont **téléchargées à la demande** au premier calibrage, et non incluses dans l'installeur.
+  - La VRAM est lue précisément via **NVML** (déjà implémenté dans `ta-models`).
+- **RAM : entre 8 et 32 Go selon le PC.** Les trois cas sont couverts par le planificateur :
+
+| RAM | Effet sur les configurations |
+|---|---|
+| 8 Go | Pas d'offload lourd en RAM. Le résumé reste en VRAM (4B, ou 9B sur le GPU 8 Go seulement). Mode Qualité MoE indisponible. |
+| 16 Go | Offload partiel possible (9B hybride sur le GPU 6 Go). |
+| 32 Go | Mode **Qualité** possible : Qwen3.6-35B-A3B avec experts en RAM. |
+
+Le chiffre exact de chaque PC sera relevé par le test n° 1 du kit (`rapport-materiel.json`).
