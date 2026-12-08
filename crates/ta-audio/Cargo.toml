@@ -7,3 +7,19 @@ publish = false
 
 [dependencies]
 ta-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Cross-platform microphone capture and device listing (Apache-2.0).
+cpal = "0.18.2"
+# Band-limited, drift-adjustable resampling to 16 kHz (MIT OR Apache-2.0).
+# Default features off: the FFT resampler (realfft/rustfft) is not used.
+rubato = { version = "5.1.0", default-features = false }
+# WAV writing; `flush()` keeps the header valid while recording (Apache-2.0).
+hound = "3.5.1"
+
+[target.'cfg(windows)'.dependencies]
+# WASAPI loopback capture of the default render device (MIT).
+wasapi = "0.28.0"
+
+[dev-dependencies]
+tempfile = "3.27.0"
