@@ -1,0 +1,8 @@
+[package]
+name = "ta-mcp"
+description = "MCP server (stdio) exposing the local transcript library"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ta-core.workspace = true

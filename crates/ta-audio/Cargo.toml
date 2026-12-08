@@ -1,0 +1,8 @@
+[package]
+name = "ta-audio"
+description = "Microphone and system audio capture per OS (CaptureSource backends)"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ta-core.workspace = true

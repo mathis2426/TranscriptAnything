@@ -1,0 +1,8 @@
+[package]
+name = "ta-models"
+description = "Model catalog, downloads with checksums, hardware detection"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ta-core.workspace = true

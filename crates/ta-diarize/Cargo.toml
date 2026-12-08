@@ -1,0 +1,8 @@
+[package]
+name = "ta-diarize"
+description = "Speaker diarization (sherpa-onnx)"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ta-core.workspace = true

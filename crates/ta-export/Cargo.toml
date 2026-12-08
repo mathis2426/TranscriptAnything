@@ -1,0 +1,8 @@
+[package]
+name = "ta-export"
+description = "Exports: Markdown, TXT, SRT, VTT, JSON, DOCX"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ta-core.workspace = true
