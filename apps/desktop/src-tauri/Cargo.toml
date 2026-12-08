@@ -3,6 +3,7 @@ name = "transcript-anything"
 description = "Local-first AI transcription (meetings, dictation, video)"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

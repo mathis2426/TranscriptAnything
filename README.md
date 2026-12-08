@@ -27,3 +27,33 @@ Le tout se connecte à vos outils via **MCP** (Claude Desktop, Cursor…), une *
 ## Stack (cible)
 
 Tauri 2 · Rust · React/TypeScript · Kyutai stt-1b-en_fr · Nemotron Streaming · Qwen3-ASR · Parakeet v3 · Whisper (sherpa-onnx / transcribe.cpp / whisper.cpp) · Silero VAD · sherpa-onnx diarization · llama.cpp (Qwen3.5 / Gemma 4 / Ministral 3) · SQLite FTS5 · MCP (rmcp)
+
+## Développement
+
+### Prérequis
+
+Tous les OS :
+
+- **Rust** stable via [rustup](https://rustup.rs) (la version et les composants `rustfmt`/`clippy` sont fixés par `rust-toolchain.toml`, version minimale 1.88).
+- **Node.js** 22 LTS ou plus récent et **pnpm** 10 (`corepack enable` active la version déclarée dans `package.json`).
+- Dépendances système de Tauri 2 ci-dessous.
+
+| OS | Dépendances système |
+|---|---|
+| macOS (13+) | Xcode Command Line Tools : `xcode-select --install` |
+| Windows (10/11) | Microsoft C++ Build Tools (charge de travail « Développement Desktop en C++ ») et WebView2 (préinstallé sur Windows 11) |
+| Linux (Debian/Ubuntu 22.04+) | `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libasound2-dev build-essential curl wget file` |
+
+### Commandes
+
+```bash
+pnpm install                                  # dépendances front
+pnpm dev                                      # lance l'application en mode développement (Vite + Tauri)
+cargo fmt --all --check                       # formatage
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features         # tests Rust
+pnpm --filter desktop build                   # build front (tsc + vite)
+cargo deny check                              # licences, avis de sécurité, sources (cargo install cargo-deny --locked)
+```
+
+La CI (`.github/workflows/ci.yml`) exécute ces vérifications sur macOS 14, Windows et Ubuntu 22.04 à chaque pull request. La politique de licences des dépendances Rust est définie dans `deny.toml` : seules les licences permissives sont acceptées.

@@ -3,6 +3,7 @@ name = "ta-api"
 description = "Local HTTP API and MCP streamable endpoint (127.0.0.1 only)"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 ta-core.workspace = true

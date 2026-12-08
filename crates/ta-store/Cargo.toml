@@ -3,6 +3,7 @@ name = "ta-store"
 description = "SQLite storage, migrations and FTS5 search"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 ta-core.workspace = true

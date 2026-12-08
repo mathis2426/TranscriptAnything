@@ -3,6 +3,7 @@ name = "ta-dictate"
 description = "Global shortcut, preview window and text injection"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 ta-core.workspace = true
