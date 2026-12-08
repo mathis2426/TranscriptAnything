@@ -38,8 +38,10 @@ pub fn downmix_f32_le_bytes_into(bytes: &[u8], channels: usize, out: &mut Vec<f3
     out.reserve(bytes.len() / frame_bytes);
     out.extend(bytes.chunks_exact(frame_bytes).map(|frame| {
         frame
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
             .sum::<f32>()
             * scale
     }));
