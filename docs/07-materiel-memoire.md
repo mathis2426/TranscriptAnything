@@ -83,7 +83,9 @@ Budget du live sur GPU 8 Go : environ 1,5 + 3 + 3 = 7,5 Go, ce qui est trop just
 
 Le chiffre exact de chaque PC sera relevé par le test n° 1 du kit (`rapport-materiel.json`).
 
-## 7. Premiers résultats terrain (kit de test, PC n° 1, 2026-12-08)
+## 7. Premiers résultats terrain (kit de test, 2026-12-08)
+
+> **Attention** : le test 1 a été passé sur un **ancien PC qui ne sera pas utilisé** (GTX 1080, 8 Go de RAM). Ses chiffres ne servent **pas** à dimensionner les configurations cibles (§3 et §6) ; ils restent utiles comme cas « vieux matériel » et ont révélé des défauts génériques du calibrage (§7.2, points 2 à 4). Les rapports des PC cibles (8 Go et 6 Go de VRAM) sont attendus.
 
 ### 7.1 Matériel relevé (`hwinfo`)
 | Élément | Valeur |
@@ -96,7 +98,9 @@ Le chiffre exact de chaque PC sera relevé par le test n° 1 du kit (`rapport-ma
 
 Résultat du calibrage : Léger = Nemotron + Qwen3.5 2B + Qwen3-ASR 0.6B (live) puis Qwen3.5 4B (résumé) ; Équilibré (recommandé) = idem avec Kyutai au live ; **Qualité identique à Équilibré** après dégradations (mémoire insuffisante).
 
-### 7.2 Problèmes mis en évidence (à corriger au prochain lot)
+### 7.2 Problèmes mis en évidence
+Points 2 à 4 : défauts génériques, à corriger au prochain lot. Point 1 : compatibilité vieux GPU, priorité basse.
+
 1. **Pascal (CC 6.1)** :
    - pas de bf16 ni de f16 rapide : Kyutai doit tourner en **f32** (≈ 2× la VRAM estimée, plus de 4 Go) → le planificateur doit connaître la compute capability (NVML `cuda_compute_capability`) et majorer la VRAM des modèles concernés ;
    - **CUDA 13 ne gère plus Pascal** : télécharger les builds **CUDA 12.x** de llama.cpp / candle pour ces cartes, et compiler les noyaux candle pour `sm_61` en plus de `sm_86`/`sm_89`.
