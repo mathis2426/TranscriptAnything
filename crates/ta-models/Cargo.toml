@@ -10,3 +10,16 @@ serde.workspace = true
 serde_json.workspace = true
 ta-core.workspace = true
 thiserror.workspace = true
+# RAM, CPU and disk probing (MIT). Only the modules we use.
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
+
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
+# Runtime probing of optional GPU libraries (ISC). Already pulled by nvml-wrapper.
+libloading = "0.9"
+# NVIDIA Management Library, loaded dynamically at runtime: absent driver = no
+# NVML, never a hard requirement (MIT OR Apache-2.0).
+nvml-wrapper = "0.13"
+
+[target.'cfg(windows)'.dependencies]
+# Official Microsoft bindings, DXGI adapter enumeration only (MIT OR Apache-2.0).
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dxgi"] }
