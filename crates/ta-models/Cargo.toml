@@ -14,6 +14,16 @@ thiserror.workspace = true
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 # Streaming SHA-256 of downloaded files (MIT OR Apache-2.0).
 sha2 = "0.11"
+# Extraction of model archives (sherpa-onnx ships `.tar.bz2` release assets).
+# tar (MIT OR Apache-2.0), without the `xattr` default feature.
+tar = { version = "0.4.46", default-features = false }
+# bzip2 (MIT OR Apache-2.0) with its default pure-Rust backend libbz2-rs-sys
+# (bzip2-1.0.6, permissive): no C toolchain.
+bzip2 = "0.6.1"
+# gzip for `.tar.gz` (MIT OR Apache-2.0) on the pure-Rust zlib-rs backend (Zlib).
+flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
+# `.zip` reading (MIT), same version and backend as ta-media.
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [features]
 # Local HTTP file server (Range, redirects, cut connections) used by the

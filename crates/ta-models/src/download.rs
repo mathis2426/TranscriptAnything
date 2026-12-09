@@ -13,9 +13,18 @@
 //!   space checked before writing.
 //! - [`Downloader::download_model`]: every file of a catalog entry into
 //!   `<models_dir>/<model_id>/`, then a manifest (`.ta-model.json`).
+//!   Archives (`.tar.bz2`, `.tar.gz` / `.tgz`, `.zip`, see
+//!   [`crate::extract`]) are extracted once checked: into a staging directory
+//!   `<model_id>/.ta-extract-<n>/` first, then moved into `<model_id>/` (the
+//!   content of a single top-level folder, the sherpa-onnx layout, is moved
+//!   up so that the model files sit directly in `<model_id>/`). The manifest
+//!   records the archive (name, size, SHA-256) and every extracted file (path,
+//!   size, SHA-256), then the archive is deleted. Cancelling during the
+//!   extraction keeps the archive: the next attempt only extracts it again.
 //! - [`ModelStore`]: local state of each model (absent / partial / present /
 //!   corrupt), size on disk, verification, deletion, orphan clean-up.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
@@ -29,6 +38,7 @@ use ureq::http::Uri;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::catalog::{Catalog, ModelEntry, ModelFile};
+use crate::extract::{self, ArchiveKind, extraction_cap};
 
 /// Default Hugging Face endpoint.
 pub const DEFAULT_HF_BASE: &str = "https://huggingface.co";
@@ -38,6 +48,11 @@ pub const PART_SUFFIX: &str = ".part";
 pub const INCOMPLETE_SUFFIX: &str = ".incomplete";
 /// Manifest written in a model directory once every file is downloaded.
 pub const MODEL_MANIFEST: &str = ".ta-model.json";
+/// Prefix of the staging directories of archive extractions (in the model
+/// directory). Archive entries whose top-level name starts with `.ta-` are
+/// refused so that they never collide with the downloader's own files.
+pub const EXTRACT_STAGING_PREFIX: &str = ".ta-extract-";
+const RESERVED_PREFIX: &str = ".ta-";
 
 const MAX_REDIRECTS: usize = 10;
 const BUFFER_SIZE: usize = 256 * 1024;
@@ -109,7 +124,7 @@ impl From<DownloadError> for ta_core::Error {
     }
 }
 
-fn io_err(path: &Path) -> impl FnOnce(io::Error) -> DownloadError + '_ {
+pub(crate) fn io_err(path: &Path) -> impl FnOnce(io::Error) -> DownloadError + '_ {
     move |source| DownloadError::Io {
         path: path.to_path_buf(),
         source,
@@ -125,7 +140,7 @@ fn io_err(path: &Path) -> impl FnOnce(io::Error) -> DownloadError + '_ {
 pub use ta_core::cancel::CancelToken;
 
 /// `Err(DownloadError::Cancelled)` once `cancel` was triggered.
-fn checked(cancel: &CancelToken) -> Result<(), DownloadError> {
+pub(crate) fn checked(cancel: &CancelToken) -> Result<(), DownloadError> {
     if cancel.is_cancelled() {
         Err(DownloadError::Cancelled)
     } else {
@@ -133,8 +148,25 @@ fn checked(cancel: &CancelToken) -> Result<(), DownloadError> {
     }
 }
 
+/// Step of a model job reported by [`Progress`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProgressPhase {
+    /// Bytes are being downloaded.
+    #[default]
+    Download,
+    /// A downloaded archive is being extracted.
+    Extract,
+}
+
 /// Progress of a download, reported at most every ~150 ms and once at the
-/// end of each file.
+/// end of each file (and of each extraction).
+///
+/// During an extraction (`phase` = `extract`), `file` / `file_index` name
+/// the archive, `file_downloaded` / `file_total` count the compressed bytes
+/// read from it (so the per-file fraction keeps moving), `extracted_bytes`
+/// the uncompressed bytes written, `downloaded` / `total` keep their final
+/// download values and `bytes_per_sec` is 0.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Progress {
     /// Relative path of the current file.
@@ -150,6 +182,11 @@ pub struct Progress {
     pub total: Option<u64>,
     /// Smoothed throughput of the current session, in bytes per second.
     pub bytes_per_sec: f64,
+    /// Current step (added with archive extraction; `download` otherwise).
+    pub phase: ProgressPhase,
+    /// Uncompressed bytes written by the current extraction (0 while
+    /// downloading).
+    pub extracted_bytes: u64,
 }
 
 impl Progress {
@@ -189,6 +226,8 @@ impl<'a> Tracker<'a> {
                 downloaded: 0,
                 total,
                 bytes_per_sec: 0.0,
+                phase: ProgressPhase::Download,
+                extracted_bytes: 0,
             },
             done_before: 0,
             last_emit: None,
@@ -242,6 +281,30 @@ impl<'a> Tracker<'a> {
     fn finish_file(&mut self, size: u64) {
         self.update(size, true);
         self.done_before += size;
+    }
+
+    fn start_extract(&mut self, index: usize, name: &str, archive_size: u64) {
+        self.progress.phase = ProgressPhase::Extract;
+        self.progress.file_index = index;
+        self.progress.file = name.to_owned();
+        self.progress.bytes_per_sec = 0.0;
+        self.extracting(0, 0, archive_size, true);
+    }
+
+    /// `consumed` compressed bytes read from the archive, `extracted`
+    /// uncompressed bytes written.
+    fn extracting(&mut self, consumed: u64, extracted: u64, archive_size: u64, force: bool) {
+        let now = Instant::now();
+        self.progress.file_downloaded = consumed.min(archive_size);
+        self.progress.file_total = Some(archive_size);
+        self.progress.extracted_bytes = extracted;
+        let due = self
+            .last_emit
+            .is_none_or(|t| now.duration_since(t) >= PROGRESS_INTERVAL);
+        if force || due {
+            self.last_emit = Some(now);
+            (self.callback)(&self.progress);
+        }
     }
 }
 
@@ -484,9 +547,22 @@ pub struct ModelReport {
 pub struct ModelManifest {
     pub model_id: String,
     pub revision: Option<String>,
+    /// Every catalog file as downloaded (archives included, even once
+    /// deleted after extraction).
     pub files: Vec<ManifestFile>,
     /// Unix time (seconds).
     pub completed_at: u64,
+    /// Archives extracted into the model directory (absent from manifests
+    /// written before archive support, and when there is none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub archives: Vec<ManifestArchive>,
+}
+
+impl ModelManifest {
+    /// Extraction record of the catalog file `path`.
+    pub fn archive(&self, path: &str) -> Option<&ManifestArchive> {
+        self.archives.iter().find(|a| a.path == path)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -494,6 +570,75 @@ pub struct ManifestFile {
     pub path: String,
     pub size: u64,
     pub sha256: String,
+}
+
+/// An archive extracted into the model directory, then deleted.
+///
+/// The archive itself can no longer be re-checked once deleted: its size and
+/// SHA-256 are those verified at download time (against the catalog when it
+/// knows them). [`ModelStore::state`] checks the presence and size of every
+/// extracted file, [`ModelStore::verify`] also their SHA-256 recorded at
+/// extraction time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManifestArchive {
+    /// Catalog path of the archive (relative to the model directory).
+    pub path: String,
+    /// Size and SHA-256 of the archive as downloaded.
+    pub size: u64,
+    pub sha256: String,
+    /// Sum of the sizes of `files`.
+    pub extracted_bytes: u64,
+    /// Extracted regular files, paths relative to the model directory.
+    pub files: Vec<ManifestFile>,
+}
+
+impl ManifestArchive {
+    /// Top-level names created in the model directory by this extraction.
+    pub fn roots(&self) -> BTreeSet<String> {
+        self.files
+            .iter()
+            .filter_map(|f| f.path.split('/').next())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// `Err(reason)` (French, for the "Modèles" screen) when an extracted
+    /// file is missing or has another size than at extraction time.
+    fn check_files(&self, dir: &Path) -> Result<(), String> {
+        for file in &self.files {
+            if validate_relative_path(&file.path).is_err() {
+                return Err(format!("{} : chemin invalide dans le manifeste", file.path));
+            }
+            match fs::metadata(dir.join(&file.path)) {
+                Ok(meta) if meta.is_file() => {
+                    if meta.len() != file.size {
+                        return Err(format!(
+                            "{} : {} octets au lieu de {}",
+                            file.path,
+                            meta.len(),
+                            file.size
+                        ));
+                    }
+                }
+                _ => {
+                    return Err(format!(
+                        "{} : fichier extrait de {} manquant",
+                        file.path, self.path
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether this record still describes the catalog file `file`.
+    fn matches(&self, file: &ModelFile) -> bool {
+        file.size_bytes.is_none_or(|s| s == self.size)
+            && file
+                .sha256
+                .as_ref()
+                .is_none_or(|h| h.eq_ignore_ascii_case(&self.sha256))
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -607,28 +752,91 @@ impl Downloader {
         }
         let dir = models_dir.join(&entry.id);
         fs::create_dir_all(&dir).map_err(io_err(&dir))?;
-        clean_orphans_in(&dir, &expected_paths(entry))?;
 
-        // Free space for the whole model, before the first byte.
-        let known: Option<u64> = entry.source.files.iter().map(|f| f.size_bytes).sum();
-        let estimate = known.or(entry.requirements.est_size_mb.map(|mb| mb * MIB));
-        if let Some(total) = estimate {
-            let on_disk: u64 = entry
-                .source
-                .files
+        // Archives extracted by an earlier run whose files are intact are not
+        // downloaded again. Stale extraction records are dropped from the
+        // manifest so that an interrupted re-download reads as partial.
+        let previous = read_manifest(&dir);
+        let reused: Vec<Option<ManifestArchive>> = entry
+            .source
+            .files
+            .iter()
+            .map(|f| {
+                ArchiveKind::from_path(&f.path)?;
+                let record = previous.as_ref()?.archive(&f.path)?;
+                (record.matches(f) && record.check_files(&dir).is_ok()).then(|| record.clone())
+            })
+            .collect();
+        let reused_roots: BTreeSet<String> =
+            reused.iter().flatten().flat_map(|a| a.roots()).collect();
+        if let Some(previous) = &previous {
+            let is_reused = |path: &str| reused.iter().flatten().any(|a| a.path == path);
+            if previous.archives.iter().any(|a| !is_reused(&a.path)) {
+                let mut pruned = previous.clone();
+                let stale: Vec<String> = pruned
+                    .archives
+                    .iter()
+                    .filter(|a| !is_reused(&a.path))
+                    .map(|a| a.path.clone())
+                    .collect();
+                pruned.archives.retain(|a| is_reused(&a.path));
+                pruned.files.retain(|f| !stale.contains(&f.path));
+                write_json_atomic(&dir.join(MODEL_MANIFEST), &pruned)?;
+            }
+        }
+        clean_orphans_in(&dir, &expected_paths(entry), &reused_roots, true)?;
+
+        // Free space for the whole model, before the first byte: the files
+        // still to download, plus room for extracting the archives (the
+        // archive and its content coexist until the end).
+        let est = entry
+            .requirements
+            .est_size_mb
+            .map(|mb| mb.saturating_mul(MIB));
+        let to_fetch: Vec<&ModelFile> = entry
+            .source
+            .files
+            .iter()
+            .zip(&reused)
+            .filter(|(_, r)| r.is_none())
+            .map(|(f, _)| f)
+            .collect();
+        if !to_fetch.is_empty() {
+            let known: Option<u64> = to_fetch.iter().map(|f| f.size_bytes).sum();
+            let on_disk: u64 = to_fetch
                 .iter()
                 .map(|f| {
                     let dest = dir.join(&f.path);
                     bytes_on_disk(&dest) + bytes_on_disk(&part_path(&dest))
                 })
                 .sum();
-            self.ensure_space(&dir, total.saturating_sub(on_disk))?;
+            let download = known.or(est).map_or(0, |t| t.saturating_sub(on_disk));
+            let extraction: u64 = to_fetch
+                .iter()
+                .filter(|f| ArchiveKind::from_path(&f.path).is_some())
+                .map(|f| est.or(f.size_bytes).unwrap_or(0))
+                .sum();
+            self.ensure_space(&dir, download.saturating_add(extraction))?;
         }
 
+        let known: Option<u64> = entry.source.files.iter().map(|f| f.size_bytes).sum();
         let mut tracker = Tracker::new(progress, entry.source.files.len(), known);
         let mut reports = Vec::with_capacity(urls.len());
         for (index, (file, url)) in entry.source.files.iter().zip(&urls).enumerate() {
             let dest = dir.join(&file.path);
+            if let Some(record) = &reused[index] {
+                tracker.start_file(index, &file.path, Some(record.size));
+                tracker.finish_file(record.size);
+                reports.push(FileReport {
+                    path: dest,
+                    size: record.size,
+                    sha256: record.sha256.clone(),
+                    resumed_from: record.size,
+                    skipped: true,
+                    verified: file.sha256.is_some(),
+                });
+                continue;
+            }
             if let Some(parent) = dest.parent() {
                 fs::create_dir_all(parent).map_err(io_err(parent))?;
             }
@@ -636,6 +844,36 @@ impl Downloader {
             let report =
                 self.fetch_into(url, &dest, &Expected::from(file), &mut tracker, cancel)?;
             reports.push(report);
+        }
+
+        // Extraction of the archives just downloaded (or kept by a cancelled
+        // extraction), in catalog order.
+        let mut archives: Vec<ManifestArchive> = Vec::new();
+        for (index, (file, report)) in entry.source.files.iter().zip(&reports).enumerate() {
+            if let Some(record) = &reused[index] {
+                archives.push(record.clone());
+                continue;
+            }
+            let Some(kind) = ArchiveKind::from_path(&file.path) else {
+                continue;
+            };
+            let mut taken = reused_roots.clone();
+            taken.extend(archives.iter().flat_map(|a| a.roots()));
+            let job = ArchiveJob {
+                dir: &dir,
+                index,
+                file,
+                kind,
+                report,
+                cap: extraction_cap(entry.requirements.est_size_mb, report.size),
+                reserved: reserved_names(entry, &taken),
+                stale: previous
+                    .as_ref()
+                    .and_then(|m| m.archive(&file.path))
+                    .map(ManifestArchive::roots)
+                    .unwrap_or_default(),
+            };
+            archives.push(install_archive(&job, &mut tracker, cancel)?);
         }
 
         let manifest = ModelManifest {
@@ -653,8 +891,16 @@ impl Downloader {
                 })
                 .collect(),
             completed_at: unix_now(),
+            archives,
         };
         write_json_atomic(&dir.join(MODEL_MANIFEST), &manifest)?;
+        // The extraction is recorded: the archives are no longer needed. A
+        // failed deletion is harmless (retried by the next download).
+        for archive in &manifest.archives {
+            let path = dir.join(&archive.path);
+            let _ = fs::remove_file(&path);
+            let _ = fs::remove_file(part_path(&path));
+        }
         Ok(ModelReport {
             model_id: entry.id.clone(),
             dir,
@@ -1116,6 +1362,161 @@ fn existing_file(dest: &Path, expected: &Expected) -> Result<Option<FileReport>,
 }
 
 // ---------------------------------------------------------------------------
+// Archive installation
+// ---------------------------------------------------------------------------
+
+/// One downloaded archive to extract into its model directory.
+struct ArchiveJob<'a> {
+    dir: &'a Path,
+    index: usize,
+    file: &'a ModelFile,
+    kind: ArchiveKind,
+    report: &'a FileReport,
+    /// Maximum uncompressed bytes ([`extraction_cap`]).
+    cap: u64,
+    /// Lower-case top-level names the archive may not create.
+    reserved: BTreeSet<String>,
+    /// Top-level names left by an earlier extraction of the same archive.
+    stale: BTreeSet<String>,
+}
+
+/// Staging directory, removed however the extraction ends.
+struct Staging(PathBuf);
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Top-level names an archive of `entry` may not create: the catalog files
+/// (and their `.part`), plus `taken` (roots of the model's other archives).
+/// Names starting with `.ta-` (manifest, staging) are always refused.
+fn reserved_names(entry: &ModelEntry, taken: &BTreeSet<String>) -> BTreeSet<String> {
+    let mut names: BTreeSet<String> = taken.iter().map(|n| n.to_lowercase()).collect();
+    for file in &entry.source.files {
+        if let Some(first) = file.path.split('/').next() {
+            names.insert(first.to_lowercase());
+            names.insert(format!("{first}{PART_SUFFIX}").to_lowercase());
+        }
+    }
+    names
+}
+
+fn is_reserved(name: &str, reserved: &BTreeSet<String>) -> bool {
+    let lower = name.to_lowercase();
+    lower.starts_with(RESERVED_PREFIX) || reserved.contains(&lower)
+}
+
+/// Extracts the archive of `job` into a staging directory, then moves the
+/// result into the model directory, replacing an earlier extraction. On
+/// error or cancellation nothing extracted is left behind and the archive
+/// is kept.
+fn install_archive(
+    job: &ArchiveJob<'_>,
+    tracker: &mut Tracker<'_>,
+    cancel: &CancelToken,
+) -> Result<ManifestArchive, DownloadError> {
+    let staging = Staging(
+        job.dir
+            .join(format!("{EXTRACT_STAGING_PREFIX}{}", job.index)),
+    );
+    remove_path(&staging.0)?;
+    fs::create_dir(&staging.0).map_err(io_err(&staging.0))?;
+    let size = job.report.size;
+    tracker.start_extract(job.index, &job.file.path, size);
+    let mut files = extract::extract(
+        &job.report.path,
+        job.kind,
+        &staging.0,
+        job.cap,
+        &mut |consumed, written| tracker.extracting(consumed, written, size, false),
+        cancel,
+    )?;
+
+    // A single top-level folder (the sherpa-onnx layout) is unwrapped so that
+    // the model files sit directly in the model directory.
+    let top = list_dir(&staging.0)?;
+    let content = match top.as_slice() {
+        [only] if staging.0.join(only).is_dir() => {
+            let prefix = format!("{only}/");
+            for file in &mut files {
+                if let Some(rest) = file.path.strip_prefix(&prefix) {
+                    file.path = rest.to_owned();
+                }
+            }
+            files.sort_by(|a, b| a.path.cmp(&b.path));
+            staging.0.join(only)
+        }
+        _ => staging.0.clone(),
+    };
+    let names = list_dir(&content)?;
+    if let Some(name) = names.iter().find(|n| is_reserved(n, &job.reserved)) {
+        return Err(DownloadError::Io {
+            path: job.report.path.clone(),
+            source: io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("archive entry `{name}` would replace a file managed by the downloader"),
+            ),
+        });
+    }
+    checked(cancel)?;
+
+    // Replace what an earlier extraction left, then move the new tree in.
+    for name in job.stale.iter().chain(&names) {
+        if !is_reserved(name, &job.reserved) {
+            remove_path(&job.dir.join(name))?;
+        }
+    }
+    let mut moved: Vec<PathBuf> = Vec::with_capacity(names.len());
+    for name in &names {
+        let to = job.dir.join(name);
+        if let Err(source) = fs::rename(content.join(name), &to) {
+            for done in &moved {
+                let _ = remove_path(done);
+            }
+            return Err(DownloadError::Io { path: to, source });
+        }
+        moved.push(to);
+    }
+    drop(staging);
+
+    let extracted_bytes = files.iter().map(|f| f.size).sum();
+    tracker.extracting(size, extracted_bytes, size, true);
+    Ok(ManifestArchive {
+        path: job.file.path.clone(),
+        size,
+        sha256: job.report.sha256.clone(),
+        extracted_bytes,
+        files,
+    })
+}
+
+/// Removes a file or a directory tree; a missing path is not an error.
+fn remove_path(path: &Path) -> Result<(), DownloadError> {
+    let result = match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => Err(e),
+        Ok(meta) if meta.is_dir() => fs::remove_dir_all(path),
+        Ok(_) => fs::remove_file(path),
+    };
+    result.map_err(io_err(path))
+}
+
+/// Sorted entry names of a directory.
+fn list_dir(dir: &Path) -> Result<Vec<String>, DownloadError> {
+    let mut names = fs::read_dir(dir)
+        .map_err(io_err(dir))?
+        .map(|e| {
+            e.map(|e| e.file_name().to_string_lossy().into_owned())
+                .map_err(io_err(dir))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    names.sort();
+    Ok(names)
+}
+
+// ---------------------------------------------------------------------------
 // Model store
 // ---------------------------------------------------------------------------
 
@@ -1169,6 +1570,12 @@ impl ModelStore {
     }
 
     /// Fast state from sizes and the download manifest (no hashing).
+    ///
+    /// An archive counts as present once its extraction is recorded in the
+    /// manifest and every extracted file is there with its recorded size
+    /// (the archive itself is gone); a missing or resized extracted file
+    /// makes the model corrupt. A downloaded archive not extracted yet
+    /// (cancelled extraction) counts as partial.
     pub fn state(&self, entry: &ModelEntry) -> Result<ModelState, DownloadError> {
         let dir = self.model_dir(&entry.id)?;
         if !dir.is_dir() {
@@ -1181,6 +1588,47 @@ impl ModelStore {
         for file in &entry.source.files {
             validate_relative_path(&file.path)?;
             let path = dir.join(&file.path);
+            let is_archive = ArchiveKind::from_path(&file.path).is_some();
+            let recorded = manifest
+                .as_ref()
+                .and_then(|m| m.files.iter().find(|f| f.path == file.path));
+            let check_sha = |verified: &mut bool| match (&file.sha256, recorded) {
+                (Some(want), Some(rec)) if !want.eq_ignore_ascii_case(&rec.sha256) => {
+                    Err(ModelState::Corrupt {
+                        reason: format!("{} : somme SHA-256 différente", file.path),
+                    })
+                }
+                (Some(_), Some(_)) => Ok(()),
+                _ => {
+                    *verified = false;
+                    Ok(())
+                }
+            };
+            let extracted = manifest
+                .as_ref()
+                .and_then(|m| m.archive(&file.path))
+                .filter(|_| is_archive);
+            if let Some(archive) = extracted {
+                if let Some(want) = file.size_bytes
+                    && want != archive.size
+                {
+                    return Ok(ModelState::Corrupt {
+                        reason: format!(
+                            "{} : {} octets au lieu de {want}",
+                            file.path, archive.size
+                        ),
+                    });
+                }
+                if let Err(reason) = archive.check_files(&dir) {
+                    return Ok(ModelState::Corrupt { reason });
+                }
+                if let Err(state) = check_sha(&mut verified) {
+                    return Ok(state);
+                }
+                present += 1;
+                downloaded += archive.extracted_bytes;
+                continue;
+            }
             match fs::metadata(&path) {
                 Ok(meta) if meta.is_file() => {
                     if let Some(want) = file.size_bytes
@@ -1194,20 +1642,15 @@ impl ModelStore {
                             ),
                         });
                     }
-                    let recorded = manifest
-                        .as_ref()
-                        .and_then(|m| m.files.iter().find(|f| f.path == file.path));
-                    match (&file.sha256, recorded) {
-                        (Some(want), Some(rec)) if !want.eq_ignore_ascii_case(&rec.sha256) => {
-                            return Ok(ModelState::Corrupt {
-                                reason: format!("{} : somme SHA-256 différente", file.path),
-                            });
-                        }
-                        (Some(_), Some(_)) => {}
-                        _ => verified = false,
+                    downloaded += meta.len();
+                    if is_archive {
+                        // Downloaded, not extracted yet.
+                        continue;
+                    }
+                    if let Err(state) = check_sha(&mut verified) {
+                        return Ok(state);
                     }
                     present += 1;
-                    downloaded += meta.len();
                 }
                 _ => downloaded += bytes_on_disk(&part_path(&path)),
             }
@@ -1227,6 +1670,11 @@ impl ModelStore {
 
     /// Rehashes every file and compares with the catalog. Slow (reads the
     /// whole model); cancellable.
+    ///
+    /// For an extracted archive, the archive is gone and its SHA-256 cannot
+    /// be checked again: each extracted file is rehashed and compared with
+    /// the SHA-256 recorded at extraction time, and `verified` reflects the
+    /// catalog check of the archive made at download time.
     pub fn verify(
         &self,
         entry: &ModelEntry,
@@ -1237,8 +1685,28 @@ impl ModelStore {
             return Ok(state);
         }
         let dir = self.model_dir(&entry.id)?;
+        let manifest = read_manifest(&dir);
         let mut all_known = true;
         for file in &entry.source.files {
+            let extracted = manifest
+                .as_ref()
+                .and_then(|m| m.archive(&file.path))
+                .filter(|_| ArchiveKind::from_path(&file.path).is_some());
+            if let Some(archive) = extracted {
+                for f in &archive.files {
+                    let actual = sha256_file(&dir.join(&f.path), cancel)?;
+                    if !f.sha256.eq_ignore_ascii_case(&actual) {
+                        return Ok(ModelState::Corrupt {
+                            reason: format!(
+                                "{} : somme SHA-256 différente de celle relevée à l'extraction",
+                                f.path
+                            ),
+                        });
+                    }
+                }
+                all_known &= file.sha256.is_some();
+                continue;
+            }
             let Some(want) = &file.sha256 else {
                 all_known = false;
                 continue;
@@ -1303,7 +1771,10 @@ impl ModelStore {
             }
             let name = dir.file_name().to_string_lossy().into_owned();
             let keep = catalog.get(&name).map(expected_paths).unwrap_or_default();
-            removed.extend(clean_orphans_in(&path, &keep)?);
+            let extracted: BTreeSet<String> = read_manifest(&path)
+                .map(|m| m.archives.iter().flat_map(ManifestArchive::roots).collect())
+                .unwrap_or_default();
+            removed.extend(clean_orphans_in(&path, &keep, &extracted, false)?);
         }
         Ok(removed)
     }
@@ -1318,8 +1789,17 @@ fn expected_paths(entry: &ModelEntry) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Removes temp files under `dir` except the `.part` of `keep` (relative paths).
-fn clean_orphans_in(dir: &Path, keep: &[PathBuf]) -> Result<Vec<PathBuf>, DownloadError> {
+/// Removes temp files under `dir` except the `.part` of `keep` (relative
+/// paths). Extracted content (top-level names in `extracted`) is left
+/// untouched. Staging directories of interrupted extractions are removed
+/// when `staging` is set (only by the download of that model, so that a
+/// running extraction is never disturbed), skipped otherwise.
+fn clean_orphans_in(
+    dir: &Path,
+    keep: &[PathBuf],
+    extracted: &BTreeSet<String>,
+    staging: bool,
+) -> Result<Vec<PathBuf>, DownloadError> {
     let keep_parts: Vec<PathBuf> = keep.iter().map(|p| part_path(&dir.join(p))).collect();
     let mut removed = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
@@ -1327,16 +1807,27 @@ fn clean_orphans_in(dir: &Path, keep: &[PathBuf]) -> Result<Vec<PathBuf>, Downlo
         let Ok(entries) = fs::read_dir(&current) else {
             continue;
         };
+        let top = current == dir;
         for entry in entries.flatten() {
             let path = entry.path();
             let Ok(kind) = entry.file_type() else {
                 continue;
             };
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if top && extracted.contains(&name) {
+                continue;
+            }
             if kind.is_dir() {
+                if top && name.starts_with(EXTRACT_STAGING_PREFIX) {
+                    if staging {
+                        fs::remove_dir_all(&path).map_err(io_err(&path))?;
+                        removed.push(path);
+                    }
+                    continue;
+                }
                 stack.push(path);
                 continue;
             }
-            let name = entry.file_name().to_string_lossy().into_owned();
             let orphan = name.ends_with(INCOMPLETE_SUFFIX)
                 || (name.ends_with(PART_SUFFIX) && !keep_parts.contains(&path));
             if orphan {
@@ -1378,7 +1869,7 @@ pub fn sha256_bytes(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::with_capacity(64), |mut s, b| {
         let _ = write!(s, "{b:02x}");
@@ -1947,7 +2438,12 @@ mod tests {
             downloaded: 5,
             total: Some(10),
             bytes_per_sec: 0.0,
+            phase: ProgressPhase::Download,
+            extracted_bytes: 0,
         };
+        let json = serde_json::to_value(&p).unwrap();
+        assert_eq!(json["phase"], "download");
+        assert_eq!(json["extracted_bytes"], 0);
         assert_eq!(p.fraction(), Some(0.5));
         p.total = None;
         assert_eq!(p.fraction(), None);
