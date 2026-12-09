@@ -170,7 +170,9 @@ jobs:
   # links and ships it for the owner's PCs.
   windows-asr-cuda:
     name: Windows ASR lab (CUDA, experimental)
-    runs-on: windows-latest
+    # Visual Studio 2022: the STL of VS 2026 (windows-latest) refuses CUDA < 13.4,
+    # and CUDA 12.x is kept because CUDA 13 dropped pre-Turing GPUs.
+    runs-on: windows-2022
     continue-on-error: true
     timeout-minutes: 90
     steps:
