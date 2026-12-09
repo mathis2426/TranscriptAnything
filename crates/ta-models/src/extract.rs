@@ -671,4 +671,32 @@ mod tests {
         bytes.truncate(mid);
         assert!(run("corrupt", &bytes, EXTRACT_MIN_CAP).1.is_err());
     }
+
+    #[test]
+    fn cancels_in_the_middle_of_a_file() {
+        let data = vec![1u8; 3 * BUFFER_SIZE];
+        let bytes = tar_gz(|b| raw_entry(b, "big.bin", tar::EntryType::Regular, "", &data));
+        let dir = temp_dir("cancel");
+        let archive = dir.join("a.tar.gz");
+        fs::write(&archive, &bytes).unwrap();
+        let out = dir.join("out");
+        fs::create_dir(&out).unwrap();
+        let cancel = CancelToken::new();
+        let c = cancel.clone();
+        let mut last_written = 0;
+        let err = extract(
+            &archive,
+            ArchiveKind::TarGz,
+            &out,
+            EXTRACT_MIN_CAP,
+            &mut |_, written| {
+                last_written = written;
+                c.cancel();
+            },
+            &cancel,
+        )
+        .unwrap_err();
+        assert!(matches!(err, DownloadError::Cancelled), "{err}");
+        assert!(last_written > 0 && last_written < data.len() as u64);
+    }
 }

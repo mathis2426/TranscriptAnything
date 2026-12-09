@@ -346,7 +346,10 @@ fn cancelling_the_extraction_keeps_the_archive() {
             &e,
             &root,
             &mut |p| {
-                if p.phase == ProgressPhase::Extract && p.extracted_bytes > 0 {
+                // The extraction-start event is always emitted (progress is
+                // throttled afterwards); mid-file cancellation is covered by
+                // the unit tests of `extract`.
+                if p.phase == ProgressPhase::Extract {
                     c.cancel();
                 }
             },
