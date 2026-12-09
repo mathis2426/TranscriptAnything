@@ -47,5 +47,21 @@ Il faut un micro (écouteurs avec micro, casque ou webcam).
 
 À me renvoyer : ce qui marche ou non à chaque étape, et une phrase dictée telle qu'elle apparaît. Pour l'instant, le mélange français/anglais est moins bon (le petit modèle peut traduire au lieu de transcrire) : testez d'abord en français.
 
+### 4.2 Version carte graphique (NVIDIA)
+Une seconde version de l'application utilise la carte graphique NVIDIA pour la dictée en direct en **français + anglais mélangés**, avec le modèle **Kyutai**, plus précis sur ce mélange. Elle convient aux cartes **NVIDIA GeForce RTX série 30 ou plus récentes** (par exemple la RTX 3060 de votre portable). Sur une carte plus ancienne, elle reprend d'elle-même le modèle habituel (Nemotron) et l'indique.
+
+1. **Mettez à jour le pilote NVIDIA** : application *NVIDIA App* (ou *GeForce Experience*) → *Pilotes* → *Rechercher les mises à jour*. Il faut un pilote récent (version 560 ou plus).
+2. Sur la page **Artifacts** (§ 1), téléchargez **transcript-anything-windows-x64-gpu-setup**. Le fichier est gros (plusieurs centaines de Mo) car il contient les bibliothèques de NVIDIA. S'il n'apparaît pas, la fabrication de cette version (encore expérimentale) a échoué : dites-le-moi.
+3. Décompressez-le et lancez `Transcript Anything GPU_…_x64-setup.exe`, en passant l'avertissement de Windows comme au § 2. Elle s'installe **à côté** de la version normale, sous le nom **Transcript Anything GPU** ; la barre de titre indique « version carte graphique (NVIDIA) ». Les deux versions partagent les modèles et les réglages : n'en ouvrez qu'une à la fois.
+4. **Modèles** → langue **Français + anglais mélangés** → *Tester mon PC* → *Choisir cette configuration* (Équilibré).
+5. Téléchargez les modèles demandés : **Kyutai STT 1B (en_fr)** (le plus gros, environ 2 Go, 4 fichiers ; l'écran affiche une estimation), **Silero VAD v6** et **Qwen3-ASR 0.6B**. Nemotron n'est demandé que si la carte graphique ne peut pas servir.
+6. **Dictée** → mode **Micro** → profil **Français + anglais mélangés** → activez **Dictée active**. Le **premier** chargement peut prendre plusieurs minutes : la carte graphique prépare ses programmes une fois pour toutes. Les fois suivantes, c'est bien plus rapide.
+7. Dans **Modèles nécessaires**, Kyutai doit apparaître avec la mention « Sur la carte graphique (NVIDIA GeForce RTX 3060 Laptop GPU · bf16) ». Testez ensuite comme au § 4.1 (étapes 4 à 6), en mélangeant français et anglais.
+
+**Si ça ne marche pas**, envoyez-moi :
+- une capture de l'écran **Dictée** (liste **Modèles nécessaires** et message éventuel). Si Nemotron s'affiche avec « À la place de « Kyutai… » : carte graphique non utilisable : … », la fin de la phrase donne la raison (mémoire, pilote trop ancien…) ;
+- si l'application ne s'ouvre pas du tout (message sur un fichier `.dll` manquant, par exemple `nvcuda.dll`) : une capture du message. En attendant, utilisez la version normale ;
+- en option, pendant une dictée : *Gestionnaire des tâches* → *Performances* → *GPU NVIDIA* : une capture montrant l'utilisation et la « mémoire GPU dédiée ».
+
 ## 5. En cas de problème
 Faites une capture d'écran du message et envoyez-la dans la conversation.

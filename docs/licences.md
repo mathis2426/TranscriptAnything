@@ -69,7 +69,8 @@ Légende des colonnes :
 | **llama.cpp / llama-server** | MIT | Oui | Oui | Oui (sidecar) | **Retenu** (ADR-006) | ✅ LICENSE amont lu | [GitHub](https://github.com/ggml-org/llama.cpp) |
 | **transcribe.cpp** | MIT (ggml et miniz vendorisés : MIT) | Oui | Oui (+ THIRD-PARTY-LICENSES.md) | Oui (lié) | Candidat runtime unique (Nemotron, Qwen3-ASR, Parakeet, Canary) | ✅ README amont lu. **Ne gère pas Kyutai** | [GitHub](https://github.com/handy-computer/transcribe.cpp) |
 | **ONNX Runtime** | MIT | Oui | Oui (© Microsoft) + avis tiers de ses dépendances | Oui (lié par sherpa-onnx) | **Retenu** (via sherpa-onnx) | ✅ LICENSE amont lu | [GitHub](https://github.com/microsoft/onnxruntime) |
-| **candle** (Hugging Face) | MIT OU Apache-2.0 | Oui | Oui | Oui (lié) | Candidat (Kyutai) | ✅ README amont (LICENSE-MIT + LICENSE-APACHE) | [GitHub](https://github.com/huggingface/candle) |
+| **candle** (Hugging Face) | MIT OU Apache-2.0 | Oui | Oui | Oui (lié) | **Retenu** (Kyutai, version carte graphique) | ✅ README amont (LICENSE-MIT + LICENSE-APACHE) | [GitHub](https://github.com/huggingface/candle) |
+| **Bibliothèques d'exécution CUDA 12.6** (NVIDIA) : `cublas64_12.dll`, `cublasLt64_12.dll`, `curand64_10.dll`, `nvrtc64_120_0.dll`, `nvrtc-builtins64_126.dll`, `cudart64_12.dll` | **NVIDIA CUDA Toolkit EULA** (propriétaire, non OSI) | Oui (redistribution autorisée) | Oui : avis NVIDIA, et licence de l'application au moins aussi protectrice pour NVIDIA que l'EULA | **Oui, installeur « carte graphique » seulement** (à côté de l'exe ; aussi dans le kit `asr-cuda`) | **Retenu** pour la version de test GPU | ⚠️ Ces fichiers figurent dans la liste des fichiers redistribuables (EULA, *Attachment A* : cuBLAS, cuBLASLt, cuRAND, NVRTC, CUDA Runtime). Conditions (§ 1.2 de l'EULA) : forme objet seulement, livrés avec une application qui apporte une fonction propre, sans modification ni retrait des avis, pas de distribution séparée. Le pilote (`nvcuda.dll`, NVML) n'est **pas** livré : c'est celui du PC. À relire par le porteur avant toute version publique (et décision « bibliothèques téléchargées à la demande », doc 07 §6) | [EULA](https://docs.nvidia.com/cuda/eula/index.html) |
 | **ffmpeg** (build LGPL) | LGPL-2.1-or-later (sans `--enable-gpl` ni `--enable-nonfree`) | Oui sous conditions LGPL | Oui (mention + texte LGPL + offre de sources) | Sidecar téléchargé à la demande (ADR-010) | **Retenu** | ✅ (licence connue ; build à auditer) | [ffmpeg legal](https://www.ffmpeg.org/legal.html) |
 | **yt-dlp** | Unlicense (domaine public) | Oui | Non requise (courtoisie) | Sidecar téléchargé à la demande | **Retenu** (fonction optionnelle) | ✅ PyPI / dépôt. Le binaire autonome embarque Python et des dépendances aux licences propres : à inventorier | [GitHub](https://github.com/yt-dlp/yt-dlp) |
 | **Deno** (runtime JS requis par yt-dlp pour YouTube) | MIT | Oui | Oui (© the Deno authors) + avis tiers (V8 : BSD-3-Clause…) | Sidecar téléchargé à la demande | **Retenu** (avec yt-dlp) | ✅ LICENSE.md amont lu | [GitHub](https://github.com/denoland/deno) · [yt-dlp #15012](https://github.com/yt-dlp/yt-dlp/issues/15012) |
@@ -120,6 +121,9 @@ Logiciels :
 - whisper.cpp, llama.cpp, ggml © The ggml authors — MIT License
 - transcribe.cpp © handy-computer — MIT License
 - candle © Hugging Face — MIT License / Apache License 2.0
+- Version « carte graphique » : bibliothèques d'exécution NVIDIA CUDA (cuBLAS, cuBLASLt,
+  cuRAND, NVRTC, CUDA Runtime) © NVIDIA Corporation — redistribuées selon le
+  NVIDIA CUDA Toolkit End User License Agreement
 - FFmpeg — LGPL v2.1 ou ultérieure — https://ffmpeg.org (sources de la version
   distribuée disponibles sur demande / à l'adresse indiquée)
 - yt-dlp — The Unlicense
@@ -203,6 +207,7 @@ Règles :
 | webpki-root-certs | CDLA-Permissive-2.0 | Présente dans `Cargo.lock` mais compilée pour Android seulement : jamais livrée |
 | sherpa-onnx, sherpa-onnx-sys (+ ONNX Runtime précompilé) | Apache-2.0 (ONNX Runtime : MIT) | Moteurs ASR Silero VAD, Parakeet, Nemotron, Qwen3-ASR (`ta-asr`, feature `sherpa`) |
 | moshi, candle-core, candle-nn, candle-transformers | MIT OR Apache-2.0 | Kyutai stt-1b-en_fr (`ta-asr`, feature `kyutai`). candle 0.9 tire `zip` 7.4 (avis RUSTSEC ignorés dans `deny.toml` : aucune extraction d'archive) |
+| cudarc, candle-kernels / bindgen_cuda (outil de build) | MIT OR Apache-2.0 / MIT | Version « carte graphique » seulement (`--cfg ta_cuda`, feature `asr-kyutai` de l'application) : appels CUDA, cuBLAS, cuRAND, NVRTC (liés dynamiquement aux DLL NVIDIA ci-dessus) et noyaux PTX de candle |
 | webpki-roots | CDLA-Permissive-2.0 | Outil de build seulement (script de `sherpa-onnx-sys`) : jamais livré |
 | tar (+ filetime), bzip2, libbz2-rs-sys | MIT OR Apache-2.0 / bzip2-1.0.6 (libbz2-rs-sys) | Extraction des archives `.tar.bz2` / `.tar.gz` des modèles après téléchargement (`ta-models`). libbz2-rs-sys est **livré** : mention « bzip2 © Julian Seward » dans l'écran « À propos » |
 

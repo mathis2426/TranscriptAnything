@@ -118,3 +118,27 @@ Résultat du calibrage : Léger = Nemotron + Qwen3.5 2B + Qwen3-ASR 0.6B (live) 
 | 2 — Dictée (écriture dans d'autres logiciels) | ✅ OK |
 | 3 — Enregistrement micro + son du PC | ⏸ pas de micro sur ce PC (un casque/écouteurs avec micro ou la webcam suffisent) |
 | 6 — YouTube | ✅ yt-dlp, ffmpeg (LGPL) et Deno téléchargés et vérifiés (SHA-256) depuis les vrais serveurs ; vidéo de 13 min 38 → WAV 16 kHz en **31 s** au total, soit **22,9 s pour 10 min** (critère S6 < 30 s ✅) ; métadonnées, 14 chapitres et sous-titres EN récupérés |
+
+## 8. Version « carte graphique » (build CUDA) de l'application
+
+> Ajout du 2026-12-09. PC cible confirmé par le porteur : **NVIDIA GeForce RTX 3060 Laptop GPU**, compute capability **8.6**, 6 Go de VRAM (≈ 5,3 Go de budget), 16 Go de RAM, plus un GPU Intel intégré (ignoré : seule la carte NVIDIA a CUDA).
+
+La CI produit un second installeur, **`transcript-anything-windows-x64-gpu-setup`** (job `windows-gpu-installer`), en plus de l'installeur CPU, inchangé :
+- application compilée avec la feature `asr-kyutai` et `--cfg ta_cuda` (candle CUDA) ;
+- passe 1 du live du profil « FR+EN mélangés » : **Kyutai stt-1b-en_fr sur le GPU** ; passe finale inchangée, sur le CPU (Qwen3-ASR 0.6B ; Parakeet pour les profils monolingues) ;
+- bibliothèques d'exécution CUDA 12.6 (cuBLAS, cuBLASLt, cuRAND, NVRTC, cudart) **livrées à côté de l'exe**. C'est un écart assumé au § 6 (« téléchargées à la demande ») pour simplifier les tests ; à revoir avant une version publique.
+
+**Cartes couvertes.** candle compile ses noyaux en PTX pour une seule compute capability, réglée par `CUDA_COMPUTE_CAP` en tête du job (une seule variable). Le PTX tourne sur cette génération **et les suivantes** (compilé à la volée par le pilote), jamais sur les précédentes.
+
+| `CUDA_COMPUTE_CAP` | Cartes couvertes | Non couvertes | Poids de Kyutai |
+|---|---|---|---|
+| **86** (actuel) | RTX 30 (8.6, dont la RTX 3060 Laptop), RTX 40 (8.9), RTX 50 (12.0), H100 (9.0) | A100 (8.0), RTX 20 / GTX 16 (7.5), GTX 10 (6.1) | bf16 |
+| 75 (si besoin) | en plus : RTX 20, GTX 16 | GTX 10 et plus anciennes | **f16 partout** : le PTX 7.5 n'a pas de noyaux bf16 ; risque de débordement numérique non mesuré |
+
+Au chargement, l'application vérifie (via NVML) la carte NVIDIA, sa compute capability par rapport à celle de la build et sa mémoire (au moins 3,5 Go). Elle choisit bf16 à partir de 8.0, f16 en dessous. Puis elle initialise CUDA et fait tourner Kyutai une fois sur du silence. En cas d'échec (carte trop ancienne, mémoire insuffisante, pilote trop ancien), elle charge Nemotron (CPU) et affiche la raison dans l'écran Dictée. Code : `apps/desktop/src-tauri/src/gpu.rs`.
+
+**Contraintes connues :**
+- **Pilote** : la compilation du PTX à la volée exige un pilote qui gère CUDA 12.6 (pilote ≥ 560). Le premier chargement peut prendre plusieurs minutes ; le pilote garde ensuite le résultat en cache.
+- **Pilote NVIDIA obligatoire au démarrage** : cudarc est lié dynamiquement à `nvcuda.dll` (fourni par le pilote). Sur un PC sans pilote NVIDIA, l'exe GPU ne démarre pas : il faut la version normale. Piste d'amélioration : chargement différé (`/DELAYLOAD:nvcuda.dll`), non essayé.
+- **VRAM** : Kyutai ≈ 2 Go de poids bf16 + Mimi ≈ 0,4 Go (f32) + contexte CUDA, soit ≈ 3 Go. Cela tient sur 6 Go, mais avec le LLM de nettoyage sur le GPU (pas encore branché), le budget sera juste.
+- **Plusieurs GPU NVIDIA** : candle utilise le périphérique CUDA 0. La vérification lit la première carte NVIDIA vue par NVML. Ce sont les mêmes sur un PC à une seule carte NVIDIA.

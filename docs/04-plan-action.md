@@ -76,7 +76,12 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 - ✅ (sans horodatage d'émission) Remonter dans `ta-core::job` les avertissements du pipeline live (`LiveNotice::Warning` : nettoyage reporté/désactivé/repris) et un horodatage d'émission des `JobEvent`.
 - ✅ Remonter `CancelToken` (aujourd'hui dans `ta_models::download`, réexporté par `ta-media`) dans `ta-core` pour l'annulation partagée des tâches.
 - ✅ Tranché : horodatages `StreamingAsr` **relatifs à l'énoncé** (depuis le dernier `reset`), l'appelant ajoute le décalage (doc de `ta_core::asr::StreamingAsr`) ; `ta-pipeline` doit encore appliquer ce décalage (lot d'intégration). Ancien constat : `ta-pipeline` supposait des horodatages `StreamingAsr` en **temps du flux**, alors que `ta-asr` (Nemotron) les renvoie **relatifs à l'énoncé en cours**. Fixer la règle dans `ta-core::asr` (proposition : temps du flux, le moteur ajoute le décalage) et aligner `ta-asr`.
-- Kyutai (`ta-asr`, feature `kyutai`) compilé mais jamais exécuté : à lancer sur un PC NVIDIA (build CUDA à ajouter à la CI ; `--dtype f16` sous compute capability 8.0).
+- Kyutai (`ta-asr`, feature `kyutai`) : ✅ branché sur la dictée en direct dans la **version « carte graphique »** de l'application (feature `asr-kyutai` + `--cfg ta_cuda`, installeur CI `transcript-anything-windows-x64-gpu-setup`, doc 07 §8), avec repli propre sur Nemotron (CPU) et raison affichée. **Jamais exécuté sur un vrai GPU** : à tester sur la RTX 3060 Laptop du porteur (guide de test §4.2). Restent :
+  - tailles et SHA-256 des fichiers Kyutai non relevés (huggingface.co inaccessible depuis l'environnement de dev) ;
+  - compute capability de la build fixée à 8.6 (RTX 30 et plus récentes) ;
+  - bibliothèques CUDA livrées dans l'installeur au lieu d'être téléchargées à la demande ;
+  - exe GPU inutilisable sans pilote NVIDIA (chargement différé de `nvcuda.dll` à essayer) ;
+  - placements de `model-config.json` ignorés : Kyutai va toujours sur le GPU s'il est utilisable.
 - Brancher `LivePipeline` (`ta-pipeline`, spike S7 ✅ en simulation) sur `ta-audio`, sur l'événement Tauri `segment-updated` et sur `ta-dictate`.
 - Décider d'un champ `topics` dans `Summary`, ou garder les sujets dans `key_points`.
 - Exposer les outils de test (`hwinfo`, `record_meeting`, `llm_lab`, `inject_test`) dans un écran **« Labo / Tester mon PC »** de l'application, pour que le porteur n'ait pas à utiliser `cargo`.
