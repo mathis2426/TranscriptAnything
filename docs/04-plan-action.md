@@ -123,6 +123,12 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | 3.5 Onboarding | Permissions (Micro, Accessibilité macOS), test du raccourci, choix du modèle selon le matériel | Agent Frontend |
 | 3.6 Historique | Les dictées sont enregistrées dans la bibliothèque (désactivable) | Agent Core |
 
+> **Avancement au 2026-12-09 (dictée réelle)**
+> - ✅ Choix du micro dans le panneau **Dictée réelle** (liste des entrées `ta-audio`, choix mémorisé dans `live-settings.json`, repli sur le micro par défaut avec un message si l'appareil a disparu), avertissement pour les casques Bluetooth « mains libres », **vumètre** pendant l'écoute (`live://level`).
+> - ✅ 3.3 (partiel) **Nettoyage par IA locale branché** sur la dictée : `llama-server` (llama.cpp, version épinglée `b13119`, publication GitHub officielle) se télécharge depuis l'écran **Modèles** comme un modèle (ligne « Moteur d'IA locale (llama.cpp) », variante CUDA 12 pour la version carte graphique, Vulkan/CPU sinon) ; le modèle `cleaning` de la configuration choisie est chargé avec son placement (couches GPU) en même temps que les moteurs live et arrêté avec eux ; `LlmCleaner` reçoit le client. Sans moteur ou sans modèle : « règles seules » et la marche à suivre. **Empreintes sha256 des archives llama.cpp non figées** (inaccessibles depuis l'environnement de développement) : à renseigner (`crates/ta-llm/src/runtime.rs`). **Jamais exécuté avec un vrai modèle** : à tester (guide de test §4.4).
+> - ✅ Modes **Brut / Propre** (panneau et pastille flottante). **Reformulé** grisé : le contrat d'éditions de `ta-core` (ADR-014, suppressions de spans, mots de remplacement pris dans le segment ou le glossaire) interdit une réécriture ; il faut un nouveau contrat (proposition à arbitrer par l'orchestrateur). Personnalisé : non commencé.
+> - ✅ **Échap annule** la dictée en cours (rien n'est inséré) ; Échap n'est un raccourci global que pendant une dictée injectée. Rappel « Échap annuler » dans la pastille.
+
 **Jalon J3** : dictée en français dans n'importe quelle application, latence < 1 s, corrections pertinentes, sur les 3 OS.
 
 ---

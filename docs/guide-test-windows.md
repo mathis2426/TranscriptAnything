@@ -70,5 +70,27 @@ Une seconde version de l'application utilise la carte graphique NVIDIA pour la d
 - si l'application ne s'ouvre pas du tout (message sur un fichier `.dll` manquant, par exemple `nvcuda.dll`) : une capture du message. En attendant, utilisez la version normale ;
 - en option, pendant une dictée : *Gestionnaire des tâches* → *Performances* → *GPU NVIDIA* : une capture montrant l'utilisation et la « mémoire GPU dédiée ».
 
+### 4.3 Choisir le micro (nouveau)
+Les écouteurs Bluetooth (AirPods, casques sans fil) passent en mode **« mains libres »** dès que leur micro est utilisé : le son est alors transmis en basse qualité et la dictée se trompe bien plus souvent. Le micro intégré du PC portable ou un micro USB donne de meilleurs résultats, même avec les AirPods dans les oreilles pour écouter.
+
+1. **Accueil → Une dictée** → mode **Micro réel**. Dans le panneau **Dictée réelle**, la liste **Micro** montre les micros du PC (le premier est celui choisi par Windows).
+2. Choisissez le micro intégré (souvent « Réseau de microphones » ou « Microphone (Realtek…) »). Si vous choisissez un micro dont le nom contient « Mains libres », « Hands-Free », « AirPods » ou « Headset », un encadré orange rappelle que la qualité sera moindre.
+3. Cliquez **Tester ici** et parlez : la barre **Niveau du micro** bouge avec votre voix. Si elle reste presque vide et que le message « Le son est très faible » s'affiche, rapprochez-vous du micro ou montez son volume (*Paramètres Windows → Système → Son → Entrée*).
+4. Le choix est mémorisé. Si ce micro est débranché ou éteint plus tard, la dictée utilise celui de Windows et un message rouge le signale sous la liste. Après avoir branché un micro, cliquez sur le bouton ↻ à côté de **Micro** pour mettre la liste à jour.
+
+### 4.4 Nettoyage par IA locale (facultatif, nouveau)
+Sans IA locale, la dictée retire déjà les hésitations (« euh »), les répétitions et comprend « efface ça » : le panneau indique **« Nettoyage : règles seules »**. L'IA locale ajoute les **auto-corrections** : « rendez-vous lundi, non pardon, mardi » devient « Rendez-vous mardi ». Elle tourne sur votre PC, sans Internet.
+
+1. **Réglages → Gérer les modèles** : la liste contient deux lignes de plus, toutes deux **facultatives** :
+   - **Moteur d'IA locale (llama.cpp)** : le programme qui fait tourner l'IA, téléchargé depuis la page officielle du projet llama.cpp sur GitHub. Environ **200 Mo** pour la version carte graphique (NVIDIA), **40 Mo** pour la version normale ;
+   - **Qwen3.5 2B (GGUF Q4_K_M)** : le modèle de nettoyage choisi par *Tester mon PC*, environ **1,3 Go**.
+   Le plus simple : dans l'écran **Dictée**, le bouton **Télécharger les modèles manquants** ouvre cette liste.
+2. Revenez dans **Dictée** : le chargement des moteurs compte une étape de plus (« … (nettoyage) »). Une fois prêts, le panneau affiche **« Nettoyage par IA locale : Qwen3.5 2B (carte graphique) »** (ou « processeur »). C'est le signe que ça marche. Dictez « rendez-vous lundi non pardon mardi » : seul « mardi » doit rester.
+3. Si l'IA ne démarre pas, le panneau reste sur « règles seules » et donne la raison entre parenthèses (fichier absent, mémoire insuffisante…) : envoyez-moi une capture. La dictée continue de marcher sans elle.
+
+**Mode de correction** : sous la liste des micros, trois boutons : **Brut** (mot pour mot, rien n'est retiré, même pas « efface ça »), **Propre** (réglage conseillé : hésitations et auto-corrections retirées) et **Reformulé** (grisé : pas encore disponible, l'IA locale ne fait que retirer des mots, elle ne réécrit jamais vos phrases). Les mêmes boutons apparaissent dans la pastille en bas de l'écran pendant une dictée : on peut cliquer dessus sans perdre l'application où le texte s'écrit.
+
+**Annuler une dictée** : pendant que vous maintenez le raccourci, appuyez sur **Échap** : la dictée s'arrête et **rien n'est écrit**. La pastille le rappelle (« Échap annuler »). Échap n'est capturé que pendant une dictée ; le reste du temps, il garde son rôle habituel dans vos applications.
+
 ## 5. En cas de problème
 Faites une capture d'écran du message et envoyez-la dans la conversation.
