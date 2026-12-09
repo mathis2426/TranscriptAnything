@@ -107,6 +107,12 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | 2.8 `ta-export` | Markdown, TXT, SRT, VTT, JSON, DOCX | Agent Intégrations |
 | 2.9 QA | Tests du pipeline sur le corpus (seuils WER/DER), snapshots des exports, test « réseau coupé » | Agent QA |
 
+**État des lots 2.2 / 2.3 (décembre 2026) — « Un fichier ou une vidéo », transcription seule**
+- ✅ 2.2 `ta-media::prepare` : un fichier local ou une URL YouTube → WAV 16 kHz mono. Installe d'abord les outils manquants (ffmpeg ; yt-dlp + Deno pour YouTube), avec progression et annulation ; récupère titre, durée et chapitres YouTube ; efface la vidéo téléchargée après extraction. Testé avec les faux sidecars (YouTube injoignable depuis l'environnement de dev). Sous-titres existants : pas encore utilisés.
+- ✅ 2.3 `ta-pipeline::batch` : lecture du WAV en flux (mémoire bornée), Silero VAD, regroupement en passages de ≈ 15 s (28 s max), ASR par passage avec le moteur du profil (FR ou EN : Parakeet v3 + garde-fou anti-dérive qui re-décode avec Qwen3-ASR 0.6B ; FR+EN mélangés : Qwen3-ASR 0.6B avec indice français), `Transcript` horodaté mot à mot, `JobEvent` de progression, annulation par `CancelToken`. Mesuré sur CPU (4 cœurs, 95 s de FR puis EN bruité) : Parakeet seul ≈ 10× le temps réel, avec garde-fou ≈ 1,5×, Qwen3-ASR seul ≈ 2×.
+- ✅ Application : écran « Un fichier ou une vidéo » (dépôt de fichier, lien YouTube, langue, étapes, temps restant, annulation, transcription avec horodatages, « Tout copier »). Commandes `import_*`, événements `import://status`, `import://job-event`, `import://finished` (le `Transcript` final, à enregistrer dans la bibliothèque par `ta-store`).
+- Reste : file d'attente de plusieurs jobs, process worker séparé, diarisation (2.4), résumé (2.5), enregistrement en bibliothèque (2.6), export (2.8), seuil du garde-fou à régler pour le batch (il re-décode beaucoup sur l'audio bruité), Kyutai en batch dans la version « carte graphique ».
+
 **Jalon J2 — Démo** : glisser une vidéo ou coller une URL YouTube → transcription avec locuteurs → résumé et chapitres → export Markdown. Tout se fait hors ligne, sauf le téléchargement YouTube.
 
 ---
