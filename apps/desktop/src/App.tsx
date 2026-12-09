@@ -8,8 +8,10 @@ import { cn } from "@/lib/utils";
 import { DictationScreen } from "@/screens/DictationScreen";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { ModelsScreen } from "@/screens/ModelsScreen";
-import { ImportScreen, LibraryScreen, MeetingScreen, SummaryScreen } from "@/screens/PlaceholderScreens";
+import { LibraryScreen } from "@/screens/LibraryScreen";
+import { ImportScreen, MeetingScreen } from "@/screens/PlaceholderScreens";
 import { SettingsScreen } from "@/screens/SettingsScreen";
+import { TranscriptScreen } from "@/screens/TranscriptScreen";
 
 const NAV: Record<NavId, { label: MessageKey; icon: LucideIcon }> = {
   home: { label: "nav.home", icon: House },
@@ -20,7 +22,7 @@ const NAV: Record<NavId, { label: MessageKey; icon: LucideIcon }> = {
 const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
   home: HomeScreen,
   library: LibraryScreen,
-  summary: SummaryScreen,
+  summary: TranscriptScreen,
   meeting: MeetingScreen,
   dictation: DictationScreen,
   import: ImportScreen,

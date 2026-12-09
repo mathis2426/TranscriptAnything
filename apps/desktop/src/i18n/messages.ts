@@ -1,9 +1,11 @@
 // Minimal i18n: flat dictionaries, French first. `{name}` placeholders.
 
+import { libraryEn, libraryFr } from "./library";
 import { modelsEn, modelsFr } from "./models";
 
 const fr = {
   ...modelsFr,
+  ...libraryFr,
   "app.name": "Transcript Anything",
   "app.tagline": "Transcription 100 % locale",
   "app.local": "Tout reste sur cet ordinateur",
@@ -70,7 +72,7 @@ const fr = {
   "import.urlHint": "Téléchargée uniquement à votre demande",
 
   "settings.title": "Réglages",
-  "settings.subtitle": "Apparence de l'application et modèles de transcription.",
+  "settings.subtitle": "Modèles de transcription, bibliothèque et apparence de l'application.",
   "settings.appearance": "Apparence",
   "settings.models": "Modèles de transcription",
   "settings.modelsHint":
@@ -204,6 +206,7 @@ export type Messages = Record<MessageKey, string>;
 
 const en: Messages = {
   ...modelsEn,
+  ...libraryEn,
   "app.name": "Transcript Anything",
   "app.tagline": "100% local transcription",
   "app.local": "Everything stays on this computer",
@@ -269,7 +272,7 @@ const en: Messages = {
   "import.urlHint": "Downloaded only when you ask",
 
   "settings.title": "Settings",
-  "settings.subtitle": "App appearance and transcription models.",
+  "settings.subtitle": "Transcription models, library and app appearance.",
   "settings.appearance": "Appearance",
   "settings.models": "Transcription models",
   "settings.modelsHint":

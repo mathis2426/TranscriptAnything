@@ -56,3 +56,19 @@ export function navFor(screen: ScreenId): NavId {
 export function hrefOf(screen: ScreenId): string {
   return `#${screen}`;
 }
+
+/** Link to a library transcript in the Compte rendu view (`#summary/<id>`). */
+export function hrefOfTranscript(id: string): string {
+  return `#summary/${encodeURIComponent(id)}`;
+}
+
+/** Transcript id of a `#summary/<id>` hash, `null` for the bare preview. */
+export function transcriptIdFromHash(hash: string): string | null {
+  const m = /^#\/?summary\/([^/?]+)/.exec(hash);
+  if (!m?.[1]) return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return null;
+  }
+}

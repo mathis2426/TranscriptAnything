@@ -1,16 +1,17 @@
 // Screens whose engine is not wired yet (phases from docs/04-plan-action.md):
-// Bibliothèque, Importer, and the Réunion / Compte rendu previews built from
-// the mockup (docs/design/maquette-v2). The previews say so, their actions
+// Importer, and the Réunion / Compte rendu previews built from the mockup
+// (docs/design/maquette-v2; the Compte rendu of a real transcript is
+// TranscriptScreen, this preview is shown for `#summary` without an id). The previews say so, their actions
 // are disabled and their content is the mockup's example.
 
-import { ArrowRight, FileAudio, LibraryBig, Link2, Pause, Users } from "lucide-react";
+import { ArrowRight, FileAudio, Link2, Pause, Users } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/misc";
 import { useT } from "@/lib/preferences";
 import { hrefOf } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { EmptyState, PreviewBadge, PreviewNotice, ScreenFrame, ScreenHeader } from "./EmptyState";
+import { PreviewBadge, PreviewNotice, ScreenFrame, ScreenHeader } from "./EmptyState";
 import { EXAMPLE_MEETING, type ExampleTone } from "./previewExamples";
 
 const SPEAKER_TONE: Record<ExampleTone, string> = {
@@ -28,15 +29,6 @@ function PreviewLink({ to, children }: { to: "summary" | "meeting"; children: Re
       {children}
       <ArrowRight className="size-4" aria-hidden />
     </a>
-  );
-}
-
-export function LibraryScreen() {
-  const t = useT();
-  return (
-    <EmptyState icon={LibraryBig} title={t("library.title")} description={t("library.empty")} phase={2}>
-      <PreviewLink to="summary">{t("library.examplePreview")}</PreviewLink>
-    </EmptyState>
   );
 }
 
