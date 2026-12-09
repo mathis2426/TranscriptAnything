@@ -5,6 +5,7 @@ mod dictation;
 mod engines;
 mod gpu;
 mod lab;
+pub mod library;
 mod live;
 mod llm;
 mod models;
@@ -21,8 +22,10 @@ fn live_params(slider: f32) -> LiveParams {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(models::ModelJobs::default())
         .setup(|app| {
+            library::setup(app.handle());
             dictation::setup(app.handle())?;
             live::setup(app.handle());
             if gpu::BuildGpu::current().cuda
@@ -61,6 +64,14 @@ pub fn run() {
             models::models_cancel,
             models::models_verify,
             models::models_delete,
+            library::library_list,
+            library::library_search,
+            library::library_get,
+            library::library_rename,
+            library::library_delete,
+            library::library_export,
+            library::library_settings,
+            library::set_library_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

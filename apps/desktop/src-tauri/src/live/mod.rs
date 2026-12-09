@@ -45,7 +45,7 @@ use crate::gpu::LiveGpu;
 pub use manager::{
     LiveDeps, LiveManager, LiveStatus, OpenedSource, SessionStatus, SourceFactory, StatusOutput,
 };
-pub use session::{InjectionReport, InjectionSink, LiveOutput};
+pub use session::{InjectionReport, InjectionSink, LiveOutput, SessionRecord};
 use settings::{
     AudioLevel, CorrectionMode, LiveSettings, MicChoice, MicrophoneInfo, open_with_fallback,
 };
@@ -90,6 +90,10 @@ impl<R: Runtime> LiveOutput for TauriOutput<R> {
     }
     fn level(&self, level: &AudioLevel) {
         self.emit(LEVEL_EVENT, level);
+    }
+
+    fn session_finished(&self, record: &SessionRecord) {
+        crate::library::on_live_session(&self.0, record);
     }
 }
 

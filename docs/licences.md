@@ -224,3 +224,17 @@ Règles :
 La somme est publiée dans la même release que le fichier : elle détecte une corruption, pas une release compromise. Pour la version publique, figer les sommes dans l'application (`SidecarSource::with_sha256`).
 
 L'application de bureau dépend désormais aussi de `ta-llm` (crate interne : client HTTP local `ureq` déjà listé, gestion de llama-server) : aucune nouvelle dépendance tierce (`cargo deny check` vert).
+
+## Dépendances ajoutées en phase 2 — bibliothèque et exports (lots 2.6 à 2.8)
+| Composant | Licence | Usage |
+|---|---|---|
+| rusqlite (+ hashlink, fallible-iterator, fallible-streaming-iterator) | MIT / MIT OR Apache-2.0 | Accès SQLite de la bibliothèque (`ta-store`) |
+| libsqlite3-sys, feature `bundled` | MIT | Compile SQLite dans l'application (FTS5 activé) : la recherche ne dépend pas du SQLite du système |
+| **SQLite** 3.54 (amalgamation embarquée par libsqlite3-sys) | **Domaine public** | Base de la bibliothèque. Aucune attribution requise ; mention de courtoisie dans « À propos » |
+| sqlite-wasm-rs, rsqlite-vfs | MIT | Présentes dans `Cargo.lock` mais compilées pour wasm32 seulement : jamais livrées |
+| tauri-plugin-dialog, tauri-plugin-fs (dépendance du précédent) | Apache-2.0 OR MIT | Boîte de dialogue « Enregistrer sous » de l'export, ouverte côté Rust (l'interface n'a aucune permission sur les fichiers) |
+| rfd | MIT | Boîtes de dialogue natives (Windows, macOS, GTK) |
+| objc2-uniform-type-identifiers | Zlib OR Apache-2.0 OR MIT | Filtres de fichiers de rfd sous macOS |
+| tempfile (tests seulement, déjà présent) | MIT OR Apache-2.0 | Bases temporaires des tests de `ta-store` |
+
+`ta-export` n'ajoute aucune dépendance (Markdown, TXT, SRT, VTT et JSON sont écrits à la main). **DOCX non implémenté** : à faire avec une crate permissive (par ex. `docx-rs`, MIT) après revue de ses dépendances.

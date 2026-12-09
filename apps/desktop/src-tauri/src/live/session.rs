@@ -48,6 +48,26 @@ pub trait LiveOutput: Send + Sync + 'static {
     /// Input level of the microphone, while listening. Called from the
     /// audio thread: must return quickly.
     fn level(&self, _level: &AudioLevel) {}
+
+    /// The session is over and its pipeline flushed (called once, on the
+    /// session thread, after the last event). The app saves the dictation in
+    /// the library from here ([`crate::library`]). Default: nothing.
+    fn session_finished(&self, _record: &SessionRecord) {}
+}
+
+/// What a finished session produced (see [`LiveOutput::session_finished`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SessionRecord {
+    pub job_id: String,
+    pub profile: ta_core::lang::LanguageProfile,
+    /// When the microphone started, in milliseconds since the Unix epoch.
+    pub started_ms: i64,
+    /// Seconds between the start and the stop of the microphone.
+    pub duration_s: f64,
+    /// Final segments of the session (empty ones included).
+    pub segments: Vec<Segment>,
+    /// The session could not run (e.g. no microphone).
+    pub failed: bool,
 }
 
 /// Runs dictation events through the injection machine and the injector.
@@ -247,6 +267,7 @@ pub fn run_session(
     on_phase: &dyn Fn(Phase),
 ) -> SessionOutcome {
     let job_id = spec.config.job_id.clone();
+    let profile = spec.config.profile.clone();
     let pipeline = LivePipeline::new(
         spec.config,
         engines,
@@ -274,6 +295,8 @@ pub fn run_session(
         output.preview(Some(LISTENING_PREVIEW.into()));
     }
 
+    let started_ms = ta_store::time::now_ms();
+    let started = std::time::Instant::now();
     let audio_sink = {
         let mut sink = pipeline.audio_sink().into_chunk_sink();
         let output = Arc::clone(&output);
@@ -312,6 +335,7 @@ pub fn run_session(
             Some(message)
         }
     };
+    let duration_s = started.elapsed().as_secs_f64();
     if cancel.is_cancelled() && spec.preview {
         output.preview(None);
     }
@@ -329,14 +353,23 @@ pub fn run_session(
     if spec.preview && !cancel.is_cancelled() {
         output.preview(None);
     }
-    SessionOutcome {
+    let outcome = SessionOutcome {
         segments: report
             .segments
             .iter()
             .filter(|s| !s.words.is_empty())
             .count(),
         error,
-    }
+    };
+    output.session_finished(&SessionRecord {
+        job_id,
+        profile,
+        started_ms,
+        duration_s,
+        segments: report.segments,
+        failed: outcome.error.is_some(),
+    });
+    outcome
 }
 
 /// Builds the pipeline configuration of a dictation session.

@@ -31,6 +31,14 @@
     "allow-models-download",
     "allow-models-cancel",
     "allow-models-verify",
-    "allow-models-delete"
+    "allow-models-delete",
+    "allow-library-list",
+    "allow-library-search",
+    "allow-library-get",
+    "allow-library-rename",
+    "allow-library-delete",
+    "allow-library-export",
+    "allow-library-settings",
+    "allow-set-library-settings"
   ]
 }

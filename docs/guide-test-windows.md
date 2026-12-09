@@ -92,5 +92,33 @@ Sans IA locale, la dictée retire déjà les hésitations (« euh »), les rép�
 
 **Annuler une dictée** : pendant que vous maintenez le raccourci, appuyez sur **Échap** : la dictée s'arrête et **rien n'est écrit**. La pastille le rappelle (« Échap annuler »). Échap n'est capturé que pendant une dictée ; le reste du temps, il garde son rôle habituel dans vos applications.
 
+### 4.5 La bibliothèque et les exports (nouveau)
+Vos dictées sont maintenant **gardées** dans la **Bibliothèque**, sur votre PC uniquement. Les fichiers et vidéos importés y arriveront aussi quand l'import sera prêt.
+
+1. Faites une dictée comme au § 4.1 (étape 4 *Tester ici* ou étape 5 avec le raccourci), puis **Arrêter**.
+2. Revenez à l'**Accueil** : sous **Récemment**, la dictée apparaît (les 3 dernières au plus), avec un titre tiré de ses premiers mots, le jour, la durée et « Dictée ».
+3. Ouvrez **Bibliothèque** :
+   - tapez un mot dans **Rechercher**, **sans les accents** (par exemple « reunion » ou « ete ») : les dictées qui contiennent « réunion » ou « été » sont trouvées, et le passage s'affiche avec le mot surligné ;
+   - essayez les filtres **Tout / Dictées / Imports / Réunions** et le tri (plus récentes, plus anciennes, titre, plus longues).
+4. Cliquez une dictée : la vue **Compte rendu** s'ouvre (titre, date, durée, origine). L'onglet **Transcription** montre le texte, phrase par phrase, avec l'heure de chaque passage. L'onglet **Résumé** indique honnêtement « Le résumé arrivera avec les modèles d'IA locale » tant que l'IA locale n'est pas branchée.
+5. **Exporter** → choisissez un format (**Markdown**, **Texte brut**, **Sous-titres SRT**, **Sous-titres WebVTT**, **JSON**) : la fenêtre « Enregistrer sous » de Windows s'ouvre sur *Documents*. Enregistrez, puis ouvrez le fichier (Bloc-notes pour TXT/MD/SRT/VTT/JSON ; un fichier `.srt` peut aussi être glissé sur une vidéo dans VLC). Le format Word (DOCX) viendra plus tard.
+6. Bouton **⋯** → **Renommer** : changez le titre, il se met à jour partout (Accueil, Bibliothèque, recherche).
+7. Bouton **⋯** → **Supprimer** : une confirmation est demandée ; la transcription disparaît de la bibliothèque et de la recherche. La suppression efface aussi les traces dans la base (elle n'est pas seulement « masquée »).
+8. **Réglages → Bibliothèque** : décochez **« Enregistrer mes dictées dans la bibliothèque »**, faites une dictée : elle ne doit **pas** apparaître. Recochez ensuite (c'est le réglage par défaut).
+
+Où sont les données ? Dans `%APPDATA%\com.transcriptanything.app\library.sqlite3` (avec deux petits fichiers `-wal` et `-shm` à côté). Rien n'est envoyé sur Internet.
+
+| Bibliothèque | Compte rendu | Exporter |
+|---|---|---|
+| ![Bibliothèque](img/ui-v2-bibliotheque-bibliotheque-clair-1280.png) | ![Compte rendu](img/ui-v2-bibliotheque-compte-rendu-clair-1280.png) | ![Menu Exporter](img/ui-v2-bibliotheque-export-clair-1280.png) |
+
+| Recherche sans accents | Dictée (sans résumé) | Accueil « Récemment » |
+|---|---|---|
+| ![Recherche](img/ui-v2-bibliotheque-recherche-clair-1280.png) | ![Dictée sans résumé](img/ui-v2-bibliotheque-dictee-sans-resume-clair-1280.png) | ![Accueil](img/ui-v2-bibliotheque-accueil-clair-1280.png) |
+
+Les captures viennent de la démo du navigateur (exemples fictifs) ; dans l'application, vous verrez vos propres dictées.
+
+À me renvoyer : si une dictée n'apparaît pas, si la recherche sans accents échoue, ou si un export s'ouvre mal (avec le fichier exporté si possible).
+
 ## 5. En cas de problème
 Faites une capture d'écran du message et envoyez-la dans la conversation.

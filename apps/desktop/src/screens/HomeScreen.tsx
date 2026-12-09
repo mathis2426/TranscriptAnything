@@ -1,7 +1,8 @@
 // « Accueil » (docs/design/maquette-v2/Main.dc.html): one question, three big
-// choices, then the three most recent transcripts.
+// choices, then the three most recent transcripts (library).
 
 import { ArrowDownToLine, type LucideIcon, Mic, Users } from "lucide-react";
+import { RecentList } from "@/components/library/RecentList";
 import type { MessageKey } from "@/i18n/messages";
 import { useT } from "@/lib/preferences";
 import { type ScreenId, hrefOf } from "@/lib/routes";
@@ -87,10 +88,7 @@ export function HomeScreen() {
             {t("home.seeAll")}
           </a>
         </div>
-        {/* No transcript store yet (phase 2): an honest empty state. */}
-        <p className="flex min-h-16 items-center rounded-lg bg-surface px-4 text-[15px] text-soft-foreground">
-          {t("home.recentEmpty")}
-        </p>
+        <RecentList />
       </section>
     </ScreenFrame>
   );

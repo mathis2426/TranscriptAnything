@@ -1,0 +1,6 @@
+Point hebdo : roadmap & budget
+8 décembre 2026, 10:05 · 47 min · Fichier point-hebdo.mp4
+
+[00:00] Camille : Bon côté roadmap, on doit push la feature d'export avant la deadline du 15. Yanis, tu peux me confirmer que le build Windows est prêt ?
+[00:12] Intervenant 2 : Oui, la release candidate passe tous les tests. On se revoit mardi pour la démo.
+[00:21] Camille : Pour le budget mardi on garde l'enveloppe <actuelle> & on verra.

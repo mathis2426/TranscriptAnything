@@ -50,6 +50,12 @@ ta-models = { path = "../../../crates/ta-models" }
 # Apache-2.0 OR MIT. Push-to-talk dictation shortcut (desktop only; the app
 # does not target mobile).
 tauri-plugin-global-shortcut = "2"
+# Transcript library (SQLite + FTS5) and its exports (workspace crates).
+ta-store = { path = "../../../crates/ta-store" }
+ta-export = { path = "../../../crates/ta-export" }
+# MIT OR Apache-2.0 (with rfd, MIT): native « save as » dialog of the export,
+# opened from Rust (the front end gets no file-system permission).
+tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 # Local HTTP file server (127.0.0.1 only) for the download command tests.
