@@ -5106,6 +5106,8 @@ dependencies = [
 name = "ta-models"
 version = "0.1.0"
 dependencies = [
+ "bzip2 0.6.1",
+ "flate2",
  "libloading 0.9.1",
  "nvml-wrapper",
  "rustls",
@@ -5115,9 +5117,11 @@ dependencies = [
  "sysinfo",
  "ta-core",
  "ta-models",
+ "tar",
  "thiserror 2.0.21",
  "ureq 3.6.0",
  "windows 0.62.2",
+ "zip 9.9.0",
 ]
 
 [[package]]

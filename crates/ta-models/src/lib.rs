@@ -6,10 +6,13 @@
 //! - [`calibration`] (lot 2.1b): Léger / Équilibré / Qualité configurations.
 //! - [`download`] (lot 2.1): resumable, checksummed downloads (host allow-list)
 //!   and the local [`ModelStore`].
+//! - [`extract`] (lot 2.1): safe extraction of downloaded model archives
+//!   (`.tar.bz2`, `.tar.gz`, `.zip`).
 
 pub mod calibration;
 pub mod catalog;
 pub mod download;
+pub mod extract;
 pub mod hardware;
 pub mod memory;
 
@@ -20,8 +23,10 @@ pub use catalog::{
 };
 pub use download::{
     CancelToken, DownloadError, Downloader, DownloaderConfig, Expected, FileReport, HostPolicy,
-    ModelLocalStatus, ModelManifest, ModelReport, ModelState, ModelStore, Progress,
+    ManifestArchive, ModelLocalStatus, ModelManifest, ModelReport, ModelState, ModelStore,
+    Progress, ProgressPhase,
 };
+pub use extract::{ArchiveKind, extraction_cap};
 pub use hardware::{
     Backend, ComputeCapability, DiskInfo, DiskKind, GpuInfo, GpuSource, GpuVendor, HardwareInfo,
 };
