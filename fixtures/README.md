@@ -132,6 +132,7 @@ Les indices des éditions portent sur la liste `words` telle qu'écrite dans la 
 ## 8. Étapes de constitution
 
 1. Préparer les scripts lus et les consignes spontanées (répartition du §5.2, jeu du §5.3).
+   Les scripts lus sont écrits dans `corpus/scripts/lot*.txt` (balisage : `{anglais}`, `~francisé`, `@NomPropre`, `[supprimé|raison]`, `!` = contre-exemple) ; `python scripts/corpus/build_reading_scripts.py fixtures/corpus/scripts/lot1.txt` génère les références `corpus/<domaine>/<id>.ref.jsonl` et la feuille de lecture `docs/corpus-lot1-a-lire.md`. Lot 1 : 40 énoncés de code-switching (`cs_0001`) et 37 d'auto-corrections (`sr_0001`), lus par le porteur.
 2. Recueillir les consentements ; attribuer les pseudonymes.
 3. Enregistrer (WAV d'origine), convertir en 16 kHz mono PCM 16 bits, calculer le `sha256`.
 4. Segmenter en énoncés (`t0`/`t1`), transcrire (premier jet), corriger à l'écoute.
