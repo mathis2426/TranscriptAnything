@@ -4,68 +4,96 @@
    (or from the user's choice in Settings). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Palette: warm paper and ink rather than the default neutral greys; a single
-   ochre accent for "live", a sage green for cleaned text. */
+/* Palette (UI v2 « épurée », docs/design/maquette-v2): warm paper and ink,
+   a navy primary, amber for "live", green for cleaned text, red for
+   recording. Text colours keep a contrast of at least 4.5:1 on their
+   backgrounds in both themes. */
 :root {
-  --radius: 0.4rem;
+  --radius: 0.75rem;
 
-  --background: oklch(0.985 0.006 85);
-  --foreground: oklch(0.22 0.012 75);
-  --sidebar: oklch(0.962 0.01 85);
-  --card: oklch(0.995 0.004 85);
+  --background: #faf8f4;
+  --foreground: #2b2722;
+  --sidebar: #faf8f4;
+  --card: #ffffff;
   --card-foreground: var(--foreground);
-  --popover: oklch(0.995 0.004 85);
+  --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  --muted: oklch(0.945 0.01 85);
-  --muted-foreground: oklch(0.5 0.015 75);
-  --border: oklch(0.89 0.012 85);
-  --input: oklch(0.86 0.014 85);
-  --ring: oklch(0.45 0.09 255);
-  --primary: oklch(0.33 0.07 255);
-  --primary-foreground: oklch(0.97 0.01 85);
-  --secondary: oklch(0.94 0.012 85);
+  /* Subtle surfaces: segmented controls, active nav item, secondary buttons. */
+  --muted: #eeeae2;
+  --surface: #f1eee8;
+  --muted-foreground: #6b645a;
+  --soft-foreground: #5c554c;
+  --border: #e6e1d8;
+  --input: #d9d3c8;
+  --ring: #2e4a78;
+  --primary: #2e4a78;
+  --primary-hover: #22385c;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e9eef6;
+  --secondary: #eeeae2;
   --secondary-foreground: var(--foreground);
-  --accent: oklch(0.93 0.02 85);
+  --accent: #eeeae2;
   --accent-foreground: var(--foreground);
-  --live: oklch(0.7 0.14 70);
-  --cleaned: oklch(0.55 0.08 160);
-  --destructive: oklch(0.55 0.18 28);
+  --live: #c98a2e;
+  --amber: #8a5a14;
+  --amber-soft: #f7eedf;
+  --cleaned: #37745a;
+  --cleaned-soft: #e8f2ec;
+  --recording: #a8382a;
+  --recording-soft: #fbeae6;
+  --destructive: #a8382a;
+  --soft-shadow: 0 1px 2px rgb(43 39 34 / 0.05), 0 8px 24px rgb(43 39 34 / 0.06);
+  --float-shadow: 0 12px 40px rgb(43 39 34 / 0.12);
 }
 
 [data-theme="dark"] {
-  --background: oklch(0.19 0.008 75);
-  --foreground: oklch(0.93 0.012 85);
-  --sidebar: oklch(0.165 0.008 75);
-  --card: oklch(0.215 0.009 75);
+  --background: #1c1915;
+  --foreground: #ede7dd;
+  --sidebar: #1c1915;
+  --card: #26221d;
   --card-foreground: var(--foreground);
-  --popover: oklch(0.24 0.01 75);
+  --popover: #2b2621;
   --popover-foreground: var(--foreground);
-  --muted: oklch(0.26 0.01 75);
-  --muted-foreground: oklch(0.68 0.015 80);
-  --border: oklch(0.3 0.01 75);
-  --input: oklch(0.34 0.012 75);
-  --ring: oklch(0.72 0.09 255);
-  --primary: oklch(0.8 0.07 255);
-  --primary-foreground: oklch(0.2 0.02 255);
-  --secondary: oklch(0.27 0.01 75);
+  --muted: #332e27;
+  --surface: #2a2621;
+  --muted-foreground: #ada394;
+  --soft-foreground: #c4bbae;
+  --border: #3a342d;
+  --input: #4a433a;
+  --ring: #a9c1ea;
+  --primary: #a9c1ea;
+  --primary-hover: #c2d4f2;
+  --primary-foreground: #15233a;
+  --primary-soft: #26324a;
+  --secondary: #332e27;
   --secondary-foreground: var(--foreground);
-  --accent: oklch(0.29 0.012 75);
+  --accent: #332e27;
   --accent-foreground: var(--foreground);
-  --live: oklch(0.78 0.13 75);
-  --cleaned: oklch(0.72 0.09 160);
-  --destructive: oklch(0.65 0.17 28);
+  --live: #e0a84f;
+  --amber: #e7b768;
+  --amber-soft: #3a2e1c;
+  --cleaned: #8fcbae;
+  --cleaned-soft: #1f3329;
+  --recording: #f29a88;
+  --recording-soft: #3e221d;
+  --destructive: #f29a88;
+  --soft-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
+  --float-shadow: 0 12px 40px rgb(0 0 0 / 0.45);
 }
 
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Charter", "Bitstream Charter",
-    "Source Serif Pro", Georgia, serif;
+  --font-sans: "Nunito Variable", "Nunito", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, monospace;
 
-  --radius-sm: calc(var(--radius) - 2px);
+  --radius-sm: 0.5rem;
   --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 6px);
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+
+  --shadow-soft: var(--soft-shadow);
+  --shadow-float: var(--float-shadow);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -75,18 +103,27 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-muted: var(--muted);
+  --color-surface: var(--surface);
   --color-muted-foreground: var(--muted-foreground);
+  --color-soft-foreground: var(--soft-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-live: var(--live);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
   --color-cleaned: var(--cleaned);
+  --color-cleaned-soft: var(--cleaned-soft);
+  --color-recording: var(--recording);
+  --color-recording-soft: var(--recording-soft);
   --color-destructive: var(--destructive);
 }
 
@@ -101,8 +138,10 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-size: 15px;
     font-feature-settings: "kern", "liga";
   }
+
   :root {
     color-scheme: light;
   }
@@ -175,7 +214,45 @@
 /* "Reduce animations" (defaults to prefers-reduced-motion). Struck words stay. */
 [data-reduce-motion] .ta-word,
 [data-reduce-motion] .ta-word-text,
-[data-reduce-motion] .ta-live-dot {
+[data-reduce-motion] .ta-live-dot,
+[data-reduce-motion] .ta-wave > span {
   animation: none !important;
   transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ta-live-dot,
+  .ta-wave > span {
+    animation: none !important;
+  }
+}
+
+/* Dictation overlay (docs/design/maquette-v2/Dictee.dc.html): the window
+   is not transparent, so it takes the pill colour; amber wave bars, still
+   when the dictation is over. */
+.ta-overlay,
+.ta-overlay body {
+  background: #2b2722;
+}
+.ta-wave-idle > span {
+  animation: none !important;
+}
+.ta-wave > span {
+  animation: ta-wave 1s ease-in-out infinite;
+}
+.ta-wave > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.ta-wave > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.ta-wave > span:nth-child(4) {
+  animation-delay: 0.45s;
+}
+.ta-wave > span:nth-child(5) {
+  animation-delay: 0.6s;
+}
+@keyframes ta-wave {
+  50% {
+    transform: scaleY(0.35);
+  }
 }

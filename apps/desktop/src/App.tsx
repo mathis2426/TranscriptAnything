@@ -1,44 +1,26 @@
-import {
-  Boxes,
-  Import,
-  LibraryBig,
-  type LucideIcon,
-  Mic,
-  Settings,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
-import { useEffect, useState } from "react";
+import { House, LibraryBig, type LucideIcon, Settings, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Toaster } from "sonner";
 import type { MessageKey } from "@/i18n/messages";
 import { PreferencesProvider, usePreferences, useT } from "@/lib/preferences";
+import { NAV_IDS, type NavId, type ScreenId, hrefOf, navFor, screenFromHash } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { DictationScreen } from "@/screens/DictationScreen";
+import { HomeScreen } from "@/screens/HomeScreen";
 import { ModelsScreen } from "@/screens/ModelsScreen";
-import { ImportScreen, LibraryScreen, MeetingScreen } from "@/screens/PlaceholderScreens";
+import { ImportScreen, LibraryScreen, MeetingScreen, SummaryScreen } from "@/screens/PlaceholderScreens";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 
-type ScreenId = "library" | "meeting" | "dictation" | "import" | "models" | "settings";
-
-interface NavItem {
-  id: ScreenId;
-  label: MessageKey;
-  icon: LucideIcon;
-}
-
-const NAV_WORK: NavItem[] = [
-  { id: "library", label: "nav.library", icon: LibraryBig },
-  { id: "meeting", label: "nav.meeting", icon: Users },
-  { id: "dictation", label: "nav.dictation", icon: Mic },
-  { id: "import", label: "nav.import", icon: Import },
-];
-const NAV_APP: NavItem[] = [
-  { id: "models", label: "nav.models", icon: Boxes },
-  { id: "settings", label: "nav.settings", icon: Settings },
-];
+const NAV: Record<NavId, { label: MessageKey; icon: LucideIcon }> = {
+  home: { label: "nav.home", icon: House },
+  library: { label: "nav.library", icon: LibraryBig },
+  settings: { label: "nav.settings", icon: Settings },
+};
 
 const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
+  home: HomeScreen,
   library: LibraryScreen,
+  summary: SummaryScreen,
   meeting: MeetingScreen,
   dictation: DictationScreen,
   import: ImportScreen,
@@ -46,74 +28,79 @@ const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
   settings: SettingsScreen,
 };
 
-function initialScreen(): ScreenId {
-  const hash = window.location.hash.slice(1);
-  return hash in SCREENS ? (hash as ScreenId) : "dictation";
+/** App mark of the mockup: three bars on a rounded square. */
+function Logo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 30 30" aria-hidden className={className}>
+      <rect width="30" height="30" rx="10" className="fill-primary" />
+      <path
+        d="M11.5 12v6M15 9v12M18.5 12v6"
+        className="stroke-primary-foreground"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 function Shell() {
   const t = useT();
   const { theme } = usePreferences();
-  const [screen, setScreen] = useState<ScreenId>(initialScreen);
+  const [screen, setScreen] = useState<ScreenId>(() => screenFromHash(window.location.hash));
   const Screen = SCREENS[screen];
+  const active = navFor(screen);
+  const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const onHash = () => setScreen(initialScreen());
+    const onHash = () => setScreen(screenFromHash(window.location.hash));
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const go = (id: ScreenId) => {
-    setScreen(id);
-    window.history.replaceState(null, "", `#${id}`);
-  };
-
-  const navGroup = (title: MessageKey, items: NavItem[]) => (
-    <div className="space-y-1">
-      <p className="px-3 pb-1 text-[11px] font-medium tracking-wider text-muted-foreground/80 uppercase">
-        {t(title)}
-      </p>
-      {items.map(({ id, label, icon: Icon }) => (
-        <button
-          key={id}
-          type="button"
-          onClick={() => go(id)}
-          aria-current={screen === id ? "page" : undefined}
-          className={cn(
-            "flex w-full items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-            screen === id
-              ? "bg-card font-medium text-foreground shadow-xs ring-1 ring-border"
-              : "text-muted-foreground hover:bg-accent hover:text-foreground",
-          )}
-        >
-          <Icon className="size-4" strokeWidth={screen === id ? 2.1 : 1.75} />
-          {t(label)}
-        </button>
-      ))}
-    </div>
-  );
+  // A new screen starts at the top.
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [screen]);
 
   return (
     <>
-      <div className="grid h-full grid-cols-[14.5rem_minmax(0,1fr)]">
-        <aside className="flex flex-col gap-6 border-r bg-sidebar px-3 py-5">
-          <div className="flex items-center gap-2.5 px-3">
-            <img src="/favicon.svg" alt="" className="size-7" />
-            <div className="leading-tight">
-              <p className="font-serif text-[15px] font-semibold tracking-tight">{t("app.name")}</p>
-              <p className="text-[11px] text-muted-foreground">{t("app.tagline")}</p>
-            </div>
+      <div className="flex h-full flex-col md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="flex shrink-0 items-center gap-3 border-b px-3 py-2 md:flex-col md:items-stretch md:gap-8 md:border-b-0 md:bg-sidebar md:px-4 md:py-7">
+          <div className="flex items-center gap-2.5 md:px-2.5">
+            <Logo className="size-7 shrink-0" />
+            <span className="hidden text-[15px] font-bold sm:inline">{t("app.name")}</span>
           </div>
-          <nav className="flex flex-1 flex-col gap-5" aria-label="Navigation">
-            {navGroup("nav.sectionWork", NAV_WORK)}
-            {navGroup("nav.sectionApp", NAV_APP)}
+          <nav
+            aria-label={t("nav.label")}
+            className="ml-auto flex items-center gap-1 md:ml-0 md:flex-col md:items-stretch"
+          >
+            {NAV_IDS.map((id) => {
+              const { label, icon: Icon } = NAV[id];
+              const current = active === id;
+              return (
+                <a
+                  key={id}
+                  href={hrefOf(id)}
+                  aria-current={current ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-11 items-center gap-2 rounded-md px-3 text-[15px] no-underline transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:gap-3",
+                    current
+                      ? "bg-muted font-bold text-foreground"
+                      : "text-soft-foreground hover:bg-muted/60 hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
+                  {t(label)}
+                </a>
+              );
+            })}
           </nav>
-          <p className="flex items-center gap-2 px-3 text-xs text-muted-foreground">
-            <ShieldCheck className="size-3.5 text-cleaned" />
+          <p className="mt-auto hidden items-center gap-2 px-3 text-[13px] text-muted-foreground md:flex">
+            <ShieldCheck className="size-4 shrink-0 text-cleaned" aria-hidden />
             {t("app.local")}
           </p>
         </aside>
-        <main className="min-h-0 overflow-y-auto">
+        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
           <Screen />
         </main>
       </div>

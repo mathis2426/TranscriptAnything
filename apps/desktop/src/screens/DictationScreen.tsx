@@ -15,7 +15,7 @@ import { useLiveParams } from "@/lib/useLiveParams";
 import { useLiveSession } from "@/lib/useLiveSession";
 import scenarioJson from "@/scenarios/dictation-demo.json";
 import { type LanguageProfile, PRESET_SLIDER_VALUE } from "@/types/core";
-import { ScreenHeader } from "./EmptyState";
+import { ScreenFrame, ScreenHeader } from "./EmptyState";
 
 const scenario = parseScenario(scenarioJson);
 
@@ -154,8 +154,9 @@ export function DictationScreen() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-6 p-8">
+    <ScreenFrame width="wide" className="gap-8 lg:h-full lg:min-h-0 lg:pb-8">
       <ScreenHeader
+        back="home"
         title={t("dictation.title")}
         subtitle={mic ? t("dictation.subtitleMic") : t("dictation.subtitle")}
         actions={
@@ -188,15 +189,17 @@ export function DictationScreen() {
           </>
         }
       />
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_22rem] gap-6">
+      <div className="grid gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_23rem]">
         <LiveTranscript
+          className="h-[32rem] lg:h-auto"
           segments={segments}
           showUnstableTail={params.show_unstable_tail}
           live={mic ? listening : playing}
           staleDropped={mic ? live.state.transcript.staleDropped : state.staleDropped}
           emptyMessage={mic ? t("liveSession.empty") : undefined}
         />
-        <div className="flex min-h-0 flex-col gap-4 self-start overflow-y-auto">
+        {/* Padding + negative margin keep the focus rings visible in the scroller. */}
+        <div className="-m-1.5 flex flex-col gap-5 p-1.5 lg:min-h-0 lg:overflow-y-auto">
           {mic && (
             <LiveSessionPanel
               state={live.state}
@@ -222,6 +225,6 @@ export function DictationScreen() {
           />
         </div>
       </div>
-    </div>
+    </ScreenFrame>
   );
 }

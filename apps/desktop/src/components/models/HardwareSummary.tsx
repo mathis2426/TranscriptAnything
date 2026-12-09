@@ -32,8 +32,8 @@ export function HardwareSummary({
   const notes = Array.isArray(hardware?.notes) ? hardware.notes.filter((n) => typeof n === "string") : [];
 
   return (
-    <Card className="flex flex-col gap-4 p-5">
-      <h3 className="font-serif text-base font-semibold tracking-tight">{t("lab.hw.title")}</h3>
+    <Card className="flex flex-col gap-4 p-6">
+      <h3 className="text-lg font-bold">{t("lab.hw.title")}</h3>
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {lines.map(({ id, label, value, muted }) => {
           const Icon = ICONS[id];
@@ -52,10 +52,10 @@ export function HardwareSummary({
       </dl>
       {budgetLine && <p className="text-xs leading-relaxed text-muted-foreground">{budgetLine}</p>}
       {warnings.length > 0 && (
-        <ul className="space-y-1.5 rounded-md bg-live/10 px-3 py-2 text-sm">
+        <ul className="space-y-1.5 rounded-lg bg-amber-soft px-4 py-3 text-sm">
           {warnings.map((w) => (
             <li key={w} className="flex gap-2">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-live" aria-hidden />
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber" aria-hidden />
               <span>{w}</span>
             </li>
           ))}

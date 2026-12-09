@@ -55,8 +55,8 @@ export function LiveControls({
   const activePreset = PRESETS.find((p) => PRESET_SLIDER_VALUE[p.preset] === slider)?.preset;
 
   return (
-    <Card className={cn("flex flex-col gap-5 p-5", className)}>
-      <h2 className="font-serif text-lg font-semibold tracking-tight">{t("controls.title")}</h2>
+    <Card className={cn("flex flex-col gap-5 p-6", className)}>
+      <h2 className="text-lg font-bold">{t("controls.title")}</h2>
 
       <div className="space-y-2">
         <Label htmlFor={`${id}-profile`}>{t("controls.profile")}</Label>
@@ -125,11 +125,11 @@ export function LiveControls({
               onClick={() => onSliderChange(PRESET_SLIDER_VALUE[preset])}
               aria-pressed={activePreset === preset}
               className={cn(
-                "flex items-center gap-1 rounded-sm py-1 transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none",
+                "flex min-h-9 items-center gap-1 rounded-full px-1 transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none",
                 i === 0 && "justify-start",
                 i === 1 && "justify-center",
                 i === 2 && "justify-end",
-                activePreset === preset ? "font-medium text-foreground" : "text-muted-foreground",
+                activePreset === preset ? "font-bold text-foreground" : "text-muted-foreground",
               )}
             >
               <span aria-hidden>{emoji}</span>
@@ -141,10 +141,8 @@ export function LiveControls({
 
       <div className="space-y-2">
         <div className="space-y-0.5">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {t("controls.params")}
-          </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-sm font-semibold text-soft-foreground">{t("controls.params")}</p>
+          <p className="text-xs text-muted-foreground">
             {t(paramsSource === "rust" ? "controls.source.rust" : "controls.source.fallback")}
           </p>
         </div>
@@ -167,11 +165,11 @@ function ParamsTable({ params }: { params: LiveParams }) {
     [t("params.target_finalization_ms"), `≤ ${params.target_finalization_ms} ms`],
   ];
   return (
-    <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 rounded-md bg-muted/60 px-3 py-2.5 text-[13px]">
+    <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 rounded-lg bg-surface px-4 py-3 text-[13px]">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="whitespace-nowrap text-muted-foreground">{k}</dt>
-          <dd className="text-right font-medium tabular-nums">{v}</dd>
+          <dd className="text-right font-semibold tabular-nums">{v}</dd>
         </div>
       ))}
     </dl>

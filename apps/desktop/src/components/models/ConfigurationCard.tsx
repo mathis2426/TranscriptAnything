@@ -42,15 +42,15 @@ export function ConfigurationCard({ view, highlighted, chosen, choosing, toDownl
     <Card
       aria-label={v.label}
       className={cn(
-        "flex flex-col gap-4 p-5",
-        highlighted && v.available && "ring-2 ring-primary/50",
+        "flex flex-col gap-4 p-6",
+        highlighted && v.available && "ring-2 ring-primary/60",
         chosen && "ring-2 ring-cleaned",
-        !v.available && "bg-muted/40 shadow-none",
+        !v.available && "bg-surface shadow-none",
       )}
     >
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className={cn("font-serif text-lg font-semibold tracking-tight", !v.available && "text-muted-foreground")}>
+          <h3 className={cn("text-lg font-bold", !v.available && "text-muted-foreground")}>
             {v.label}
           </h3>
           {v.recommended && v.available && <Badge>{t("lab.recommended")}</Badge>}
@@ -62,7 +62,7 @@ export function ConfigurationCard({ view, highlighted, chosen, choosing, toDownl
           )}
           {!v.available && <Badge variant="outline">{t("lab.unavailable")}</Badge>}
         </div>
-        {v.hint && <p className="text-xs text-muted-foreground">{v.hint}</p>}
+        {v.hint && <p className="text-sm text-muted-foreground">{v.hint}</p>}
       </header>
 
       {!v.available ? (
@@ -96,11 +96,11 @@ export function ConfigurationCard({ view, highlighted, chosen, choosing, toDownl
             )}
           </dl>
 
-          <ul className="space-y-2 border-t pt-3">
+          <ul className="space-y-2.5 border-t pt-4">
             {v.models.map((m) => (
               <li key={`${m.role}-${m.modelId}`} className="text-sm leading-snug">
                 <p className="text-xs text-muted-foreground">{m.roleLabel}</p>
-                <p className="font-medium">{m.name}</p>
+                <p className="font-semibold">{m.name}</p>
                 {m.placement && (
                   <p className={cn("text-xs text-muted-foreground", m.placementWarning && "text-destructive")}>
                     {m.placement}

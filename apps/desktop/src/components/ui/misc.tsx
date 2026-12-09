@@ -9,7 +9,7 @@ export function Label({ className, ...props }: React.ComponentProps<typeof Label
     <LabelPrimitive.Root
       data-slot="label"
       className={cn(
-        "flex items-center gap-2 text-sm leading-none font-medium select-none peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
+        "flex items-center gap-2 text-sm leading-snug font-semibold select-none peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
         className,
       )}
       {...props}
@@ -23,7 +23,7 @@ export function Input({ className, type, ...props }: React.ComponentProps<"input
       type={type}
       data-slot="input"
       className={cn(
-        "flex h-9 w-full min-w-0 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-11 w-full min-w-0 rounded-md border border-input bg-card px-3.5 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}
@@ -52,15 +52,17 @@ export function Separator({
 }
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 rounded-sm border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
         default: "border-transparent bg-primary text-primary-foreground",
-        secondary: "border-transparent bg-secondary text-secondary-foreground",
-        outline: "text-muted-foreground",
-        live: "border-transparent bg-live/15 text-foreground",
-        cleaned: "border-transparent bg-cleaned/15 text-foreground",
+        secondary: "border-transparent bg-muted text-foreground",
+        outline: "border-input text-muted-foreground",
+        live: "border-transparent bg-amber-soft text-amber",
+        cleaned: "border-transparent bg-cleaned-soft text-cleaned",
+        preview: "border-transparent bg-primary-soft text-primary",
+        recording: "border-transparent bg-recording-soft text-recording",
       },
     },
     defaultVariants: { variant: "default" },
@@ -79,7 +81,10 @@ export function Card({ className, ...props }: React.ComponentProps<"section">) {
   return (
     <section
       data-slot="card"
-      className={cn("rounded-xl border bg-card text-card-foreground shadow-xs", className)}
+      className={cn(
+        "rounded-2xl border border-transparent bg-card text-card-foreground shadow-soft dark:border-border/70",
+        className,
+      )}
       {...props}
     />
   );

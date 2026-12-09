@@ -49,10 +49,10 @@ export interface ModelListProps {
 
 const TONE: Record<StateTone, string> = {
   muted: "text-muted-foreground",
-  progress: "border-transparent bg-live/15 text-foreground",
-  ok: "border-transparent bg-cleaned/15 text-foreground",
-  warn: "border-transparent bg-live/15 text-foreground",
-  error: "border-transparent bg-destructive/15 text-destructive",
+  progress: "border-transparent bg-amber-soft text-amber",
+  ok: "border-transparent bg-cleaned-soft text-cleaned",
+  warn: "border-transparent bg-amber-soft text-amber",
+  error: "border-transparent bg-recording-soft text-recording",
 };
 
 export function ModelList(props: ModelListProps) {
@@ -72,7 +72,7 @@ export function ModelList(props: ModelListProps) {
 
   return (
     <>
-      <ul className="divide-y rounded-xl border bg-card">
+      <ul className="divide-y overflow-hidden rounded-2xl border border-transparent bg-card shadow-soft dark:border-border/70">
         {props.rows.map((row) => (
           <ModelItem
             key={row.id}
@@ -118,7 +118,7 @@ export function ModelList(props: ModelListProps) {
               {licenceFor.license_url && (
                 <Button
                   variant="link"
-                  className="h-auto px-0"
+                  className="h-auto px-0 has-[>svg]:px-0"
                   onClick={() => licenceFor.license_url && props.onOpenUrl(licenceFor.license_url)}
                 >
                   <ExternalLink aria-hidden />
@@ -213,10 +213,10 @@ function ModelItem({
   const resume = state === "partial" || entry.phase === "cancelled";
 
   return (
-    <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start" aria-label={row.name}>
+    <li className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-start" aria-label={row.name}>
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="font-medium">{row.name}</p>
+          <p className="font-bold">{row.name}</p>
           <Badge variant="outline" className={TONE[badge.tone]}>
             {badge.label}
           </Badge>
@@ -233,7 +233,7 @@ function ModelItem({
             <Button
               variant="link"
               size="sm"
-              className="h-auto gap-1 px-0 text-xs"
+              className="h-auto gap-1 px-0 text-xs has-[>svg]:px-0"
               onClick={() => row.license_url && onOpenUrl(row.license_url)}
             >
               <ExternalLink className="size-3" aria-hidden />
@@ -244,7 +244,7 @@ function ModelItem({
             <Button
               variant="link"
               size="sm"
-              className="h-auto gap-1 px-0 text-xs"
+              className="h-auto gap-1 px-0 text-xs has-[>svg]:px-0"
               onClick={() => row.page_url && onOpenUrl(row.page_url)}
             >
               <ExternalLink className="size-3" aria-hidden />
@@ -310,7 +310,7 @@ function ModelItem({
           </p>
         )}
         {err && (
-          <div role="alert" className="space-y-0.5 rounded-md bg-destructive/10 px-3 py-2 text-sm">
+          <div role="alert" className="space-y-0.5 rounded-lg bg-recording-soft px-4 py-2.5 text-sm">
             <p className="flex gap-1.5 text-destructive">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>{err.text}</span>

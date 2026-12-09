@@ -128,6 +128,7 @@ Logiciels :
   distribuée disponibles sur demande / à l'adresse indiquée)
 - yt-dlp — The Unlicense
 - Deno © the Deno authors — MIT License
+- Police Nunito © 2014 The Nunito Project Authors — SIL Open Font License 1.1
 
 Licence CC BY 4.0 : https://creativecommons.org/licenses/by/4.0/
 ```
@@ -178,6 +179,7 @@ Règles :
 | Tailwind CSS v4, class-variance-authority, clsx, tailwind-merge | MIT | Styles |
 | sonner | MIT | Notifications |
 | lucide-react | ISC | Icônes |
+| Police Nunito (paquet `@fontsource-variable/nunito`, fichiers `.woff2` intégrés à l'application, aucun chargement réseau) | OFL-1.1 | Police de l'interface v2 |
 | Vite, Vitest, TypeScript | MIT / Apache-2.0 | Outillage (non livré) |
 
 ## Dépendances Rust ajoutées en phase 1

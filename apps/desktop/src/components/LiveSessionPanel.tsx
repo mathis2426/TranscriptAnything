@@ -79,7 +79,7 @@ export function LiveSessionPanel({
 
   if (!available) {
     return (
-      <Card className={cn("p-5 text-sm text-muted-foreground", className)}>
+      <Card className={cn("p-6 text-sm leading-relaxed text-muted-foreground", className)}>
         {t("liveSession.unavailable")}
       </Card>
     );
@@ -94,9 +94,9 @@ export function LiveSessionPanel({
   );
 
   return (
-    <Card className={cn("flex flex-col gap-4 p-5", className)}>
+    <Card className={cn("flex flex-col gap-5 p-6", className)}>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-serif text-lg font-semibold tracking-tight">{t("liveSession.title")}</h2>
+        <h2 className="text-lg font-bold">{t("liveSession.title")}</h2>
         <Badge variant={status?.session.state === "listening" ? "live" : "outline"}>
           {t(`liveSession.session.${status?.session.state ?? "idle"}`)}
         </Badge>
@@ -112,7 +112,7 @@ export function LiveSessionPanel({
             disabled={status === null}
           />
         </div>
-        <p className="text-xs leading-snug text-muted-foreground">
+        <p className="text-[13px] leading-snug text-muted-foreground">
           {t("liveSession.armHint", { shortcut: accelerator })}
         </p>
         {shortcut && !shortcut.registered && (
@@ -135,7 +135,7 @@ export function LiveSessionPanel({
             {t("liveSession.test")}
           </Button>
         )}
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[13px] leading-snug text-muted-foreground">
           {status?.start_pending ? t("liveSession.pending") : t("liveSession.testHint")}
         </p>
       </div>
@@ -163,7 +163,7 @@ export function LiveSessionPanel({
         )}
         {engines.state === "failed" && (
           <div className="space-y-1 text-destructive">
-            <p className="font-medium">{t("liveSession.engines.failed")}</p>
+            <p className="font-bold">{t("liveSession.engines.failed")}</p>
             {engines.error.split("\n").map((line) => (
               <p key={line} className="text-xs leading-snug">
                 {line}
@@ -185,7 +185,7 @@ export function LiveSessionPanel({
       {models && models.length > 0 && (
         <div className="space-y-1.5">
           <Label>{t("liveSession.models")}</Label>
-          <ul className="space-y-1 text-xs">
+          <ul className="space-y-2 rounded-lg bg-surface px-3.5 py-3 text-[13px]">
             {models.map((m) => (
               <li key={m.model_id} className="flex items-start gap-1.5" title={m.problem ?? m.path}>
                 {m.present ? (
@@ -194,7 +194,7 @@ export function LiveSessionPanel({
                   <X className="mt-px size-3.5 shrink-0 text-destructive" />
                 )}
                 <span>
-                  <span className="font-medium">{m.name}</span>{" "}
+                  <span className="font-semibold">{m.name}</span>{" "}
                   <span className="text-muted-foreground">
                     · {t(`liveSession.role.${m.role}`)} ·{" "}
                     {m.present ? t("liveSession.model.present") : t("liveSession.model.missing")}
@@ -225,7 +225,7 @@ export function LiveSessionPanel({
       )}
 
       {state.notices.length > 0 && (
-        <ul className="space-y-1 text-xs" aria-live="polite">
+        <ul className="space-y-1.5 rounded-lg bg-amber-soft px-3.5 py-3 text-[13px]" aria-live="polite">
           {state.notices.map((n) => (
             <li
               key={n.id}

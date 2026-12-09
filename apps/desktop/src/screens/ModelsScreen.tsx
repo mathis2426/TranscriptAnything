@@ -28,7 +28,7 @@ import { downloadStore, modelsApi } from "@/lib/modelsApi";
 import { usePreferences, useT } from "@/lib/preferences";
 import type { LanguageProfile, LanguageProfileKind } from "@/types/core";
 import type { LabState, ModelError, ModelRow, ModelsOverview } from "@/types/models";
-import { ScreenHeader } from "./EmptyState";
+import { ScreenFrame, ScreenHeader } from "./EmptyState";
 
 const PROFILE_KINDS: LanguageProfileKind[] = ["fr_en_mixed", "french", "english", "other"];
 
@@ -209,22 +209,22 @@ export function ModelsScreen() {
   const overviewErr = overviewError ? errorText(overviewError, t, locale) : null;
 
   return (
-    <div className="flex flex-col gap-8 p-8">
-      <ScreenHeader title={t("models.title")} subtitle={t("models.subtitle")} />
-      {modelsApi.demo && (
-        <p className="-mt-4 text-xs text-muted-foreground">
-          <Badge variant="outline">{t("models.demo")}</Badge>
-        </p>
-      )}
+    <ScreenFrame width="medium">
+      <ScreenHeader
+        title={t("models.title")}
+        subtitle={t("models.subtitle")}
+        back="settings"
+        badge={modelsApi.demo ? <Badge variant="outline">{t("models.demo")}</Badge> : undefined}
+      />
 
       {/* ------------------------------------------------- Tester mon PC */}
-      <section aria-labelledby={`${id}-lab`} className="flex flex-col gap-4">
+      <section aria-labelledby={`${id}-lab`} className="flex flex-col gap-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
-            <h2 id={`${id}-lab`} className="font-serif text-xl font-semibold tracking-tight">
+            <h2 id={`${id}-lab`} className="text-xl font-bold">
               {t("lab.title")}
             </h2>
-            <p className="max-w-prose text-sm text-muted-foreground">{t("lab.intro")}</p>
+            <p className="max-w-prose text-[15px] leading-relaxed text-muted-foreground">{t("lab.intro")}</p>
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-56 space-y-1.5">
@@ -254,14 +254,14 @@ export function ModelsScreen() {
         </div>
 
         {testError && (
-          <Card role="alert" className="border-destructive/40 bg-destructive/5 p-4 text-sm">
-            <p className="font-medium text-destructive">{t("lab.error")}</p>
+          <Card role="alert" className="border-destructive/40 bg-recording-soft p-5 text-sm shadow-none">
+            <p className="font-bold text-destructive">{t("lab.error")}</p>
             <p className="text-muted-foreground">{testError}</p>
           </Card>
         )}
 
         {!lab.report ? (
-          <p className="rounded-xl border border-dashed px-5 py-8 text-center text-sm text-muted-foreground">
+          <p className="rounded-2xl bg-surface px-5 py-10 text-center text-[15px] text-soft-foreground">
             {t("lab.never")}
           </p>
         ) : (
@@ -276,10 +276,10 @@ export function ModelsScreen() {
               warnings={machineWarnings(views)}
             />
             <div className="space-y-1">
-              <h3 className="font-serif text-base font-semibold tracking-tight">{t("lab.configs")}</h3>
-              <p className="text-xs text-muted-foreground">{t("lab.configsHint")}</p>
+              <h3 className="text-lg font-bold">{t("lab.configs")}</h3>
+              <p className="text-sm text-muted-foreground">{t("lab.configsHint")}</p>
             </div>
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-5 lg:grid-cols-3">
               {views.map((v) => (
                 <ConfigurationCard
                   key={v.tier}
@@ -304,10 +304,10 @@ export function ModelsScreen() {
       </section>
 
       {/* ------------------------------------------------------- Models */}
-      <section aria-labelledby={`${id}-models`} className="flex flex-col gap-4">
+      <section aria-labelledby={`${id}-models`} className="flex flex-col gap-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
-            <h2 id={`${id}-models`} className="font-serif text-xl font-semibold tracking-tight">
+            <h2 id={`${id}-models`} className="text-xl font-bold">
               {lab.chosen
                 ? t("models.listChosen", { tier: chosenView?.label ?? lab.chosen.tier })
                 : t("models.list")}
@@ -335,14 +335,14 @@ export function ModelsScreen() {
           </div>
         </div>
 
-        {!lab.chosen && <p className="text-sm text-muted-foreground">{t("models.listNoChoice")}</p>}
+        {!lab.chosen && <p className="text-[15px] text-muted-foreground">{t("models.listNoChoice")}</p>}
         {lab.chosen && liveExtra.length > 0 && (
-          <p className="text-sm text-muted-foreground">{t("models.liveExtra")}</p>
+          <p className="text-[15px] text-muted-foreground">{t("models.liveExtra")}</p>
         )}
 
         {overviewErr && (
-          <Card role="alert" className="border-destructive/40 bg-destructive/5 p-4 text-sm">
-            <p className="font-medium text-destructive">{t("models.loadError")}</p>
+          <Card role="alert" className="border-destructive/40 bg-recording-soft p-5 text-sm shadow-none">
+            <p className="font-bold text-destructive">{t("models.loadError")}</p>
             <p className="text-muted-foreground">{overviewErr.text}</p>
             {overviewErr.detail && <p className="text-xs text-muted-foreground">{overviewErr.detail}</p>}
           </Card>
@@ -364,6 +364,6 @@ export function ModelsScreen() {
           />
         )}
       </section>
-    </div>
+    </ScreenFrame>
   );
 }

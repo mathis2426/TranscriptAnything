@@ -91,9 +91,9 @@ export function LiveTranscript({
 
   return (
     <Card className={cn("flex min-h-0 flex-col", className)} data-reduce-motion={reduceMotion ? "" : undefined}>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pt-4 pb-3">
-        <div className="mr-auto flex items-center gap-2">
-          <h2 className="font-serif text-lg font-semibold tracking-tight">{t("live.title")}</h2>
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-3 px-6 pt-5 pb-4">
+        <div className="mr-auto flex items-center gap-2.5">
+          <h2 className="text-lg font-bold">{t("live.title")}</h2>
           {live ? (
             <Badge variant="live">
               <span className="ta-live-dot size-1.5 rounded-full bg-live" aria-hidden />
@@ -125,19 +125,21 @@ export function LiveTranscript({
           {t("live.reduceMotion")}
         </Label>
       </header>
-      <Separator />
+      <Separator className="bg-border/70" />
 
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollRef}
           onScroll={onScroll}
-          className="h-full overflow-y-auto px-5 py-5 [overflow-anchor:auto]"
+          className="h-full overflow-y-auto px-6 py-6 [overflow-anchor:auto]"
           aria-live="polite"
         >
           {shown.length === 0 ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">{emptyMessage ?? t("live.empty")}</p>
+            <p className="mx-auto max-w-sm py-20 text-center text-[15px] leading-relaxed text-muted-foreground">
+              {emptyMessage ?? t("live.empty")}
+            </p>
           ) : (
-            <ol className="space-y-3">
+            <ol className="mx-auto max-w-[46rem] space-y-4">
               {shown.map((segment) => (
                 <SegmentLine
                   key={segment.id}
@@ -160,7 +162,7 @@ export function LiveTranscript({
             size="sm"
             variant="outline"
             onClick={jumpToBottom}
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full shadow-md"
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 shadow-float"
           >
             <ArrowDown />
             {t("live.jumpToBottom")}
@@ -168,8 +170,8 @@ export function LiveTranscript({
         )}
       </div>
 
-      <Separator />
-      <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5 text-xs text-muted-foreground">
+      <Separator className="bg-border/70" />
+      <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3 text-xs text-muted-foreground">
         {(["provisional", "final", "cleaned", "sealed"] as const).map((s) => (
           <span key={s} className="inline-flex items-center gap-1.5">
             <StateDot state={s} />
@@ -277,12 +279,12 @@ function SegmentLine({
   );
 
   return (
-    <li className="grid grid-cols-[3rem_1fr] items-baseline gap-x-3">
-      <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+    <li className="grid grid-cols-[3.25rem_1fr] items-baseline gap-x-3">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
         <StateDot state={segment.state} className="translate-y-[-1px]" />
         <span title={t(`live.state.${segment.state}`)}>{formatTime(segment.words[0]?.t0)}</span>
       </span>
-      <p className="font-serif text-[1.075rem] leading-relaxed">
+      <p className="text-[1.1875rem] leading-[1.75]">
         {cleaned ? (
           <HoverCard openDelay={250} closeDelay={120}>
             <HoverCardTrigger asChild>
@@ -325,7 +327,7 @@ function VerbatimCard({
   return (
     <HoverCardContent className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <span className="text-sm font-semibold text-soft-foreground">
           {t("live.verbatim")}
         </span>
         <div className="flex gap-1">
@@ -336,7 +338,7 @@ function VerbatimCard({
           ))}
         </div>
       </div>
-      <p className="font-serif text-[0.95rem] leading-relaxed">
+      <p className="text-[0.95rem] leading-relaxed">
         <Words tokens={verbatimTokens(segment)} ephemeral={false} />
       </p>
       <Button size="sm" variant="outline" onClick={onToggleRevert} className="w-full">
