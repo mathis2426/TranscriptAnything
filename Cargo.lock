@@ -5759,6 +5759,7 @@ dependencies = [
  "serde_json",
  "ta-core",
  "ta-dictate",
+ "ta-models",
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",

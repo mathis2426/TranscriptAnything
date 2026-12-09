@@ -1,0 +1,639 @@
+{
+  "models_dir": {
+    "path": "C:\\Users\\demo\\AppData\\Roaming\\com.transcriptanything.app\\models",
+    "from_env": false
+  },
+  "disk_free_bytes": 123731968000,
+  "models": [
+    {
+      "id": "kyutai-stt-1b-en_fr",
+      "name": "Kyutai STT 1B (en_fr)",
+      "kind": "asr_streaming",
+      "roles": [
+        "live_pass1",
+        "final_pass2"
+      ],
+      "catalog_status": "default",
+      "license": "CC-BY-4.0",
+      "license_url": "https://spdx.org/licenses/CC-BY-4.0.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Kyutai stt-1b-en_fr © Kyutai — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "gated": false,
+      "page_url": "https://huggingface.co/kyutai/stt-1b-en_fr-candle",
+      "size_bytes": 1572864000,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "kyutai-stt-1b-en_fr",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "nemotron-3.5-asr-streaming-0.6b",
+      "name": "NVIDIA Nemotron 3.5 ASR Streaming 0.6B",
+      "kind": "asr_streaming",
+      "roles": [
+        "live_pass1"
+      ],
+      "catalog_status": "default",
+      "license": "OpenMDW-1.1",
+      "license_url": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models",
+      "license_verified": false,
+      "commercial_use": true,
+      "attribution": "NVIDIA Nemotron 3.5 ASR Streaming 0.6B © NVIDIA Corporation — OpenMDW License 1.1",
+      "gated": false,
+      "page_url": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models",
+      "size_bytes": 734003200,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "nemotron-3.5-asr-streaming-0.6b",
+        "state": {
+          "state": "partial",
+          "downloaded_bytes": 308281344,
+          "expected_bytes": null
+        },
+        "size_on_disk": 308281344
+      },
+      "job": null
+    },
+    {
+      "id": "qwen3-asr-1.7b",
+      "name": "Qwen3-ASR 1.7B",
+      "kind": "asr_batch",
+      "roles": [
+        "final_pass2",
+        "batch"
+      ],
+      "catalog_status": "default",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": false,
+      "commercial_use": true,
+      "attribution": "Qwen3-ASR-1.7B © Alibaba Cloud (Qwen Team) — Apache License 2.0",
+      "gated": false,
+      "page_url": "https://huggingface.co/handy-computer/Qwen3-ASR-1.7B-gguf",
+      "size_bytes": 2202009600,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "qwen3-asr-1.7b",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "qwen3-asr-0.6b",
+      "name": "Qwen3-ASR 0.6B",
+      "kind": "asr_batch",
+      "roles": [
+        "final_pass2",
+        "batch"
+      ],
+      "catalog_status": "candidate",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": false,
+      "commercial_use": true,
+      "attribution": "Qwen3-ASR-0.6B © Alibaba Cloud (Qwen Team) — Apache License 2.0",
+      "gated": false,
+      "page_url": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models",
+      "size_bytes": 996147200,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "qwen3-asr-0.6b",
+        "state": {
+          "state": "present",
+          "verified": false
+        },
+        "size_on_disk": 996147200
+      },
+      "job": null
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3",
+      "name": "NVIDIA Parakeet TDT 0.6B v3",
+      "kind": "asr_batch",
+      "roles": [
+        "final_pass2",
+        "batch"
+      ],
+      "catalog_status": "default",
+      "license": "CC-BY-4.0",
+      "license_url": "https://spdx.org/licenses/CC-BY-4.0.html",
+      "license_verified": false,
+      "commercial_use": true,
+      "attribution": "NVIDIA Parakeet TDT 0.6B v3 © NVIDIA Corporation — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) ; converti au format GGUF",
+      "gated": false,
+      "page_url": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models",
+      "size_bytes": 734003200,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "parakeet-tdt-0.6b-v3",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "canary-1b-v2",
+      "name": "NVIDIA Canary 1B v2",
+      "kind": "asr_batch",
+      "roles": [
+        "final_pass2",
+        "batch"
+      ],
+      "catalog_status": "candidate",
+      "license": "CC-BY-4.0",
+      "license_url": "https://spdx.org/licenses/CC-BY-4.0.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "NVIDIA Canary-1B-v2 © NVIDIA Corporation — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) ; converti au format GGUF",
+      "gated": false,
+      "page_url": "https://huggingface.co/handy-computer/canary-1b-v2-gguf",
+      "size_bytes": 1153433600,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "canary-1b-v2",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "whisper-large-v3-turbo",
+      "name": "OpenAI Whisper large-v3-turbo",
+      "kind": "asr_batch",
+      "roles": [
+        "batch"
+      ],
+      "catalog_status": "default",
+      "license": "MIT",
+      "license_url": "https://spdx.org/licenses/MIT.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Whisper large-v3-turbo © OpenAI — MIT License",
+      "gated": false,
+      "page_url": "https://huggingface.co/ggerganov/whisper.cpp",
+      "size_bytes": 1698693120,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "whisper-large-v3-turbo",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "whisper-large-v3",
+      "name": "OpenAI Whisper large-v3",
+      "kind": "asr_batch",
+      "roles": [
+        "batch"
+      ],
+      "catalog_status": "candidate",
+      "license": "MIT",
+      "license_url": "https://spdx.org/licenses/MIT.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Whisper large-v3 © OpenAI — MIT License",
+      "gated": false,
+      "page_url": "https://huggingface.co/ggerganov/whisper.cpp",
+      "size_bytes": 3250585600,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "whisper-large-v3",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "silero-vad-v6",
+      "name": "Silero VAD v6",
+      "kind": "vad",
+      "roles": [
+        "vad"
+      ],
+      "catalog_status": "default",
+      "license": "MIT",
+      "license_url": "https://spdx.org/licenses/MIT.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Silero VAD © 2020-present Silero Team — MIT License",
+      "gated": false,
+      "page_url": "https://raw.githubusercontent.com/snakers4/silero-vad/v6.3",
+      "size_bytes": 2204103,
+      "size_is_estimate": false,
+      "downloadable": true,
+      "pinned": true,
+      "local": {
+        "model_id": "silero-vad-v6",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "pyannote-segmentation-3.0",
+      "name": "pyannote segmentation 3.0 (export ONNX sherpa-onnx)",
+      "kind": "diarization_segmentation",
+      "roles": [
+        "diarization"
+      ],
+      "catalog_status": "default",
+      "license": "MIT",
+      "license_url": "https://spdx.org/licenses/MIT.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "pyannote/segmentation-3.0 © 2022 CNRS — MIT License",
+      "gated": false,
+      "page_url": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-segmentation-models",
+      "size_bytes": 6291456,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "pyannote-segmentation-3.0",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "wespeaker-voxceleb-resnet34-lm",
+      "name": "WeSpeaker ResNet34-LM (VoxCeleb)",
+      "kind": "speaker_embedding",
+      "roles": [
+        "diarization"
+      ],
+      "catalog_status": "default",
+      "license": "CC-BY-4.0",
+      "license_url": "https://spdx.org/licenses/CC-BY-4.0.html",
+      "license_verified": false,
+      "commercial_use": true,
+      "attribution": "WeSpeaker ResNet34-LM (VoxCeleb) © WeNet community — CC BY 4.0 ; entraîné sur VoxCeleb (CC BY 4.0) ; converti en ONNX",
+      "gated": false,
+      "page_url": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models",
+      "size_bytes": 28311552,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "wespeaker-voxceleb-resnet34-lm",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "3dspeaker-eres2net-base",
+      "name": "3D-Speaker ERes2Net base",
+      "kind": "speaker_embedding",
+      "roles": [
+        "diarization"
+      ],
+      "catalog_status": "candidate",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": false,
+      "commercial_use": true,
+      "attribution": "3D-Speaker ERes2Net © Alibaba DAMO Academy (3D-Speaker) — Apache License 2.0 ; converti en ONNX",
+      "gated": false,
+      "page_url": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models",
+      "size_bytes": 41943040,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "3dspeaker-eres2net-base",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "pyannote-community-1",
+      "name": "pyannote speaker-diarization community-1",
+      "kind": "diarization_segmentation",
+      "roles": [
+        "diarization"
+      ],
+      "catalog_status": "candidate",
+      "license": "CC-BY-4.0",
+      "license_url": "https://spdx.org/licenses/CC-BY-4.0.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "pyannote speaker-diarization-community-1 © pyannoteAI — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+      "gated": true,
+      "page_url": "https://huggingface.co/pyannote/speaker-diarization-community-1",
+      "size_bytes": null,
+      "size_is_estimate": true,
+      "downloadable": false,
+      "pinned": false,
+      "local": {
+        "model_id": "pyannote-community-1",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "qwen3.5-2b-q4_k_m",
+      "name": "Qwen3.5 2B (GGUF Q4_K_M)",
+      "kind": "llm",
+      "roles": [
+        "cleaning"
+      ],
+      "catalog_status": "candidate",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Qwen3.5-2B © Alibaba Cloud (Qwen Team) — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "page_url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF",
+      "size_bytes": 1363148800,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "qwen3.5-2b-q4_k_m",
+        "state": {
+          "state": "present",
+          "verified": true
+        },
+        "size_on_disk": 1363148800
+      },
+      "job": null
+    },
+    {
+      "id": "qwen3.5-4b-q4_k_m",
+      "name": "Qwen3.5 4B (GGUF Q4_K_M)",
+      "kind": "llm",
+      "roles": [
+        "cleaning",
+        "summary"
+      ],
+      "catalog_status": "default",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Qwen3.5-4B © Alibaba Cloud (Qwen Team) — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "page_url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF",
+      "size_bytes": 2831155200,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "qwen3.5-4b-q4_k_m",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "qwen3.5-9b-q4_k_m",
+      "name": "Qwen3.5 9B (GGUF Q4_K_M)",
+      "kind": "llm",
+      "roles": [
+        "summary",
+        "cleaning"
+      ],
+      "catalog_status": "default",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Qwen3.5-9B © Alibaba Cloud (Qwen Team) — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "page_url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF",
+      "size_bytes": 5872025600,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "qwen3.5-9b-q4_k_m",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "gemma-4-e2b-it-q4_k_m",
+      "name": "Gemma 4 E2B it (GGUF Q4_K_M)",
+      "kind": "llm",
+      "roles": [
+        "cleaning"
+      ],
+      "catalog_status": "candidate",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Gemma 4 E2B © Google — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "page_url": "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF",
+      "size_bytes": 3250585600,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "gemma-4-e2b-it-q4_k_m",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "gemma-4-e4b-it-q4_k_m",
+      "name": "Gemma 4 E4B it (GGUF Q4_K_M)",
+      "kind": "llm",
+      "roles": [
+        "cleaning",
+        "summary"
+      ],
+      "catalog_status": "candidate",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Gemma 4 E4B © Google — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "page_url": "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF",
+      "size_bytes": 5242880000,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "gemma-4-e4b-it-q4_k_m",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "gemma-4-12b-it-q4_k_m",
+      "name": "Gemma 4 12B it (GGUF Q4_K_M)",
+      "kind": "llm",
+      "roles": [
+        "summary"
+      ],
+      "catalog_status": "candidate",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": false,
+      "commercial_use": true,
+      "attribution": "Gemma 4 12B © Google — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "page_url": "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF",
+      "size_bytes": 7654604800,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "gemma-4-12b-it-q4_k_m",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "ministral-3-3b-instruct-2512-q4_k_m",
+      "name": "Ministral 3 3B Instruct 2512 (GGUF Q4_K_M)",
+      "kind": "llm",
+      "roles": [
+        "summary",
+        "cleaning"
+      ],
+      "catalog_status": "candidate",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Ministral 3 3B © Mistral AI — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "page_url": "https://huggingface.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF",
+      "size_bytes": 2202009600,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "ministral-3-3b-instruct-2512-q4_k_m",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "ministral-3-8b-instruct-2512-q4_k_m",
+      "name": "Ministral 3 8B Instruct 2512 (GGUF Q4_K_M)",
+      "kind": "llm",
+      "roles": [
+        "summary",
+        "cleaning"
+      ],
+      "catalog_status": "candidate",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "Ministral 3 8B © Mistral AI — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "page_url": "https://huggingface.co/unsloth/Ministral-3-8B-Instruct-2512-GGUF",
+      "size_bytes": 5452595200,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "ministral-3-8b-instruct-2512-q4_k_m",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    },
+    {
+      "id": "qwen3.6-35b-a3b-q4_k_m",
+      "name": "Qwen3.6 35B-A3B (GGUF Q4_K_M)",
+      "kind": "llm",
+      "roles": [
+        "summary"
+      ],
+      "catalog_status": "candidate",
+      "license": "Apache-2.0",
+      "license_url": "https://spdx.org/licenses/Apache-2.0.html",
+      "license_verified": false,
+      "commercial_use": true,
+      "attribution": "Qwen3.6-35B-A3B © Alibaba Cloud (Qwen Team) — Apache License 2.0 ; quantifié en GGUF",
+      "gated": false,
+      "page_url": "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF",
+      "size_bytes": 22020096000,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "qwen3.6-35b-a3b-q4_k_m",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
+    }
+  ]
+}

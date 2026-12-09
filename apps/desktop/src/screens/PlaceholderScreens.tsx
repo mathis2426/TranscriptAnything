@@ -1,4 +1,4 @@
-import { Boxes, FileAudio, Import, LibraryBig, Link2, Users } from "lucide-react";
+import { FileAudio, Import, LibraryBig, Link2, Users } from "lucide-react";
 import { useT } from "@/lib/preferences";
 import { EmptyState } from "./EmptyState";
 
@@ -12,11 +12,6 @@ export function LibraryScreen() {
 export function MeetingScreen() {
   const t = useT();
   return <EmptyState icon={Users} title={t("meeting.title")} description={t("meeting.empty")} phase={4} />;
-}
-
-export function ModelsScreen() {
-  const t = useT();
-  return <EmptyState icon={Boxes} title={t("models.title")} description={t("models.empty")} phase={2} />;
 }
 
 export function ImportScreen() {

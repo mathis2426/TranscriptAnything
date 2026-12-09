@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lab-test-pc"
+description = "Enables the lab_test_pc command without any pre-configured scope."
+commands.allow = ["lab_test_pc"]
+
+[[permission]]
+identifier = "deny-lab-test-pc"
+description = "Denies the lab_test_pc command without any pre-configured scope."
+commands.deny = ["lab_test_pc"]

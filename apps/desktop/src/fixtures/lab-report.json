@@ -1,0 +1,387 @@
+{
+  "version": 1,
+  "tested_at": 1765290000,
+  "profile": {
+    "kind": "fr_en_mixed"
+  },
+  "models_dir": "C:\\Users\\demo\\AppData\\Roaming\\com.transcriptanything.app\\models",
+  "hardware": {
+    "arch": "x86_64",
+    "cpu_cores": 8,
+    "cpu_threads": 16,
+    "gpus": [
+      {
+        "backends": [
+          "cuda",
+          "vulkan"
+        ],
+        "compute_capability": {
+          "major": 8,
+          "minor": 6
+        },
+        "name": "GPU simulé 6 Go (NVIDIA)",
+        "source": "synthetic",
+        "unified_memory": false,
+        "vendor": "nvidia",
+        "vram_free_mb": 5744,
+        "vram_total_mb": 6144
+      }
+    ],
+    "models_disk": {
+      "path": "C:\\Users\\demo\\AppData\\Roaming\\com.transcriptanything.app\\models",
+      "mount_point": "C:\\",
+      "kind": "ssd",
+      "total_mb": 476000,
+      "available_mb": 118000
+    },
+    "notes": [
+      "Profil simulé (données de démonstration)."
+    ],
+    "os": "windows",
+    "ram_available_mb": 12288,
+    "ram_total_mb": 16384
+  },
+  "budget": {
+    "gpu_backends": [
+      "cuda",
+      "vulkan"
+    ],
+    "gpu_compute_capability": {
+      "major": 8,
+      "minor": 6
+    },
+    "ram_available_mb": 12288,
+    "ram_mb": 12288,
+    "unified_memory": false,
+    "vram_mb": 5130
+  },
+  "configurations": [
+    {
+      "available": true,
+      "choices": [
+        {
+          "model_id": "nemotron-3.5-asr-streaming-0.6b",
+          "model_name": "NVIDIA Nemotron 3.5 ASR Streaming 0.6B",
+          "role": "live_stt"
+        },
+        {
+          "model_id": "qwen3.5-2b-q4_k_m",
+          "model_name": "Qwen3.5 2B (GGUF Q4_K_M)",
+          "role": "cleaning"
+        },
+        {
+          "model_id": "qwen3-asr-0.6b",
+          "model_name": "Qwen3-ASR 0.6B",
+          "role": "final_stt"
+        },
+        {
+          "model_id": "qwen3.5-4b-q4_k_m",
+          "model_name": "Qwen3.5 4B (GGUF Q4_K_M)",
+          "role": "summary"
+        }
+      ],
+      "downgrades": [],
+      "estimate": {
+        "live": "medium",
+        "quality": 1,
+        "summary": "fast"
+      },
+      "plan": {
+        "live": {
+          "models": [
+            {
+              "cpu_friendly": true,
+              "gpu_compatible": false,
+              "id": "nemotron-3.5-asr-streaming-0.6b",
+              "name": "NVIDIA Nemotron 3.5 ASR Streaming 0.6B",
+              "placement": {
+                "kind": "cpu"
+              },
+              "ram_mb": 1075,
+              "role": "live_stt",
+              "vram_mb": 0,
+              "warnings": []
+            },
+            {
+              "cpu_friendly": true,
+              "gpu_compatible": true,
+              "id": "qwen3.5-2b-q4_k_m",
+              "name": "Qwen3.5 2B (GGUF Q4_K_M)",
+              "placement": {
+                "kind": "gpu"
+              },
+              "ram_mb": 0,
+              "role": "cleaning",
+              "vram_mb": 1830,
+              "warnings": []
+            },
+            {
+              "cpu_friendly": true,
+              "gpu_compatible": false,
+              "id": "qwen3-asr-0.6b",
+              "name": "Qwen3-ASR 0.6B",
+              "placement": {
+                "kind": "cpu"
+              },
+              "ram_mb": 1387,
+              "role": "final_stt",
+              "vram_mb": 0,
+              "warnings": []
+            }
+          ],
+          "phase": "live",
+          "ram_budget_mb": 12288,
+          "vram_budget_mb": 5130
+        },
+        "post_meeting": {
+          "models": [
+            {
+              "cpu_friendly": true,
+              "gpu_compatible": true,
+              "id": "qwen3.5-4b-q4_k_m",
+              "name": "Qwen3.5 4B (GGUF Q4_K_M)",
+              "placement": {
+                "kind": "gpu"
+              },
+              "ram_mb": 0,
+              "role": "summary",
+              "vram_mb": 3370,
+              "warnings": []
+            }
+          ],
+          "phase": "post_meeting",
+          "ram_budget_mb": 12288,
+          "vram_budget_mb": 5130
+        }
+      },
+      "recommended": false,
+      "same_as": null,
+      "tier": "light",
+      "unavailable_reason": null,
+      "warnings": []
+    },
+    {
+      "available": true,
+      "choices": [
+        {
+          "model_id": "kyutai-stt-1b-en_fr",
+          "model_name": "Kyutai STT 1B (en_fr)",
+          "role": "live_stt"
+        },
+        {
+          "model_id": "qwen3.5-2b-q4_k_m",
+          "model_name": "Qwen3.5 2B (GGUF Q4_K_M)",
+          "role": "cleaning"
+        },
+        {
+          "model_id": "qwen3-asr-0.6b",
+          "model_name": "Qwen3-ASR 0.6B",
+          "role": "final_stt"
+        },
+        {
+          "model_id": "qwen3.5-9b-q4_k_m",
+          "model_name": "Qwen3.5 9B (GGUF Q4_K_M)",
+          "role": "summary"
+        }
+      ],
+      "downgrades": [
+        "Transcription finale : Qwen3-ASR 1.7B → Qwen3-ASR 0.6B (mémoire insuffisante).",
+        "Nettoyage (LLM) : Qwen3.5 4B (GGUF Q4_K_M) → Qwen3.5 2B (GGUF Q4_K_M) (mémoire insuffisante)."
+      ],
+      "estimate": {
+        "live": "medium",
+        "quality": 3,
+        "summary": "medium"
+      },
+      "plan": {
+        "live": {
+          "models": [
+            {
+              "cpu_friendly": false,
+              "gpu_compatible": true,
+              "id": "kyutai-stt-1b-en_fr",
+              "name": "Kyutai STT 1B (en_fr)",
+              "placement": {
+                "kind": "gpu"
+              },
+              "ram_mb": 0,
+              "role": "live_stt",
+              "vram_mb": 2075,
+              "warnings": []
+            },
+            {
+              "cpu_friendly": true,
+              "gpu_compatible": true,
+              "id": "qwen3.5-2b-q4_k_m",
+              "name": "Qwen3.5 2B (GGUF Q4_K_M)",
+              "placement": {
+                "kind": "gpu"
+              },
+              "ram_mb": 0,
+              "role": "cleaning",
+              "vram_mb": 1830,
+              "warnings": []
+            },
+            {
+              "cpu_friendly": true,
+              "gpu_compatible": false,
+              "id": "qwen3-asr-0.6b",
+              "name": "Qwen3-ASR 0.6B",
+              "placement": {
+                "kind": "cpu"
+              },
+              "ram_mb": 1387,
+              "role": "final_stt",
+              "vram_mb": 0,
+              "warnings": []
+            }
+          ],
+          "phase": "live",
+          "ram_budget_mb": 12288,
+          "vram_budget_mb": 5130
+        },
+        "post_meeting": {
+          "models": [
+            {
+              "cpu_friendly": true,
+              "gpu_compatible": true,
+              "id": "qwen3.5-9b-q4_k_m",
+              "name": "Qwen3.5 9B (GGUF Q4_K_M)",
+              "placement": {
+                "cpu_moe_layers": 0,
+                "gpu_layers": 23,
+                "kind": "hybrid"
+              },
+              "ram_mb": 1575,
+              "role": "summary",
+              "vram_mb": 4985,
+              "warnings": [
+                "Qwen3.5 9B (GGUF Q4_K_M) : 23/32 couches sur le GPU, le reste en RAM — plus lent."
+              ]
+            }
+          ],
+          "phase": "post_meeting",
+          "ram_budget_mb": 12288,
+          "vram_budget_mb": 5130
+        }
+      },
+      "recommended": true,
+      "same_as": null,
+      "tier": "balanced",
+      "unavailable_reason": null,
+      "warnings": []
+    },
+    {
+      "available": false,
+      "choices": [
+        {
+          "model_id": "kyutai-stt-1b-en_fr",
+          "model_name": "Kyutai STT 1B (en_fr)",
+          "role": "live_stt"
+        },
+        {
+          "model_id": "qwen3.5-2b-q4_k_m",
+          "model_name": "Qwen3.5 2B (GGUF Q4_K_M)",
+          "role": "cleaning"
+        },
+        {
+          "model_id": "qwen3-asr-0.6b",
+          "model_name": "Qwen3-ASR 0.6B",
+          "role": "final_stt"
+        },
+        {
+          "model_id": "qwen3.5-9b-q4_k_m",
+          "model_name": "Qwen3.5 9B (GGUF Q4_K_M)",
+          "role": "summary"
+        }
+      ],
+      "downgrades": [
+        "Résumé (LLM) : Qwen3.6 35B-A3B (GGUF Q4_K_M) → Qwen3.5 9B (GGUF Q4_K_M) (mémoire insuffisante).",
+        "Nettoyage (LLM) : Qwen3.5 4B (GGUF Q4_K_M) → Qwen3.5 2B (GGUF Q4_K_M) (mémoire insuffisante).",
+        "Transcription finale : Qwen3-ASR 1.7B → Qwen3-ASR 0.6B (mémoire insuffisante)."
+      ],
+      "estimate": {
+        "live": "medium",
+        "quality": 3,
+        "summary": "medium"
+      },
+      "plan": {
+        "live": {
+          "models": [
+            {
+              "cpu_friendly": false,
+              "gpu_compatible": true,
+              "id": "kyutai-stt-1b-en_fr",
+              "name": "Kyutai STT 1B (en_fr)",
+              "placement": {
+                "kind": "gpu"
+              },
+              "ram_mb": 0,
+              "role": "live_stt",
+              "vram_mb": 2075,
+              "warnings": []
+            },
+            {
+              "cpu_friendly": true,
+              "gpu_compatible": true,
+              "id": "qwen3.5-2b-q4_k_m",
+              "name": "Qwen3.5 2B (GGUF Q4_K_M)",
+              "placement": {
+                "kind": "gpu"
+              },
+              "ram_mb": 0,
+              "role": "cleaning",
+              "vram_mb": 1830,
+              "warnings": []
+            },
+            {
+              "cpu_friendly": true,
+              "gpu_compatible": false,
+              "id": "qwen3-asr-0.6b",
+              "name": "Qwen3-ASR 0.6B",
+              "placement": {
+                "kind": "cpu"
+              },
+              "ram_mb": 1387,
+              "role": "final_stt",
+              "vram_mb": 0,
+              "warnings": []
+            }
+          ],
+          "phase": "live",
+          "ram_budget_mb": 12288,
+          "vram_budget_mb": 5130
+        },
+        "post_meeting": {
+          "models": [
+            {
+              "cpu_friendly": true,
+              "gpu_compatible": true,
+              "id": "qwen3.5-9b-q4_k_m",
+              "name": "Qwen3.5 9B (GGUF Q4_K_M)",
+              "placement": {
+                "cpu_moe_layers": 0,
+                "gpu_layers": 23,
+                "kind": "hybrid"
+              },
+              "ram_mb": 1575,
+              "role": "summary",
+              "vram_mb": 4985,
+              "warnings": [
+                "Qwen3.5 9B (GGUF Q4_K_M) : 23/32 couches sur le GPU, le reste en RAM — plus lent."
+              ]
+            }
+          ],
+          "phase": "post_meeting",
+          "ram_budget_mb": 12288,
+          "vram_budget_mb": 5130
+        }
+      },
+      "recommended": false,
+      "same_as": "balanced",
+      "tier": "quality",
+      "unavailable_reason": "Qualité indisponible : pas assez de mémoire pour les modèles plus grands (5,0 Go de mémoire graphique et 12,0 Go de mémoire vive utilisables).",
+      "warnings": []
+    }
+  ]
+}
