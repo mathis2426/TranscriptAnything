@@ -50,6 +50,10 @@ Budget du live sur GPU 8 Go : environ 1,5 + 3 + 3 = 7,5 Go, ce qui est trop just
 ## 4. Gestionnaire de mémoire (crate `ta-models`)
 - **Budget VRAM** : VRAM libre mesurée moins une marge de sécurité (environ 10 %, au moins 500 Mo pour Windows et l'affichage).
 - **Plan de placement** par modèle : `Gpu`, `Hybrid { gpu_layers }`, `Cpu`, `CpuMmap` (lecture SSD).
+- **Budget RAM** : RAM **totale** moins une réserve système de max(3 Go, 25 %) (8 Go → 5 Go, 16 Go → 12 Go, 32 Go → 24 Go). La RAM libre du moment ne réduit pas le budget : si elle est inférieure au besoin de la configuration (+ 512 Mo), un avertissement « Fermez des applications… » est affiché, sans changer les modèles proposés.
+- **Accélération par moteur** (table `RUNTIME_GPU_BACKENDS`, `ta-models/src/catalog.rs`) : llama.cpp, whisper.cpp et transcribe.cpp → CUDA / Vulkan / Metal ; candle (Kyutai) → CUDA / Metal ; **sherpa-onnx → CPU uniquement** (Nemotron, Parakeet, Qwen3-ASR 0.6B, Silero restent en RAM tant qu'il n'y a pas de build sherpa GPU).
+- **Paliers** : toujours trois entrées (Léger, Équilibré, Qualité). Équilibré est la référence recommandée ; un palier qui reproduit exactement un autre est marqué **indisponible** avec une raison en français (`available`, `same_as`, `unavailable_reason`) : l'interface affiche 1 à 3 choix.
+- **Vieux GPU** : compute capability lue via NVML ; sous 8.0, les modèles bf16 (`requirements.bf16`, ex. Kyutai) sont comptés en f32 (×2) avec un avertissement ; sous 7.5, note « builds CUDA 12.x nécessaires » (CUDA 13 ne gère plus Maxwell/Pascal/Volta).
 - **Priorités** : STT live > LLM de nettoyage > STT passe finale > LLM de résumé.
 - **Chargement et déchargement** selon la phase : live, fin de réunion, inactivité.
 - **Estimation de la mémoire** par modèle depuis le catalogue (`requirements`), puis affinée par mesure réelle au premier chargement.
@@ -99,7 +103,7 @@ Le chiffre exact de chaque PC sera relevé par le test n° 1 du kit (`rapport-ma
 Résultat du calibrage : Léger = Nemotron + Qwen3.5 2B + Qwen3-ASR 0.6B (live) puis Qwen3.5 4B (résumé) ; Équilibré (recommandé) = idem avec Kyutai au live ; **Qualité identique à Équilibré** après dégradations (mémoire insuffisante).
 
 ### 7.2 Problèmes mis en évidence
-Points 2 à 4 : défauts génériques, à corriger au prochain lot. Point 1 : compatibilité vieux GPU, priorité basse.
+✅ Les quatre points sont corrigés (2026-12-09, voir §4). Sur ce PC, le calibrage donne désormais un budget RAM de 5 Go avec l'avertissement « Fermez des applications », Léger et Équilibré distincts, Qualité indisponible.
 
 1. **Pascal (CC 6.1)** :
    - pas de bf16 ni de f16 rapide : Kyutai doit tourner en **f32** (≈ 2× la VRAM estimée, plus de 4 Go) → le planificateur doit connaître la compute capability (NVML `cuda_compute_capability`) et majorer la VRAM des modèles concernés ;
