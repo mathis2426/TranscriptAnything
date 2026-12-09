@@ -1,9 +1,11 @@
 // Minimal i18n: flat dictionaries, French first. `{name}` placeholders.
 
+import { dictationEn, dictationFr } from "./dictation";
 import { modelsEn, modelsFr } from "./models";
 
 const fr = {
   ...modelsFr,
+  ...dictationFr,
   "app.name": "Transcript Anything",
   "app.tagline": "Transcription 100 % locale",
   "app.local": "Tout reste sur cet ordinateur",
@@ -126,7 +128,6 @@ const fr = {
   "liveSession.role.vad": "Détection de la parole",
   "liveSession.role.live_pass1": "Live (passe 1)",
   "liveSession.role.final_pass2": "Final (passe 2)",
-  "liveSession.cleaningRules": "Nettoyage : règles seules (aucun LLM local configuré).",
   "liveSession.lastInjection": "Dernière insertion : {count} caractère(s).",
   "liveSession.empty": "Activez la dictée au raccourci ou cliquez sur « Tester ici », puis parlez.",
   "liveSession.unavailable": "La dictée réelle n'est disponible que dans l'application de bureau.",
@@ -204,6 +205,7 @@ export type Messages = Record<MessageKey, string>;
 
 const en: Messages = {
   ...modelsEn,
+  ...dictationEn,
   "app.name": "Transcript Anything",
   "app.tagline": "100% local transcription",
   "app.local": "Everything stays on this computer",
@@ -324,7 +326,6 @@ const en: Messages = {
   "liveSession.role.vad": "Speech detection",
   "liveSession.role.live_pass1": "Live (pass 1)",
   "liveSession.role.final_pass2": "Final (pass 2)",
-  "liveSession.cleaningRules": "Cleaning: rules only (no local LLM configured).",
   "liveSession.lastInjection": "Last insertion: {count} character(s).",
   "liveSession.empty": "Enable shortcut dictation or click “Test here”, then speak.",
   "liveSession.unavailable": "Real dictation is only available in the desktop app.",

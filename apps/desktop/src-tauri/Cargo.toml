@@ -41,6 +41,9 @@ ta-dictate = { path = "../../../crates/ta-dictate" }
 ta-audio = { path = "../../../crates/ta-audio" }
 ta-asr = { path = "../../../crates/ta-asr" }
 ta-pipeline = { path = "../../../crates/ta-pipeline" }
+# Cleaning LLM (pass 3b): the llama-server sidecar (llama.cpp, MIT, downloaded
+# on demand from the « Modèles » screen) and its loopback-only client.
+ta-llm = { path = "../../../crates/ta-llm" }
 # Model catalog, hardware detection, calibration and verified downloads
 # (workspace crate). Downloads only run when the user clicks « Télécharger ».
 ta-models = { path = "../../../crates/ta-models" }

@@ -7,6 +7,9 @@ export const PREVIEW_EVENT = "dictation://preview";
 /** Emitted by Rust when a shortcut dictation starts (`src-tauri/src/dictation.rs`). */
 export const PRESSED_EVENT = "dictation://pressed";
 
+/** Emitted by Rust when Escape cancels the dictation (nothing is inserted). */
+export const CANCELLED_EVENT = "dictation://cancelled";
+
 /** First preview text of a session (`LISTENING_PREVIEW`, `src-tauri/src/live/session.rs`). */
 export const LISTENING_PREVIEW = "J'écoute…";
 

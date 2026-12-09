@@ -9,14 +9,22 @@
 //!   ready / failed, session starting / listening / finishing, errors);
 //! * `live://job-event` — every `ta_core::job::JobEvent` of the session
 //!   (`segment_updated`, `warning`, `erase_previous_injection`, `failed`);
-//! * `live://injection` — [`InjectionReport`] after each injection.
+//! * `live://injection` — [`InjectionReport`] after each injection;
+//! * `live://level` — [`settings::AudioLevel`] of the microphone, 10 times a
+//!   second while listening.
 //!
 //! The preview window gets `dictation://preview` (see [`crate::overlay`]) for
-//! shortcut sessions. Commands: `live_status`, `live_configure`,
-//! `live_start`, `live_stop`, `live_models`.
+//! shortcut sessions, and `dictation://correction` when the correction mode
+//! changes. Commands: `live_status`, `live_configure`, `live_start`,
+//! `live_stop`, `live_models`, `live_microphones`, `live_set_mic`,
+//! `live_set_correction`.
+//!
+//! The microphone and the correction mode are saved in
+//! `<config>/live-settings.json` ([`settings::LiveSettings`]).
 
 pub mod manager;
 pub mod session;
+pub mod settings;
 
 #[cfg(test)]
 mod tests;
@@ -25,7 +33,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::Serialize;
-use ta_audio::{DeviceSelector, MicSource};
+use ta_audio::MicSource;
 use ta_core::audio::AudioSource;
 use ta_core::job::JobEvent;
 use ta_core::lang::LanguageProfile;
@@ -34,12 +42,20 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::engines::{DiskLoader, ModelPresence};
 use crate::gpu::LiveGpu;
-pub use manager::{LiveDeps, LiveManager, LiveStatus, SourceFactory, StatusOutput};
+pub use manager::{
+    LiveDeps, LiveManager, LiveStatus, OpenedSource, SessionStatus, SourceFactory, StatusOutput,
+};
 pub use session::{InjectionReport, InjectionSink, LiveOutput};
+use settings::{
+    AudioLevel, CorrectionMode, LiveSettings, MicChoice, MicrophoneInfo, open_with_fallback,
+};
 
 pub const STATUS_EVENT: &str = "live://status";
 pub const JOB_EVENT: &str = "live://job-event";
 pub const INJECTION_EVENT: &str = "live://injection";
+pub const LEVEL_EVENT: &str = "live://level";
+/// To the preview window: the correction mode changed (payload: the mode).
+pub const CORRECTION_EVENT: &str = "dictation://correction";
 const MAIN_WINDOW: &str = "main";
 
 /// Managed state.
@@ -72,23 +88,33 @@ impl<R: Runtime> LiveOutput for TauriOutput<R> {
     fn injection(&self, report: &InjectionReport) {
         self.emit(INJECTION_EVENT, report);
     }
+    fn level(&self, level: &AudioLevel) {
+        self.emit(LEVEL_EVENT, level);
+    }
 }
 
 impl<R: Runtime> StatusOutput for TauriOutput<R> {
     fn status(&self, status: &LiveStatus) {
         self.emit(STATUS_EVENT, status);
+        // Escape cancels a dictation injected in another application: it is
+        // a global shortcut only while such a session runs.
+        let injecting = matches!(
+            &status.session,
+            SessionStatus::Starting { inject: true, .. }
+                | SessionStatus::Listening { inject: true, .. }
+        );
+        crate::dictation::want_cancel_shortcut(&self.0, injecting);
     }
 }
 
-/// The default microphone, opened for each session (the OS shows the
-/// microphone as in use only while dictating).
-struct DefaultMic;
+/// The chosen microphone (or the system default), opened for each session:
+/// the OS shows the microphone as in use only while dictating.
+struct SelectedMic;
 
-impl SourceFactory for DefaultMic {
-    fn open(&self) -> Result<Box<dyn AudioSource>, String> {
-        MicSource::new(DeviceSelector::Default)
-            .map(|m| Box::new(m) as Box<dyn AudioSource>)
-            .map_err(|e| format!("Aucun micro utilisable : {e}"))
+impl SourceFactory for SelectedMic {
+    fn open(&self, mic: Option<&MicChoice>) -> Result<OpenedSource, String> {
+        open_with_fallback(mic, |selector| MicSource::new(selector.clone()))
+            .map(|(m, notice)| (Box::new(m) as Box<dyn AudioSource>, notice))
     }
 }
 
@@ -121,7 +147,7 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
             config_dir.clone(),
             Arc::clone(&gpu),
         )),
-        sources: Arc::new(DefaultMic),
+        sources: Arc::new(SelectedMic),
         output: output.clone(),
         status: output,
         injection,
@@ -133,6 +159,11 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
     {
         let status = manager.status();
         manager.configure(status.armed, chosen.profile, status.slider);
+    }
+    let settings = LiveSettings::load(config_dir.as_deref());
+    manager.set_mic(settings.mic);
+    if let Err(e) = manager.set_correction(settings.correction) {
+        eprintln!("live: correction mode: {e}");
     }
     app.manage(LiveState {
         manager,
@@ -159,8 +190,21 @@ pub fn apply_trigger(manager: &LiveManager, trigger: DictationTrigger) -> bool {
     match trigger {
         DictationTrigger::Start => manager.start(true),
         DictationTrigger::Stop => manager.stop(),
+        DictationTrigger::Cancel => manager.cancel(),
     };
     true
+}
+
+/// Saves the microphone and the correction mode of `status`.
+fn save_settings(state: &LiveState, status: &LiveStatus) {
+    let settings = LiveSettings {
+        mic: status.mic.clone(),
+        correction: status.correction,
+        ..LiveSettings::default()
+    };
+    if let Err(e) = settings.save(state.config_dir.as_deref()) {
+        eprintln!("live: cannot save the settings: {e}");
+    }
 }
 
 #[tauri::command]
@@ -208,4 +252,40 @@ pub async fn live_models(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// The input devices (microphones), the system default first.
+#[tauri::command]
+pub async fn live_microphones() -> Result<Vec<MicrophoneInfo>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let devices = ta_audio::list_devices().map_err(|e| e.to_string())?;
+        Ok(settings::microphones(&devices))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Chooses the microphone of the next sessions (`null`: the system
+/// default) and saves the choice.
+#[tauri::command]
+pub fn live_set_mic(state: State<'_, LiveState>, device: Option<MicChoice>) -> LiveStatus {
+    let status = state.manager.set_mic(device);
+    save_settings(&state, &status);
+    status
+}
+
+/// Sets the correction mode (also from the preview window), saves it and
+/// tells the preview window.
+#[tauri::command]
+pub fn live_set_correction<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, LiveState>,
+    mode: CorrectionMode,
+) -> Result<LiveStatus, String> {
+    let status = state.manager.set_correction(mode)?;
+    save_settings(&state, &status);
+    if let Err(e) = app.emit(CORRECTION_EVENT, status.correction) {
+        eprintln!("live: cannot emit {CORRECTION_EVENT}: {e}");
+    }
+    Ok(status)
 }

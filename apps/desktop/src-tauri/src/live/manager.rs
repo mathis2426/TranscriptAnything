@@ -18,11 +18,20 @@ use ta_pipeline::{Cleaner, LlmCleaner, SessionMode};
 use super::session::{
     InjectionSink, LiveOutput, Phase, SessionSpec, dictation_config, run_session,
 };
+use super::settings::{
+    CorrectionMode, MicChoice, ModeCleaner, REWRITE_UNAVAILABLE, SharedCorrection,
+};
 use crate::engines::{EngineLoader, LoadedEngines, ModelPick};
+use crate::llm::CleaningStatus;
 
-/// Opens the audio source of a session (the default microphone in the app).
+/// A source opened for a session, with a French notice when the chosen
+/// microphone was replaced by the default one.
+pub type OpenedSource = (Box<dyn AudioSource>, Option<String>);
+
+/// Opens the audio source of a session: the chosen microphone (`None`: the
+/// system default), or the default one when it is gone.
 pub trait SourceFactory: Send + Sync + 'static {
-    fn open(&self) -> Result<Box<dyn AudioSource>, String>;
+    fn open(&self, mic: Option<&MicChoice>) -> Result<OpenedSource, String>;
 }
 
 /// Receives every status change (`live://status` in the app).
@@ -44,6 +53,8 @@ pub enum EngineStatus {
     },
     Ready {
         models: Vec<ModelPick>,
+        /// Whether the local LLM cleans, or the rules only (and why).
+        cleaning: CleaningStatus,
     },
     Failed {
         error: String,
@@ -85,6 +96,12 @@ pub struct LiveStatus {
     pub start_pending: bool,
     /// Last session error (French), cleared by the next session.
     pub last_error: Option<String>,
+    /// Chosen microphone; `None`: the system default.
+    pub mic: Option<MicChoice>,
+    /// The chosen microphone was missing at the last session start and the
+    /// default one was used (French), until a session opens it again.
+    pub mic_notice: Option<String>,
+    pub correction: CorrectionMode,
 }
 
 enum Slot {
@@ -104,6 +121,8 @@ struct Active {
     inject: bool,
     phase: Option<Phase>,
     stop: CancelToken,
+    /// Escape: stop and inject nothing.
+    cancel: CancelToken,
 }
 
 struct Inner {
@@ -116,6 +135,8 @@ struct Inner {
     pending_start: Option<bool>,
     last_error: Option<String>,
     next_job: u64,
+    mic: Option<MicChoice>,
+    mic_notice: Option<String>,
 }
 
 /// Everything the manager talks to.
@@ -131,6 +152,8 @@ pub struct LiveDeps {
 pub struct LiveManager {
     deps: Arc<LiveDeps>,
     inner: Arc<Mutex<Inner>>,
+    /// Read by the cleaner of the running session at every utterance.
+    correction: SharedCorrection,
 }
 
 fn lock(m: &Mutex<Inner>) -> MutexGuard<'_, Inner> {
@@ -151,11 +174,14 @@ impl LiveManager {
                 pending_start: None,
                 last_error: None,
                 next_job: 1,
+                mic: None,
+                mic_notice: None,
             })),
+            correction: SharedCorrection::new(CorrectionMode::Clean),
         }
     }
 
-    fn snapshot(inner: &Inner) -> LiveStatus {
+    fn snapshot(&self, inner: &Inner) -> LiveStatus {
         let engines = match &inner.slot {
             Slot::Idle => EngineStatus::Idle,
             Slot::Loading {
@@ -174,6 +200,7 @@ impl LiveManager {
                     .as_ref()
                     .map(|m| m.all().into_iter().cloned().collect())
                     .unwrap_or_default(),
+                cleaning: e.cleaning.status.clone(),
             },
             Slot::Failed(error) => EngineStatus::Failed {
                 error: error.clone(),
@@ -198,15 +225,18 @@ impl LiveManager {
             session,
             start_pending: inner.pending_start.is_some(),
             last_error: inner.last_error.clone(),
+            mic: inner.mic.clone(),
+            mic_notice: inner.mic_notice.clone(),
+            correction: self.correction.get(),
         }
     }
 
     pub fn status(&self) -> LiveStatus {
-        Self::snapshot(&lock(&self.inner))
+        self.snapshot(&lock(&self.inner))
     }
 
     fn publish(&self, inner: &Inner) -> LiveStatus {
-        let status = Self::snapshot(inner);
+        let status = self.snapshot(inner);
         self.deps.status.status(&status);
         status
     }
@@ -254,6 +284,39 @@ impl LiveManager {
                     self.ensure_loading(&mut inner);
                 }
             }
+        }
+        self.publish(&inner)
+    }
+
+    /// Chooses the microphone of the next sessions (`None`: the system
+    /// default).
+    pub fn set_mic(&self, mic: Option<MicChoice>) -> LiveStatus {
+        let mut inner = lock(&self.inner);
+        if inner.mic != mic {
+            inner.mic = mic;
+            inner.mic_notice = None;
+        }
+        self.publish(&inner)
+    }
+
+    /// Sets the correction mode, applied from the next utterance (also in
+    /// the running dictation). « Reformulé » is refused (not available).
+    pub fn set_correction(&self, mode: CorrectionMode) -> Result<LiveStatus, String> {
+        if !mode.available() {
+            return Err(REWRITE_UNAVAILABLE.into());
+        }
+        self.correction.set(mode);
+        Ok(self.publish(&lock(&self.inner)))
+    }
+
+    /// Escape: stops the session and injects nothing of it (text already
+    /// injected sentence by sentence stays). Also cancels a pending start.
+    pub fn cancel(&self) -> LiveStatus {
+        let mut inner = lock(&self.inner);
+        inner.pending_start = None;
+        if let Some(a) = &inner.session {
+            a.cancel.cancel();
+            a.stop.cancel();
         }
         self.publish(&inner)
     }
@@ -348,11 +411,13 @@ impl LiveManager {
         let job_id = format!("live-{}", inner.next_job);
         inner.next_job += 1;
         let stop = CancelToken::new();
+        let cancel = CancelToken::new();
         inner.session = Some(Active {
             job_id: job_id.clone(),
             inject,
             phase: None,
             stop: stop.clone(),
+            cancel: cancel.clone(),
         });
         inner.last_error = None;
         let config = dictation_config(&job_id, &inner.profile, inner.slider);
@@ -360,7 +425,8 @@ impl LiveManager {
         std::thread::Builder::new()
             .name("ta-live-session".into())
             .spawn(move || {
-                let outcome = this.session_body(&job_id, config, &engines, inject, &stop);
+                let outcome =
+                    this.session_body(&job_id, config, &engines, inject, (&stop, &cancel));
                 let mut inner = lock(&this.inner);
                 if inner.session.as_ref().is_some_and(|a| a.job_id == job_id) {
                     inner.session = None;
@@ -379,16 +445,27 @@ impl LiveManager {
         config: ta_pipeline::LiveConfig,
         engines: &LoadedEngines,
         inject: bool,
-        stop: &CancelToken,
+        (stop, cancel): (&CancelToken, &CancelToken),
     ) -> Result<(), String> {
-        let cleaner: Arc<dyn Cleaner> = Arc::new(LlmCleaner::new(
-            // No local LLM configured yet: rules only (fillers, repetitions,
-            // self-repairs, "efface ça"). An `LlmClient` plugs in here later.
-            None,
-            SessionMode::Dictation.clean_mode(),
+        // Rules (fillers, stutters, "efface ça"), then the local LLM when it
+        // runs (self-repairs); « Brut » keeps the verbatim.
+        let cleaner: Arc<dyn Cleaner> = Arc::new(ModeCleaner::new(
+            self.correction.clone(),
+            LlmCleaner::new(
+                engines.cleaning.llm.clone(),
+                SessionMode::Dictation.clean_mode(),
+            ),
         ));
         let live_engines = engines.session_engines(config.vad_config(), cleaner)?;
-        let source = self.deps.sources.open()?;
+        let mic = lock(&self.inner).mic.clone();
+        let (source, notice) = self.deps.sources.open(mic.as_ref())?;
+        {
+            let mut inner = lock(&self.inner);
+            if inner.mic_notice != notice {
+                inner.mic_notice = notice;
+                self.publish(&inner);
+            }
+        }
         let set_phase = |phase: Phase| {
             let mut inner = lock(&self.inner);
             if let Some(a) = inner.session.as_mut().filter(|a| a.job_id == job_id) {
@@ -406,7 +483,7 @@ impl LiveManager {
             source,
             Arc::clone(&self.deps.output),
             self.deps.injection.clone(),
-            stop,
+            (stop, cancel),
             &set_phase,
         );
         outcome.error.map_or(Ok(()), Err)

@@ -7,8 +7,12 @@
 //!                         └────► DictationEvents ──► injection thread
 //! injection thread: InjectionMachine + injector (clipboard paste / typing)
 //! session thread:   starts the source, waits for the stop request, stops the
-//!                   source, flushes the pipeline, then sends `End`
+//!                   source, flushes the pipeline, then sends `End` (`Cancel`
+//!                   after Escape: nothing more is injected)
 //! ```
+//!
+//! The audio sink also measures the input level ([`LevelMeter`], every
+//! 100 ms of audio) for the meter of the Dictation screen.
 //!
 //! Nothing here blocks the audio thread: the source only pushes into the
 //! pipeline's unbounded channel, and injection (which sleeps while the target
@@ -27,6 +31,11 @@ use ta_core::transcript::{Segment, SegmentState};
 use ta_dictate::{DictationEvent, InjectionAction, InjectionPolicy, MachineConfig};
 use ta_pipeline::{EventStream, LiveConfig, LiveEngines, LivePipeline, Scheduling, SystemClock};
 
+use super::settings::{AudioLevel, LevelMeter};
+
+/// Period of the input level reports.
+const LEVEL_EVERY: Duration = Duration::from_millis(100);
+
 /// Where a session reports (Tauri events in the app, recorders in tests).
 pub trait LiveOutput: Send + Sync + 'static {
     /// Every pipeline event, in order (segment revisions, warnings, erase
@@ -36,6 +45,9 @@ pub trait LiveOutput: Send + Sync + 'static {
     fn preview(&self, text: Option<String>);
     /// Injection performed (or failed) in the focused application.
     fn injection(&self, report: &InjectionReport);
+    /// Input level of the microphone, while listening. Called from the
+    /// audio thread: must return quickly.
+    fn level(&self, _level: &AudioLevel) {}
 }
 
 /// Runs dictation events through the injection machine and the injector.
@@ -154,12 +166,14 @@ impl InjectionWorker {
     }
 }
 
-/// Forwards pipeline events until the stream is closed and drained.
+/// Forwards pipeline events until the stream is closed and drained. After
+/// `cancel` (Escape) nothing more goes to the injector or the preview.
 fn forward(
     events: EventStream,
     output: Arc<dyn LiveOutput>,
     injector: Option<(Sender<InjectMsg>, MachineConfig)>,
     preview: bool,
+    cancel: CancelToken,
 ) {
     let mut view = std::collections::BTreeMap::<u64, Segment>::new();
     let mut shown = String::new();
@@ -171,6 +185,9 @@ fn forward(
             continue;
         };
         output.job_event(&event);
+        if cancel.is_cancelled() {
+            continue;
+        }
         if let Some((tx, config)) = &injector {
             let d = dictation_events(&event, config);
             if !d.is_empty() {
@@ -219,13 +236,14 @@ pub struct SessionOutcome {
 
 /// Runs a whole session on the calling thread (the session thread): starts
 /// `source`, waits until `stop` is cancelled, then flushes everything.
+/// `cancel` (Escape, set with `stop`) drops the text instead of injecting it.
 pub fn run_session(
     spec: SessionSpec,
     engines: LiveEngines,
     mut source: Box<dyn AudioSource>,
     output: Arc<dyn LiveOutput>,
     sink: Option<Arc<dyn InjectionSink>>,
-    stop: &CancelToken,
+    (stop, cancel): (&CancelToken, &CancelToken),
     on_phase: &dyn Fn(Phase),
 ) -> SessionOutcome {
     let job_id = spec.config.job_id.clone();
@@ -246,16 +264,28 @@ pub fn run_session(
         let output = Arc::clone(&output);
         let inj = injector.as_ref().map(|(w, c)| (w.tx.clone(), *c));
         let preview = spec.preview;
+        let cancel = cancel.clone();
         std::thread::Builder::new()
             .name("ta-live-events".into())
-            .spawn(move || forward(events, output, inj, preview))
+            .spawn(move || forward(events, output, inj, preview, cancel))
             .expect("spawn event forwarder")
     };
     if spec.preview {
         output.preview(Some(LISTENING_PREVIEW.into()));
     }
 
-    let error = match source.start(pipeline.audio_sink().into_chunk_sink()) {
+    let audio_sink = {
+        let mut sink = pipeline.audio_sink().into_chunk_sink();
+        let output = Arc::clone(&output);
+        let mut meter = LevelMeter::new(LEVEL_EVERY);
+        Box::new(move |chunk: ta_core::audio::AudioChunk| {
+            if let Some(level) = meter.push(&chunk.samples, chunk.sample_rate) {
+                output.level(&level);
+            }
+            sink(chunk);
+        }) as ta_core::audio::ChunkSink
+    };
+    let error = match source.start(audio_sink) {
         Ok(()) => {
             on_phase(Phase::Listening);
             while !stop.is_cancelled() {
@@ -282,18 +312,21 @@ pub fn run_session(
             Some(message)
         }
     };
+    if cancel.is_cancelled() && spec.preview {
+        output.preview(None);
+    }
     on_phase(Phase::Finishing);
     let report = pipeline.finish();
     let _ = forwarder.join();
     if let Some((worker, _)) = injector {
-        worker.send(vec![if error.is_some() {
+        worker.send(vec![if error.is_some() || cancel.is_cancelled() {
             DictationEvent::Cancel
         } else {
             DictationEvent::End
         }]);
         worker.finish();
     }
-    if spec.preview {
+    if spec.preview && !cancel.is_cancelled() {
         output.preview(None);
     }
     SessionOutcome {

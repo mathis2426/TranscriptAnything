@@ -4,18 +4,25 @@
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import type { LanguageProfile } from "@/types/core";
 import {
+  type AudioLevel,
+  type CorrectionMode,
   INJECTION_EVENT,
   JOB_EVENT,
+  LEVEL_EVENT,
   type LiveSessionState,
   type LiveStatus,
+  type MicChoice,
+  type MicrophoneInfo,
   type ModelPresence,
   STATUS_EVENT,
   emptyLiveSession,
+  isAudioLevel,
   isInjectionReport,
   isLiveStatus,
+  isMicrophoneInfo,
   isModelPresence,
   liveSessionReducer,
   parseJobEvent,
@@ -31,10 +38,19 @@ export interface LiveSessionApi {
   stop(): Promise<void>;
   clear(): void;
   models(profile: LanguageProfile): Promise<ModelPresence[]>;
+  /** Input devices, the system default first. */
+  microphones(): Promise<MicrophoneInfo[]>;
+  /** `null`: the system default microphone. Saved. */
+  setMic(mic: MicChoice | null): Promise<void>;
+  /** Saved; applies from the next sentence. */
+  setCorrection(mode: CorrectionMode): Promise<void>;
+  /** Microphone level while listening, `null` otherwise. */
+  level: AudioLevel | null;
 }
 
 export function useLiveSession(onError: (message: string) => void): LiveSessionApi {
   const [state, dispatch] = useReducer(liveSessionReducer, emptyLiveSession);
+  const [level, setLevel] = useState<AudioLevel | null>(null);
   const available = isTauri();
 
   useEffect(() => {
@@ -55,6 +71,11 @@ export function useLiveSession(onError: (message: string) => void): LiveSessionA
       }),
     );
     keep(
+      listen(LEVEL_EVENT, (e) => {
+        if (isAudioLevel(e.payload)) setLevel(e.payload);
+      }),
+    );
+    keep(
       listen(INJECTION_EVENT, (e) => {
         if (isInjectionReport(e.payload)) dispatch({ type: "injection", report: e.payload });
       }),
@@ -70,6 +91,12 @@ export function useLiveSession(onError: (message: string) => void): LiveSessionA
     };
     // `onError` is only used for reporting; re-subscribing on its change is useless.
   }, [available]);
+
+  // The meter only shows while listening.
+  const listening = state.status?.session.state === "listening";
+  useEffect(() => {
+    if (!listening) setLevel(null);
+  }, [listening]);
 
   const command = useCallback(
     async (name: string, args?: Record<string, unknown>) => {
@@ -96,5 +123,13 @@ export function useLiveSession(onError: (message: string) => void): LiveSessionA
       const list = await invoke<unknown>("live_models", { profile });
       return Array.isArray(list) ? list.filter(isModelPresence) : [];
     },
+    microphones: async () => {
+      if (!available) return [];
+      const list = await invoke<unknown>("live_microphones");
+      return Array.isArray(list) ? list.filter(isMicrophoneInfo) : [];
+    },
+    setMic: (mic) => command("live_set_mic", { device: mic }),
+    setCorrection: (mode) => command("live_set_correction", { mode }),
+    level: listening ? level : null,
   };
 }

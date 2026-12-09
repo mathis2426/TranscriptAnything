@@ -12,6 +12,12 @@
 //! live pass 1 of the mixed profile in the GPU build of the app, on an NVIDIA
 //! GPU that passes [`crate::gpu`]'s checks. Otherwise Nemotron (CPU) stands in
 //! for it and [`ModelPick::reason`] says why.
+//!
+//! The cleaning LLM (pass 3b) is optional: the `cleaning` model of the
+//! chosen configuration, run by llama-server ([`crate::llm`]) with the
+//! placement of the calibration. When it or the llama.cpp runtime is not
+//! downloaded, or does not start, the dictation keeps the rules only and
+//! [`crate::llm::CleaningStatus`] says why.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -28,6 +34,7 @@ use ta_pipeline::{Cleaner, LiveEngines};
 
 use crate::gpu::{self, GpuLive, LiveGpu};
 use crate::lab::{ChosenConfiguration, MODEL_CONFIG_FILE};
+use crate::llm::{CleaningEngine, CleaningLaunch, CleaningStatus};
 
 /// Role of a model in the live pipeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -36,6 +43,10 @@ pub enum ModelRole {
     Vad,
     LivePass1,
     FinalPass2,
+    /// Optional cleaning LLM (GGUF).
+    Cleaning,
+    /// Optional llama-server runtime of the cleaning LLM.
+    LlmRuntime,
 }
 
 impl ModelRole {
@@ -45,6 +56,7 @@ impl ModelRole {
             ModelRole::Vad => Role::Vad,
             ModelRole::LivePass1 => Role::LivePass1,
             ModelRole::FinalPass2 => Role::FinalPass2,
+            ModelRole::Cleaning | ModelRole::LlmRuntime => Role::Cleaning,
         }
     }
 
@@ -55,6 +67,8 @@ impl ModelRole {
             ModelRole::Vad => None,
             ModelRole::LivePass1 => Some("live_stt"),
             ModelRole::FinalPass2 => Some("final_stt"),
+            ModelRole::Cleaning => Some("cleaning"),
+            ModelRole::LlmRuntime => None,
         }
     }
 
@@ -64,6 +78,7 @@ impl ModelRole {
             ModelRole::Vad => spec.vad,
             ModelRole::LivePass1 => spec.streaming,
             ModelRole::FinalPass2 => spec.batch,
+            ModelRole::Cleaning | ModelRole::LlmRuntime => false,
         }
     }
 
@@ -128,17 +143,70 @@ impl ModelPick {
     }
 }
 
-/// The three models of a live session.
+/// The optional cleaning LLM of a live session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CleaningPick {
+    pub model: ModelPick,
+    /// Placement planned by the calibration (CPU without a plan); `Err`:
+    /// the calibration says it does not fit (French reason).
+    pub placement: Result<LaunchPlacement, String>,
+    /// The model and the llama.cpp runtime are on disk. Filled by the
+    /// loader: engines loaded without them are reloaded once they appear.
+    pub on_disk: bool,
+}
+
+/// The three models of a live session, plus the optional cleaning LLM.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveModels {
     pub vad: ModelPick,
     pub streaming: ModelPick,
     pub batch: ModelPick,
+    pub cleaning: Option<CleaningPick>,
 }
 
 impl LiveModels {
+    /// The required models (speech).
     pub fn all(&self) -> [&ModelPick; 3] {
         [&self.vad, &self.streaming, &self.batch]
+    }
+}
+
+/// Cleaning model `entry` with `placement`.
+fn cleaning_pick(entry: &ModelEntry, placement: Result<LaunchPlacement, String>) -> CleaningPick {
+    let variant = crate::llm::runtime_variant();
+    let on_gpu = placement.as_ref().ok().filter(|p| {
+        variant.is_some_and(ta_llm::runtime::RuntimeVariant::has_gpu_backend)
+            && matches!(p.placement, Placement::Gpu | Placement::Hybrid { .. })
+    });
+    CleaningPick {
+        model: ModelPick {
+            role: ModelRole::Cleaning,
+            model_id: entry.id.clone(),
+            name: entry.name.clone(),
+            replaces: None,
+            reason: None,
+            // Shown as « Sur la carte graphique (…) ».
+            gpu: on_gpu.map(|p| match p.placement {
+                Placement::Hybrid { gpu_layers } => {
+                    format!("{gpu_layers} couches, le reste en mémoire vive")
+                }
+                _ => "toutes les couches".into(),
+            }),
+        },
+        placement,
+        on_disk: false,
+    }
+}
+
+/// The ModelPick of the llama.cpp runtime.
+fn runtime_pick(entry: &ModelEntry) -> ModelPick {
+    ModelPick {
+        role: ModelRole::LlmRuntime,
+        model_id: entry.id.clone(),
+        name: entry.name.clone(),
+        replaces: None,
+        reason: None,
+        gpu: None,
     }
 }
 
@@ -199,6 +267,9 @@ pub fn pick_models(profile: &LanguageProfile, gpu: &GpuLive) -> Result<LiveModel
         vad: pick(ModelRole::Vad)?,
         streaming: pick(ModelRole::LivePass1)?,
         batch: pick(ModelRole::FinalPass2)?,
+        // Without a calibration: the smallest cleaning model, on the CPU.
+        cleaning: crate::llm::default_cleaning_model(catalog, profile)
+            .map(|e| cleaning_pick(e, Ok(LaunchPlacement::default()))),
     })
 }
 
@@ -210,8 +281,8 @@ pub fn pick_models(profile: &LanguageProfile, gpu: &GpuLive) -> Result<LiveModel
 /// used when this build can load them; otherwise the catalog default of the
 /// role is used and [`ModelPick::replaces`] names the chosen model, so the
 /// UI can say so (with [`ModelPick::reason`] when the GPU is the cause).
-/// The VAD is always the catalog default. The `cleaning` model is not used
-/// yet: the live cleaner runs its rules only.
+/// The VAD is always the catalog default. The `cleaning` model is used with
+/// the live-phase placement of the calibration when it is a llama.cpp model.
 pub fn plan_models(
     profile: &LanguageProfile,
     chosen: Option<&ChosenConfiguration>,
@@ -256,10 +327,23 @@ pub fn plan_models(
             }
         }
     };
+    let cleaning = chosen
+        .models
+        .iter()
+        .find(|m| m.role == "cleaning")
+        .and_then(|m| catalog.get(&m.model_id))
+        .filter(|e| e.runtime == Some(Runtime::LlamaCpp))
+        .map(|entry| {
+            let placement = crate::llm::planned_placement(&chosen.configuration, &entry.id)
+                .map(Option::unwrap_or_default);
+            cleaning_pick(entry, placement)
+        })
+        .or(defaults.cleaning);
     Ok(LiveModels {
         vad: defaults.vad,
         streaming: apply(defaults.streaming),
         batch: apply(defaults.batch),
+        cleaning,
     })
 }
 
@@ -345,6 +429,9 @@ pub struct ModelPresence {
     pub path: String,
     /// French explanation when the model cannot be used.
     pub problem: Option<String>,
+    /// Not required to dictate (cleaning LLM and its runtime): without it the
+    /// cleaning keeps the rules only.
+    pub optional: bool,
 }
 
 /// Which models `profile` needs (see [`plan_models`]) and whether they are
@@ -356,28 +443,50 @@ pub fn presence(
     gpu: &GpuLive,
 ) -> Result<Vec<ModelPresence>, String> {
     let models = plan_models(profile, chosen, gpu)?;
-    Ok(models
+    let row = |pick: &ModelPick, found: Result<PathBuf, String>, optional: bool| {
+        let expected = root.map(|r| r.join(&pick.model_id));
+        ModelPresence {
+            pick: pick.clone(),
+            present: found.is_ok(),
+            path: found
+                .as_ref()
+                .ok()
+                .or(expected.as_ref())
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
+            problem: found.err(),
+            optional,
+        }
+    };
+    let mut rows: Vec<ModelPresence> = models
         .all()
         .into_iter()
         .map(|pick| {
-            let expected = root.map(|r| r.join(&pick.model_id));
             let found = match root {
                 Some(r) => locate(r, pick),
                 None => Err(no_root_message()),
             };
-            ModelPresence {
-                pick: pick.clone(),
-                present: found.is_ok(),
-                path: found
-                    .as_ref()
-                    .ok()
-                    .or(expected.as_ref())
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_default(),
-                problem: found.err(),
-            }
+            row(pick, found, false)
         })
-        .collect())
+        .collect();
+    if let Some(cleaning) = &models.cleaning {
+        let catalog = catalog()?;
+        if let Some(entry) = catalog.get(&cleaning.model.model_id) {
+            let found = match root {
+                Some(r) => crate::llm::locate_gguf(r, entry),
+                None => Err(no_root_message()),
+            };
+            rows.push(row(&cleaning.model, found, true));
+        }
+        if let Some(entry) = crate::llm::runtime_entry() {
+            let found = match root {
+                Some(r) => crate::llm::locate_runtime(r, entry),
+                None => Err(no_root_message()),
+            };
+            rows.push(row(&runtime_pick(entry), found, true));
+        }
+    }
+    Ok(rows)
 }
 
 fn no_root_message() -> String {
@@ -398,6 +507,8 @@ pub struct LoadedEngines {
     streaming: Arc<Mutex<Box<dyn StreamingAsr>>>,
     batch: Arc<dyn AsrEngine>,
     vad: VadFactory,
+    /// Cleaning LLM (llama-server stops when the engines are dropped).
+    pub cleaning: CleaningEngine,
 }
 
 impl LoadedEngines {
@@ -412,7 +523,17 @@ impl LoadedEngines {
             streaming: Arc::new(Mutex::new(streaming)),
             batch,
             vad,
+            cleaning: CleaningEngine::rules_only(CleaningStatus::rules(
+                "aucun modèle d'IA locale n'est chargé",
+                false,
+            )),
         }
+    }
+
+    /// Sets the cleaning LLM.
+    pub fn with_cleaning(mut self, cleaning: CleaningEngine) -> Self {
+        self.cleaning = cleaning;
+        self
     }
 
     /// Engines for one session: the shared streaming engine (reset), a new
@@ -540,13 +661,22 @@ impl DiskLoader {
         read_chosen(self.config_dir.as_deref())
     }
 
+    /// [`plan_models`] with [`CleaningPick::on_disk`] filled.
+    fn plan_on_disk(&self, profile: &LanguageProfile, gpu: &GpuLive) -> Result<LiveModels, String> {
+        let mut models = plan_models(profile, self.chosen().as_ref(), gpu)?;
+        if let (Some(cleaning), Some(root)) = (models.cleaning.as_mut(), self.root.as_deref()) {
+            cleaning.on_disk = cleaning_files(root, cleaning).is_ok();
+        }
+        Ok(models)
+    }
+
     fn load_with(
         &self,
         profile: &LanguageProfile,
         gpu: &GpuLive,
         progress: &dyn Fn(LoadProgress),
     ) -> Result<LoadedEngines, LoadFailure> {
-        let models = plan_models(profile, self.chosen().as_ref(), gpu)?;
+        let models = self.plan_on_disk(profile, gpu)?;
         let root = self.root.as_deref().ok_or_else(no_root_message)?;
         // Every missing model is reported at once.
         let located: Vec<Result<PathBuf, String>> =
@@ -562,7 +692,11 @@ impl DiskLoader {
             ..EngineRequest::new(pick.model_id.clone(), dir)
         };
         let reg = EngineRegistry;
-        let total = 3;
+        let llm_step = models
+            .cleaning
+            .as_ref()
+            .is_some_and(|c| c.on_disk && c.placement.is_ok());
+        let total = if llm_step { 4 } else { 3 };
 
         progress(LoadProgress {
             step: 1,
@@ -615,13 +749,69 @@ impl DiskLoader {
             reg.create_batch(&request(&models.batch, &dirs[2]))
                 .map_err(|e| french_engine_error(&models.batch.name, &e))?,
         );
-        Ok(LoadedEngines::new(Some(models), streaming, batch, vad))
+        if llm_step && let Some(c) = &models.cleaning {
+            progress(LoadProgress {
+                step: 4,
+                total,
+                name: format!("{} (nettoyage)", c.model.name),
+            });
+        }
+        let cleaning = load_cleaning(root, models.cleaning.as_ref());
+        Ok(LoadedEngines::new(Some(models), streaming, batch, vad).with_cleaning(cleaning))
     }
+}
+
+/// The files of the cleaning LLM: llama-server and the GGUF model.
+fn cleaning_files(root: &Path, cleaning: &CleaningPick) -> Result<(PathBuf, PathBuf), String> {
+    let catalog = catalog()?;
+    let entry = catalog
+        .get(&cleaning.model.model_id)
+        .ok_or_else(|| format!("Modèle inconnu : {}", cleaning.model.model_id))?;
+    let model = crate::llm::locate_gguf(root, entry);
+    let server = crate::llm::runtime_entry()
+        .ok_or_else(|| "aucun moteur llama.cpp n'est publié pour ce système".to_owned())
+        .and_then(|runtime| crate::llm::locate_runtime(root, runtime));
+    match (server, model) {
+        (Ok(server), Ok(model)) => Ok((server, model)),
+        (server, model) => Err([server.err(), model.err()]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ")),
+    }
+}
+
+/// Starts the cleaning LLM, or says why the rules alone will clean. Never
+/// fails the load: the dictation works without it.
+fn load_cleaning(root: &Path, cleaning: Option<&CleaningPick>) -> CleaningEngine {
+    let Some(cleaning) = cleaning else {
+        return CleaningEngine::rules_only(CleaningStatus::rules(
+            "aucun modèle de nettoyage au catalogue pour cette langue",
+            false,
+        ));
+    };
+    let placement = match &cleaning.placement {
+        Ok(p) => *p,
+        Err(reason) => return CleaningEngine::rules_only(CleaningStatus::rules(reason, false)),
+    };
+    let (server, model) = match cleaning_files(root, cleaning) {
+        Ok(files) => files,
+        Err(reason) => return CleaningEngine::rules_only(CleaningStatus::rules(reason, true)),
+    };
+    let launch = CleaningLaunch {
+        server,
+        model,
+        model_name: cleaning.model.name.clone(),
+        placement,
+        variant: crate::llm::runtime_variant(),
+    };
+    crate::llm::start_cleaning(&launch)
+        .unwrap_or_else(|reason| CleaningEngine::rules_only(CleaningStatus::rules(reason, false)))
 }
 
 impl EngineLoader for DiskLoader {
     fn plan(&self, profile: &LanguageProfile) -> Option<LiveModels> {
-        plan_models(profile, self.chosen().as_ref(), &self.gpu.status()).ok()
+        self.plan_on_disk(profile, &self.gpu.status()).ok()
     }
 
     fn load(

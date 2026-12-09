@@ -197,6 +197,12 @@ fn join_error(e: impl std::fmt::Display) -> ModelError {
 }
 
 fn entry(id: &str) -> Result<&'static ModelEntry, ModelError> {
+    // The local AI engine (llama.cpp) is downloaded like a model.
+    if id == crate::llm::RUNTIME_ID
+        && let Some(runtime) = crate::llm::runtime_entry()
+    {
+        return Ok(runtime);
+    }
     catalog()?
         .get(id)
         .filter(|m| m.status != ModelStatus::Rejected)
@@ -390,7 +396,8 @@ fn row(entry: &ModelEntry, store: &ModelStore, jobs: &ModelJobs) -> ModelRow {
     }
 }
 
-/// Every non-rejected catalog model with its local state.
+/// Every non-rejected catalog model with its local state, then the local AI
+/// engine (llama.cpp, id [`crate::llm::RUNTIME_ID`]) of this platform.
 pub fn overview(catalog: &Catalog, dir: &ModelsDir, jobs: &ModelJobs) -> ModelsOverview {
     let store = ModelStore::new(&dir.path);
     ModelsOverview {
@@ -400,6 +407,7 @@ pub fn overview(catalog: &Catalog, dir: &ModelsDir, jobs: &ModelJobs) -> ModelsO
             .models
             .iter()
             .filter(|m| m.status != ModelStatus::Rejected)
+            .chain(crate::llm::runtime_entry())
             .map(|m| row(m, &store, jobs))
             .collect(),
     }

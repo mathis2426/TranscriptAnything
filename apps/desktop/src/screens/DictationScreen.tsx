@@ -7,7 +7,7 @@ import { LiveSessionPanel, type ShortcutInfo } from "@/components/LiveSessionPan
 import { LiveTranscript } from "@/components/LiveTranscript";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { ModelPresence } from "@/lib/liveSession";
+import type { MicrophoneInfo, ModelPresence } from "@/lib/liveSession";
 import { emptyLiveState, liveReducer, orderedSegments } from "@/lib/liveStore";
 import { useT } from "@/lib/preferences";
 import { type Playback, parseScenario, playScenario } from "@/lib/simulator";
@@ -121,6 +121,22 @@ export function DictationScreen() {
     };
   }, [mode, profile, enginesState, live.available]);
 
+  // Input devices: listed when the screen opens and on demand (a headset
+  // plugged in meanwhile).
+  const [microphones, setMicrophones] = useState<MicrophoneInfo[] | null>(null);
+  const { microphones: listMicrophones } = live;
+  const refreshMicrophones = useCallback(() => {
+    listMicrophones()
+      .then(setMicrophones)
+      .catch((e: unknown) => {
+        setMicrophones([]);
+        onError(String(e));
+      });
+  }, [live.available]);
+  useEffect(() => {
+    if (mode === "mic" && live.available) refreshMicrophones();
+  }, [mode, live.available]);
+
   useEffect(() => {
     if (!live.available) return;
     invoke<unknown>("dictation_shortcut")
@@ -206,9 +222,14 @@ export function DictationScreen() {
               available={live.available}
               shortcut={shortcut}
               models={models}
+              microphones={microphones}
+              level={live.level}
               onArm={(v) => void live.configure(v, profile, slider)}
               onStart={() => void live.start()}
               onStop={() => void live.stop()}
+              onMicChange={(mic) => void live.setMic(mic)}
+              onRefreshMicrophones={refreshMicrophones}
+              onCorrectionChange={(m) => void live.setCorrection(m)}
               onOpenModels={() => {
                 window.location.hash = "models";
               }}

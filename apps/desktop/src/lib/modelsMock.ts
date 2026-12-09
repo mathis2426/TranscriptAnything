@@ -146,10 +146,12 @@ export function createMockApi(): ModelsApi {
     async openUrl(url: string) {
       window.open(url, "_blank", "noopener");
     },
-    // Mirrors `engines::presence`: VAD always, Nemotron instead of Kyutai.
+    // Mirrors `engines::presence`: VAD always, Nemotron instead of Kyutai,
+    // the local AI engine (llama.cpp) with a cleaning model.
     async liveModelIds() {
       const ids = ["silero-vad-v6"];
       if (chosen?.models.some((m) => m.model_id.startsWith("kyutai-"))) ids.push("nemotron-3.5-asr-streaming-0.6b");
+      if (chosen?.models.some((m) => m.role === "cleaning")) ids.push("llama-server");
       return ids;
     },
   };

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-live-set-correction"
+description = "Enables the live_set_correction command without any pre-configured scope."
+commands.allow = ["live_set_correction"]
+
+[[permission]]
+identifier = "deny-live-set-correction"
+description = "Denies the live_set_correction command without any pre-configured scope."
+commands.deny = ["live_set_correction"]

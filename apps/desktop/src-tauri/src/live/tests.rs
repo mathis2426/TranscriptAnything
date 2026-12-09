@@ -1,6 +1,8 @@
 //! Live session tests: fake engines and sources for the state machine
-//! (start/stop, shortcut, pending start, erase → Backspace, warnings), and an
-//! end-to-end run on real models (ignored unless `TA_MODELS_DIR` holds them).
+//! (start/stop, shortcut, pending start, erase → Backspace, Escape, warnings,
+//! microphone fallback, cleaning with a scripted LLM and the correction
+//! modes), and an end-to-end run on real models (ignored unless
+//! `TA_MODELS_DIR` holds them).
 
 use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -11,6 +13,7 @@ use std::time::{Duration, Instant};
 use ta_core::audio::{AudioChunk, AudioSource, ChunkSink, SourceInfo, Track};
 use ta_core::job::{JobEvent, JobWarning};
 use ta_core::lang::LanguageProfile;
+use ta_core::llm::LlmClient;
 use ta_core::testing::EnergyVad;
 use ta_core::vad::Vad;
 use ta_dictate::{
@@ -18,12 +21,14 @@ use ta_dictate::{
     MachineConfig, RecordingInjector, ShortcutMode, ShortcutTracker,
 };
 use ta_pipeline::TranscriptView;
-use ta_pipeline::sim::Scenario;
+use ta_pipeline::sim::{Scenario, SimSelfRepairLlm};
 
 use super::manager::{EngineStatus, SessionStatus};
 use super::session::dictation_events;
+use super::settings::{AudioLevel, CorrectionMode};
 use super::*;
 use crate::engines::{EngineLoader, LiveModels, LoadProgress, LoadedEngines, VadFactory};
+use crate::llm::{CleaningEngine, CleaningStatus};
 
 // ------------------------------------------------------------------ fakes
 
@@ -33,6 +38,7 @@ struct Recorder {
     previews: Mutex<Vec<Option<String>>>,
     injections: Mutex<Vec<InjectionReport>>,
     statuses: Mutex<Vec<LiveStatus>>,
+    levels: Mutex<Vec<AudioLevel>>,
 }
 
 impl LiveOutput for Recorder {
@@ -44,6 +50,9 @@ impl LiveOutput for Recorder {
     }
     fn injection(&self, report: &InjectionReport) {
         self.injections.lock().unwrap().push(report.clone());
+    }
+    fn level(&self, level: &AudioLevel) {
+        self.levels.lock().unwrap().push(*level);
     }
 }
 
@@ -96,6 +105,8 @@ struct SimLoader {
     loads: Mutex<u32>,
     /// Models the loader would load now (`EngineLoader::plan`).
     plan: Mutex<Option<LiveModels>>,
+    /// Scripted cleaning LLM (`None`: rules only).
+    llm: Option<Arc<dyn LlmClient>>,
 }
 
 impl SimLoader {
@@ -106,7 +117,13 @@ impl SimLoader {
             fail: None,
             loads: Mutex::new(0),
             plan: Mutex::new(None),
+            llm: None,
         }
+    }
+
+    fn with_llm(mut self, llm: Arc<dyn LlmClient>) -> Self {
+        self.llm = Some(llm);
+        self
     }
 }
 
@@ -134,12 +151,22 @@ impl EngineLoader for SimLoader {
         }
         let vad: VadFactory =
             Arc::new(|config| Ok(Box::new(EnergyVad::new(config)) as Box<dyn Vad>));
-        Ok(LoadedEngines::new(
+        let engines = LoadedEngines::new(
             self.plan.lock().unwrap().clone(),
             Box::new(self.scenario.streaming_asr()),
             Arc::new(self.scenario.batch_asr()),
             vad,
-        ))
+        );
+        Ok(match &self.llm {
+            Some(llm) => engines.with_cleaning(CleaningEngine::with_client(
+                Arc::clone(llm),
+                CleaningStatus::Llm {
+                    model: "sim".into(),
+                    placement: "processeur".into(),
+                },
+            )),
+            None => engines,
+        })
     }
 }
 
@@ -174,22 +201,28 @@ impl AudioSource for ChunkSource {
     }
 }
 
-/// One queued chunk list per session; `Err` when the queue is empty.
+/// One queued chunk list per session; `Err` when the queue is empty. The
+/// default device and [`USB_MIC`] exist, any other chosen device is gone.
 #[derive(Default)]
 struct Sources(Mutex<VecDeque<Vec<AudioChunk>>>);
 
+const USB_MIC: &str = "wasapi:usb-mic";
+
 impl SourceFactory for Sources {
-    fn open(&self) -> Result<Box<dyn AudioSource>, String> {
-        let chunks = self
-            .0
-            .lock()
-            .unwrap()
-            .pop_front()
-            .ok_or("Aucun micro utilisable : test")?;
-        Ok(Box::new(ChunkSource {
-            chunks: Some(chunks),
-            thread: None,
-        }))
+    fn open(&self, mic: Option<&MicChoice>) -> Result<OpenedSource, String> {
+        let (source, notice) = settings::open_with_fallback(mic, |selector| {
+            if let ta_audio::DeviceSelector::Id(id) = selector
+                && id != USB_MIC
+            {
+                return Err("device not found");
+            }
+            let chunks = self.0.lock().unwrap().pop_front().ok_or("test")?;
+            Ok(ChunkSource {
+                chunks: Some(chunks),
+                thread: None,
+            })
+        })?;
+        Ok((Box::new(source), notice))
     }
 }
 
@@ -486,7 +519,7 @@ fn a_new_chosen_configuration_reloads_the_engines() {
     manager.configure(true, LanguageProfile::French, 0.3);
     wait_for("reloaded", || {
         matches!(&manager.status().engines,
-            EngineStatus::Ready { models } if models.iter().any(|m| m.model_id == "other-final-model"))
+            EngineStatus::Ready { models, .. } if models.iter().any(|m| m.model_id == "other-final-model"))
     });
     assert_eq!(*loader.loads.lock().unwrap(), 2);
 }
@@ -587,6 +620,147 @@ fn missing_models_fail_the_start_with_the_loader_message() {
         matches!(st.engines, EngineStatus::Failed { ref error } if error.contains("« Modèles »"))
     );
     assert!(st.last_error.unwrap().contains("introuvable"));
+}
+
+#[test]
+fn local_llm_removes_self_repairs_in_clean_mode_only() {
+    let sc = Scenario::new().say(0.4, "rendez-vous lundi non pardon mardi");
+    let llm = Arc::new(SimSelfRepairLlm::default());
+    let h = harness(
+        SimLoader::new(sc.clone()).with_llm(llm.clone()),
+        InjectionPolicy::AtEnd,
+    );
+    // « Précis »: the LLM cleans every sentence during the dictation.
+    h.manager.configure(true, LanguageProfile::French, 1.0);
+    h.wait_ready();
+    let st = h.manager.status();
+    assert_eq!(st.correction, CorrectionMode::Clean, "default mode");
+    assert!(matches!(
+        st.engines,
+        EngineStatus::Ready {
+            cleaning: CleaningStatus::Llm { .. },
+            ..
+        }
+    ));
+    h.session(sc.chunks(20, Track::Mic), true);
+    assert_eq!(h.field.text(), "Rendez-vous mardi ");
+    assert!(*llm.calls.lock().unwrap() >= 1);
+
+    // « Brut »: word for word, the LLM is not asked.
+    let calls = *llm.calls.lock().unwrap();
+    h.manager.set_correction(CorrectionMode::Raw).unwrap();
+    h.session(sc.chunks(20, Track::Mic), true);
+    assert_eq!(
+        h.field.text(),
+        "Rendez-vous mardi Rendez-vous lundi non pardon mardi "
+    );
+    assert_eq!(*llm.calls.lock().unwrap(), calls);
+    // « Reformulé » is refused and changes nothing.
+    assert!(h.manager.set_correction(CorrectionMode::Rewrite).is_err());
+    assert_eq!(h.manager.status().correction, CorrectionMode::Raw);
+}
+
+#[test]
+fn without_llm_the_rules_still_clean() {
+    let sc = Scenario::new().say(0.4, "euh rendez-vous lundi non pardon mardi");
+    let h = harness(SimLoader::new(sc.clone()), InjectionPolicy::AtEnd);
+    h.manager.configure(true, LanguageProfile::French, 1.0);
+    h.wait_ready();
+    assert!(matches!(
+        h.manager.status().engines,
+        EngineStatus::Ready {
+            cleaning: CleaningStatus::RulesOnly { .. },
+            ..
+        }
+    ));
+    h.session(sc.chunks(20, Track::Mic), true);
+    // The filler goes, the self-repair needs the LLM.
+    assert_eq!(h.field.text(), "Rendez-vous lundi non pardon mardi ");
+}
+
+#[test]
+fn escape_cancels_the_dictation_and_injects_nothing() {
+    let sc = Scenario::new().say(0.4, "réserve la salle B");
+    let h = harness(SimLoader::new(sc.clone()), InjectionPolicy::AtEnd);
+    let mut tracker = ShortcutTracker::new(ShortcutMode::PushToTalk);
+    h.manager.configure(true, LanguageProfile::French, 0.5);
+    h.wait_ready();
+    h.sources
+        .0
+        .lock()
+        .unwrap()
+        .push_back(sc.chunks(20, Track::Mic));
+    let t = tracker.on_key(KeyState::Pressed).unwrap();
+    assert!(apply_trigger(&h.manager, t));
+    h.wait_listening();
+    // Let the pipeline see the speech, then Escape while the key is held.
+    wait_for("a revision", || {
+        h.events().iter().any(|e| e.segment().is_some())
+    });
+    let t = tracker.cancel().unwrap();
+    assert!(apply_trigger(&h.manager, t));
+    h.wait_idle();
+    // The release that follows does nothing.
+    assert_eq!(tracker.on_key(KeyState::Released), None);
+    assert_eq!(h.field.text(), "");
+    assert!(h.field.actions().is_empty(), "{:?}", h.field.actions());
+    assert!(h.out.injections.lock().unwrap().is_empty());
+    assert_eq!(h.out.previews.lock().unwrap().last(), Some(&None));
+    assert!(h.manager.status().last_error.is_none());
+
+    // The next dictation works normally.
+    h.session(sc.chunks(20, Track::Mic), true);
+    assert_eq!(h.field.text(), "Réserve la salle B ");
+}
+
+#[test]
+fn a_missing_microphone_falls_back_to_the_default_with_a_notice() {
+    let sc = Scenario::new().say(0.4, "bonjour");
+    let h = harness(SimLoader::new(sc.clone()), InjectionPolicy::AtEnd);
+    h.manager.configure(false, LanguageProfile::French, 0.5);
+
+    // The chosen microphone is there: no notice.
+    let usb = MicChoice {
+        id: USB_MIC.into(),
+        name: "Micro USB".into(),
+    };
+    assert_eq!(h.manager.set_mic(Some(usb.clone())).mic, Some(usb));
+    h.session(sc.chunks(20, Track::Mic), false);
+    assert_eq!(h.manager.status().mic_notice, None);
+
+    // Unplugged: the default one is used and the user is told.
+    let airpods = MicChoice {
+        id: "wasapi:airpods".into(),
+        name: "Casque (AirPods Mains libres)".into(),
+    };
+    h.manager.set_mic(Some(airpods));
+    h.session(sc.chunks(20, Track::Mic), false);
+    let st = h.manager.status();
+    let notice = st.mic_notice.expect("fallback notice");
+    assert!(
+        notice.contains("AirPods") && notice.contains("par défaut"),
+        "{notice}"
+    );
+    assert!(st.last_error.is_none());
+    assert!(h.events().iter().any(|e| e.segment().is_some()));
+    // Choosing another microphone clears the notice.
+    assert_eq!(h.manager.set_mic(None).mic_notice, None);
+}
+
+#[test]
+fn the_input_level_is_reported_while_listening() {
+    let sc = Scenario::new().say(0.4, "bonjour à tous").with_tail(0.5);
+    let h = harness(SimLoader::new(sc.clone()), InjectionPolicy::AtEnd);
+    h.manager.configure(false, LanguageProfile::French, 0.5);
+    h.session(sc.chunks(20, Track::Mic), false);
+    // The source pushes faster than real time: at least the first window.
+    let levels = h.out.levels.lock().unwrap().clone();
+    assert!(!levels.is_empty());
+    assert!(
+        levels
+            .iter()
+            .all(|l| l.peak_db >= l.rms_db && l.peak_db <= 0.0)
+    );
 }
 
 impl Harness {

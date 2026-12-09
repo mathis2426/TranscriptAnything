@@ -634,6 +634,32 @@
         "size_on_disk": 0
       },
       "job": null
+    },
+    {
+      "id": "llama-server",
+      "name": "Moteur d'IA locale (llama.cpp)",
+      "kind": "llm",
+      "roles": [],
+      "catalog_status": "default",
+      "license": "MIT",
+      "license_url": "https://spdx.org/licenses/MIT.html",
+      "license_verified": true,
+      "commercial_use": true,
+      "attribution": "llama.cpp b13119 (ggml-org, MIT) — Windows, carte graphique Vulkan ou processeur",
+      "gated": false,
+      "page_url": "https://github.com/ggml-org/llama.cpp/releases/tag/b13119",
+      "size_bytes": 41943040,
+      "size_is_estimate": true,
+      "downloadable": true,
+      "pinned": false,
+      "local": {
+        "model_id": "llama-server",
+        "state": {
+          "state": "absent"
+        },
+        "size_on_disk": 0
+      },
+      "job": null
     }
   ]
 }

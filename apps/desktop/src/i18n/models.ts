@@ -93,7 +93,7 @@ export const modelsFr = {
   "models.listNoChoice": "Choisissez d'abord une configuration ci-dessus, ou affichez tout le catalogue.",
   "models.showAll": "Afficher tout le catalogue",
   "models.liveExtra":
-    "La liste comprend aussi les modèles dont la dictée en direct a besoin (détection de la parole, remplaçant d'un modèle pas encore pris en charge en direct).",
+    "La liste comprend aussi les modèles dont la dictée en direct a besoin (détection de la parole, moteur d'IA locale pour le nettoyage, remplaçant d'un modèle pas encore pris en charge en direct).",
   "models.dir": "Dossier des modèles : {path}",
   "models.dirEnv": "(défini par TA_MODELS_DIR)",
   "models.diskFree": "{free} libres sur ce disque",
@@ -260,7 +260,7 @@ export const modelsEn: Record<ModelsMessageKey, string> = {
   "models.listNoChoice": "Choose a configuration above first, or show the whole catalogue.",
   "models.showAll": "Show the whole catalogue",
   "models.liveExtra":
-    "The list also includes the models live dictation needs (speech detection, stand-in for a model not supported live yet).",
+    "The list also includes the models live dictation needs (speech detection, local AI engine for cleaning, stand-in for a model not supported live yet).",
   "models.dir": "Models folder: {path}",
   "models.dirEnv": "(set by TA_MODELS_DIR)",
   "models.diskFree": "{free} free on this disk",

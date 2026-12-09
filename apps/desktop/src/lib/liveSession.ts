@@ -3,7 +3,7 @@
 // that keeps the Dictation screen state.
 //
 // Events: `live://status` (LiveStatus), `live://job-event` (JobEvent),
-// `live://injection` (InjectionReport).
+// `live://injection` (InjectionReport), `live://level` (AudioLevel).
 
 import {
   type JobEvent,
@@ -17,8 +17,13 @@ import { type LiveState, applySegment, emptyLiveState } from "./liveStore";
 export const STATUS_EVENT = "live://status";
 export const JOB_EVENT = "live://job-event";
 export const INJECTION_EVENT = "live://injection";
+export const LEVEL_EVENT = "live://level";
+/** To the preview window and the main one: the correction mode changed. */
+export const CORRECTION_EVENT = "dictation://correction";
 
-export type ModelRole = "vad" | "live_pass1" | "final_pass2";
+/** `cleaning` and `llm_runtime` are optional (local AI cleaning). */
+export type ModelRole = "vad" | "live_pass1" | "final_pass2" | "cleaning" | "llm_runtime";
+const MODEL_ROLES: readonly string[] = ["vad", "live_pass1", "final_pass2", "cleaning", "llm_runtime"];
 
 export interface ModelPick {
   role: ModelRole;
@@ -41,13 +46,45 @@ export interface ModelPresence extends ModelPick {
   present: boolean;
   path: string;
   problem: string | null;
+  /** Not needed to dictate: without it the cleaning keeps the rules only. */
+  optional: boolean;
 }
+
+/** Mirror of `llm::CleaningStatus`: the local AI cleans, or the rules only. */
+export type CleaningStatus =
+  | { state: "llm"; model: string; placement: string }
+  | { state: "rules_only"; reason: string; missing: boolean };
 
 export type EngineStatus =
   | { state: "idle" }
   | { state: "loading"; step: number; total: number; current: string | null }
-  | { state: "ready"; models: ModelPick[] }
+  | { state: "ready"; models: ModelPick[]; cleaning: CleaningStatus }
   | { state: "failed"; error: string };
+
+/** Mirror of `live::settings::CorrectionMode` (mockup: Brut / Propre / Reformulé). */
+export type CorrectionMode = "raw" | "clean" | "rewrite";
+export const CORRECTION_MODES: readonly CorrectionMode[] = ["raw", "clean", "rewrite"];
+/** « Reformulé » needs a rewrite contract the cleaning does not have yet. */
+export const AVAILABLE_CORRECTION_MODES: readonly CorrectionMode[] = ["raw", "clean"];
+
+/** Chosen microphone (`live::settings::MicChoice`). */
+export interface MicChoice {
+  id: string;
+  name: string;
+}
+
+/** Result of `live_microphones` (`live::settings::MicrophoneInfo`). */
+export interface MicrophoneInfo extends MicChoice {
+  is_default: boolean;
+  /** Bluetooth hands-free headset (narrow-band, lower accuracy). */
+  hands_free: boolean;
+}
+
+/** Payload of `live://level`, in dBFS. */
+export interface AudioLevel {
+  rms_db: number;
+  peak_db: number;
+}
 
 export type SessionStatus =
   | { state: "idle" }
@@ -62,6 +99,11 @@ export interface LiveStatus {
   session: SessionStatus;
   start_pending: boolean;
   last_error: string | null;
+  /** `null`: the system default microphone. */
+  mic: MicChoice | null;
+  /** The chosen microphone was missing: the default one was used (French). */
+  mic_notice: string | null;
+  correction: CorrectionMode;
 }
 
 /** Mirror of `ta_dictate::InjectionAction` (`tag = "type", content = "value"`). */
@@ -86,7 +128,8 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 function isModelPick(v: unknown): v is ModelPick {
   return (
     isObj(v) &&
-    (v.role === "vad" || v.role === "live_pass1" || v.role === "final_pass2") &&
+    isStr(v.role) &&
+    MODEL_ROLES.includes(v.role) &&
     isStr(v.model_id) &&
     isStr(v.name) &&
     (v.replaces === undefined || isStr(v.replaces)) &&
@@ -101,8 +144,37 @@ export function isModelPresence(v: unknown): v is ModelPresence {
     isModelPick(v) &&
     typeof v.present === "boolean" &&
     isStr(v.path) &&
-    (v.problem === null || isStr(v.problem))
+    (v.problem === null || isStr(v.problem)) &&
+    typeof v.optional === "boolean"
   );
+}
+
+function isCleaningStatus(v: unknown): v is CleaningStatus {
+  if (!isObj(v)) return false;
+  if (v.state === "llm") return isStr(v.model) && isStr(v.placement);
+  return v.state === "rules_only" && isStr(v.reason) && typeof v.missing === "boolean";
+}
+
+export function isCorrectionMode(v: unknown): v is CorrectionMode {
+  return v === "raw" || v === "clean" || v === "rewrite";
+}
+
+function isMicChoice(v: unknown): v is MicChoice {
+  return isObj(v) && isStr(v.id) && isStr(v.name);
+}
+
+export function isMicrophoneInfo(v: unknown): v is MicrophoneInfo {
+  return (
+    isObj(v) &&
+    isStr(v.id) &&
+    isStr(v.name) &&
+    typeof v.is_default === "boolean" &&
+    typeof v.hands_free === "boolean"
+  );
+}
+
+export function isAudioLevel(v: unknown): v is AudioLevel {
+  return isObj(v) && isNum(v.rms_db) && isNum(v.peak_db);
 }
 
 function isEngineStatus(v: unknown): v is EngineStatus {
@@ -113,7 +185,7 @@ function isEngineStatus(v: unknown): v is EngineStatus {
     case "loading":
       return isNum(v.step) && isNum(v.total) && (v.current === null || isStr(v.current));
     case "ready":
-      return Array.isArray(v.models) && v.models.every(isModelPick);
+      return Array.isArray(v.models) && v.models.every(isModelPick) && isCleaningStatus(v.cleaning);
     case "failed":
       return isStr(v.error);
     default:
@@ -140,7 +212,10 @@ export function isLiveStatus(v: unknown): v is LiveStatus {
     isEngineStatus(v.engines) &&
     isSessionStatus(v.session) &&
     typeof v.start_pending === "boolean" &&
-    (v.last_error === null || isStr(v.last_error))
+    (v.last_error === null || isStr(v.last_error)) &&
+    (v.mic === null || isMicChoice(v.mic)) &&
+    (v.mic_notice === null || isStr(v.mic_notice)) &&
+    isCorrectionMode(v.correction)
   );
 }
 
@@ -287,6 +362,23 @@ export function liveSessionReducer(
 /** Validates a raw `live://job-event` payload. */
 export function parseJobEvent(payload: unknown): JobEvent | null {
   return isJobEvent(payload) ? payload : null;
+}
+
+/** Level meter: 0 (silence, -60 dBFS and below) to 1 (full scale). */
+export function levelFraction(db: number): number {
+  return Math.min(1, Math.max(0, (db + 60) / 60));
+}
+
+/** The microphone is too quiet to be understood well (peak below -40 dBFS). */
+export const QUIET_PEAK_DB = -40;
+
+/** The device the dictation will open: the chosen one, or the default one. */
+export function selectedMicrophone(
+  microphones: MicrophoneInfo[] | null,
+  value: MicChoice | null,
+): MicrophoneInfo | undefined {
+  const list = microphones ?? [];
+  return value === null ? list.find((m) => m.is_default) : list.find((m) => m.id === value.id);
 }
 
 /** Whether a session is running (or starting / finishing). */

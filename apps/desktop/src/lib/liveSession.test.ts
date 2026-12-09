@@ -6,11 +6,15 @@ import {
   type LiveStatus,
   MAX_NOTICES,
   emptyLiveSession,
+  isAudioLevel,
   isInjectionReport,
   isLiveStatus,
+  isMicrophoneInfo,
   isModelPresence,
   jobSeq,
+  levelFraction,
   liveSessionReducer,
+  selectedMicrophone,
   sessionActive,
 } from "./liveSession";
 import { orderedSegments } from "./liveStore";
@@ -38,10 +42,13 @@ function status(session: LiveStatus["session"], extra: Partial<LiveStatus> = {})
     armed: true,
     profile: { kind: "fr_en_mixed" },
     slider: 0.5,
-    engines: { state: "ready", models: [] },
+    engines: { state: "ready", models: [], cleaning: { state: "rules_only", reason: "test", missing: true } },
     session,
     start_pending: false,
     last_error: null,
+    mic: null,
+    mic_notice: null,
+    correction: "clean",
     ...extra,
   };
 }
@@ -161,6 +168,7 @@ describe("guards", () => {
         present: false,
         path: "C:/m/qwen3-asr-0.6b",
         problem: "introuvable",
+        optional: false,
       }),
     ).toBe(true);
     const substitute = {
@@ -170,6 +178,7 @@ describe("guards", () => {
       present: true,
       path: "C:/m/qwen3-asr-0.6b",
       problem: null,
+      optional: false,
     };
     expect(isModelPresence({ ...substitute, replaces: "Qwen3-ASR 1.7B" })).toBe(true);
     expect(isModelPresence({ ...substitute, replaces: 17 })).toBe(false);
@@ -184,6 +193,59 @@ describe("guards", () => {
     expect(isModelPresence({ ...substitute, gpu: "NVIDIA GeForce RTX 3060 · bf16" })).toBe(true);
     expect(isModelPresence({ ...substitute, reason: 1 })).toBe(false);
     expect(isModelPresence({ ...substitute, gpu: false })).toBe(false);
+  });
+
+  it("accept the microphone, correction and local AI cleaning fields", () => {
+    const idle = status({ state: "idle" });
+    const llm = { state: "llm", model: "Qwen3.5 2B", placement: "carte graphique" };
+    expect(isLiveStatus({ ...idle, engines: { state: "ready", models: [], cleaning: llm } })).toBe(true);
+    expect(isLiveStatus({ ...idle, engines: { state: "ready", models: [] } })).toBe(false);
+    expect(
+      isLiveStatus({ ...idle, mic: { id: "wasapi:{x}", name: "Micro (Realtek)" }, mic_notice: "absent" }),
+    ).toBe(true);
+    expect(isLiveStatus({ ...idle, mic: { id: 1 } })).toBe(false);
+    expect(isLiveStatus({ ...idle, correction: "raw" })).toBe(true);
+    expect(isLiveStatus({ ...idle, correction: "fancy" })).toBe(false);
+    const { correction: _, ...older } = idle;
+    expect(isLiveStatus(older)).toBe(false);
+    expect(
+      isModelPresence({
+        role: "llm_runtime",
+        model_id: "llama-server",
+        name: "Moteur d'IA locale (llama.cpp)",
+        present: false,
+        path: "C:/m/llama-server",
+        problem: "introuvable",
+        optional: true,
+      }),
+    ).toBe(true);
+    expect(isModelPresence({ role: "summary", model_id: "x", name: "x", present: true, path: "", problem: null, optional: true })).toBe(false);
+    expect(isMicrophoneInfo({ id: "a", name: "AirPods Mains libres", is_default: true, hands_free: true })).toBe(true);
+    expect(isMicrophoneInfo({ id: "a", name: "AirPods" })).toBe(false);
+    expect(isAudioLevel({ rms_db: -30.5, peak_db: -12 })).toBe(true);
+    expect(isAudioLevel({ rms_db: "loud", peak_db: -12 })).toBe(false);
+  });
+
+  it("finds the microphone the dictation will open", () => {
+    const mics = [
+      { id: "builtin", name: "Réseau de microphones (Realtek)", is_default: false, hands_free: false },
+      { id: "airpods", name: "Casque (AirPods de Marie Mains libres)", is_default: true, hands_free: true },
+    ];
+    expect(selectedMicrophone(mics, null)?.id).toBe("airpods");
+    expect(selectedMicrophone(mics, { id: "builtin", name: "x" })?.hands_free).toBe(false);
+    expect(selectedMicrophone(mics, { id: "gone", name: "USB" })).toBeUndefined();
+    expect(selectedMicrophone(null, null)).toBeUndefined();
+  });
+
+  it("maps dBFS to the meter width", () => {
+    expect(levelFraction(-96)).toBe(0);
+    expect(levelFraction(-60)).toBe(0);
+    expect(levelFraction(-30)).toBe(0.5);
+    expect(levelFraction(0)).toBe(1);
+    expect(levelFraction(3)).toBe(1);
+  });
+
+  it("keeps the session helpers", () => {
     expect(jobSeq("live-12")).toBe(12);
     expect(jobSeq(null)).toBe(-1);
     expect(sessionActive(status({ state: "idle" }, { start_pending: true }))).toBe(true);

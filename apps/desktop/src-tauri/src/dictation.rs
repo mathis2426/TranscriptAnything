@@ -6,21 +6,28 @@
 //! * `dictation://pressed` / `dictation://released`: start / stop of a
 //!   dictation (push-to-talk: key down / key up; toggle mode: first / second
 //!   press). Payload: [`ShortcutPayload`].
+//! * `dictation://cancelled`: Escape pressed during a dictation (nothing is
+//!   injected). Payload: [`ShortcutPayload`].
 //! * `dictation://preview`: text of the preview window (see [`crate::overlay`]).
+//!
+//! Escape is a global shortcut only while a live dictation injects into
+//! another application ([`want_cancel_shortcut`]), so that it is never taken
+//! from the other applications otherwise.
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde::Serialize;
 use ta_dictate::{
-    DEFAULT_SHORTCUT, DictationEvent, DictationTrigger, InjectionAction, InjectionMachine,
-    InjectionPolicy, InjectionSettings, Injector, KeyState, ShortcutMode, ShortcutTracker,
-    system_injector,
+    CANCEL_SHORTCUT, DEFAULT_SHORTCUT, DictationEvent, DictationTrigger, InjectionAction,
+    InjectionMachine, InjectionPolicy, InjectionSettings, Injector, KeyState, ShortcutMode,
+    ShortcutTracker, system_injector,
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
 pub const PRESSED_EVENT: &str = "dictation://pressed";
 pub const RELEASED_EVENT: &str = "dictation://released";
+pub const CANCELLED_EVENT: &str = "dictation://cancelled";
 
 /// Payload of `dictation://pressed` and `dictation://released`.
 #[derive(Debug, Clone, Serialize)]
@@ -80,10 +87,19 @@ impl crate::live::InjectionSink for SharedEngine {
     }
 }
 
+/// Escape as a temporary global shortcut: `wanted` is the last request,
+/// `registered` what the OS has.
+struct CancelSlot {
+    shortcut: Shortcut,
+    wanted: bool,
+    registered: bool,
+}
+
 /// Managed state of the dictation feature.
 pub struct Dictation {
     engine: Arc<Mutex<Engine>>,
     shortcut: Mutex<ShortcutSlot>,
+    cancel: Arc<Mutex<CancelSlot>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -106,6 +122,13 @@ impl Dictation {
                 tracker: ShortcutTracker::new(ShortcutMode::default()),
                 registered: false,
             }),
+            cancel: Arc::new(Mutex::new(CancelSlot {
+                shortcut: CANCEL_SHORTCUT
+                    .parse()
+                    .expect("the cancel shortcut is a valid accelerator"),
+                wanted: false,
+                registered: false,
+            })),
         }
     }
 
@@ -141,6 +164,7 @@ fn emit_trigger<R: Runtime>(app: &AppHandle<R>, trigger: DictationTrigger, mode:
     let event = match trigger {
         DictationTrigger::Start => PRESSED_EVENT,
         DictationTrigger::Stop => RELEASED_EVENT,
+        DictationTrigger::Cancel => CANCELLED_EVENT,
     };
     if let Err(e) = app.emit(event, ShortcutPayload { mode }) {
         eprintln!("dictation: cannot emit {event}: {e}");
@@ -153,19 +177,75 @@ fn emit_trigger<R: Runtime>(app: &AppHandle<R>, trigger: DictationTrigger, mode:
 /// shortcut, on press and on release).
 fn on_shortcut<R: Runtime>(app: &AppHandle<R>, shortcut: &Shortcut, event: ShortcutEvent) {
     let state = app.state::<Dictation>();
+    let is_cancel = lock(&state.cancel).shortcut == *shortcut;
     let (trigger, mode) = {
         let mut slot = lock(&state.shortcut);
-        if slot.shortcut != *shortcut {
+        if is_cancel {
+            if event.state != ShortcutState::Pressed {
+                return;
+            }
+            // Also cancels a session already finishing (key released).
+            slot.tracker.cancel();
+            (Some(DictationTrigger::Cancel), slot.tracker.mode())
+        } else if slot.shortcut != *shortcut {
             return;
+        } else {
+            let key = match event.state {
+                ShortcutState::Pressed => KeyState::Pressed,
+                ShortcutState::Released => KeyState::Released,
+            };
+            (slot.tracker.on_key(key), slot.tracker.mode())
         }
-        let key = match event.state {
-            ShortcutState::Pressed => KeyState::Pressed,
-            ShortcutState::Released => KeyState::Released,
-        };
-        (slot.tracker.on_key(key), slot.tracker.mode())
     };
     if let Some(trigger) = trigger {
         emit_trigger(app, trigger, mode);
+    }
+}
+
+/// Registers (or unregisters) Escape as a global shortcut. Called on every
+/// live status change; returns at once. The OS call runs on its own thread:
+/// the plugin performs it on the main thread, which may be waiting for a
+/// lock held by the caller.
+pub fn want_cancel_shortcut<R: Runtime>(app: &AppHandle<R>, wanted: bool) {
+    let Some(state) = app.try_state::<Dictation>() else {
+        return;
+    };
+    let slot = Arc::clone(&state.cancel);
+    {
+        let mut s = lock(&slot);
+        if s.wanted == wanted {
+            return;
+        }
+        s.wanted = wanted;
+    }
+    let app = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("ta-cancel-key".into())
+        .spawn(move || {
+            // Serialised by the lock; the last request wins.
+            let mut s = lock(&slot);
+            if s.wanted == s.registered {
+                return;
+            }
+            let gs = app.global_shortcut();
+            let result = if s.wanted {
+                gs.register(s.shortcut)
+            } else {
+                gs.unregister(s.shortcut)
+            };
+            match result {
+                Ok(()) => s.registered = s.wanted,
+                Err(e) => {
+                    eprintln!("dictation: Escape shortcut: {e}");
+                    // Unregistering failed: it is not ours any more.
+                    if !s.wanted {
+                        s.registered = false;
+                    }
+                }
+            }
+        });
+    if let Err(e) = spawned {
+        eprintln!("dictation: cannot spawn the Escape shortcut thread: {e}");
     }
 }
 
@@ -330,6 +410,14 @@ pub fn dictation_preview<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancel_shortcut_parses_and_differs_from_the_dictation_one() {
+        let state = Dictation::new();
+        let cancel = lock(&state.cancel).shortcut;
+        assert_eq!(cancel, CANCEL_SHORTCUT.parse::<Shortcut>().unwrap());
+        assert_ne!(cancel, lock(&state.shortcut).shortcut);
+    }
 
     #[test]
     fn default_shortcut_parses() {

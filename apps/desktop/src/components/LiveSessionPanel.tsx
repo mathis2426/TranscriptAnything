@@ -1,13 +1,19 @@
-// Real dictation controls: shortcut arming, in-app test session, engine
-// loading state, required models and notices (warnings, failures, erase).
+// Real dictation controls: shortcut arming, in-app test session, microphone,
+// correction mode, engine loading state, local AI cleaning, required models
+// and notices (warnings, failures, erase).
 
-import { Check, Download, Mic, Square, TriangleAlert, X } from "lucide-react";
+import { Check, Circle, Download, Mic, Square, TriangleAlert, X } from "lucide-react";
 import { useId } from "react";
+import { CleaningState, CorrectionModes, LevelMeter, MicPicker } from "@/components/DictationSettings";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, Label, Separator } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
 import {
+  type AudioLevel,
+  type CorrectionMode,
   type LiveSessionState,
+  type MicChoice,
+  type MicrophoneInfo,
   type ModelPresence,
   type Notice,
   sessionActive,
@@ -26,9 +32,16 @@ export interface LiveSessionPanelProps {
   available: boolean;
   shortcut: ShortcutInfo | null;
   models: ModelPresence[] | null;
+  /** Input devices (`null`: not listed yet). */
+  microphones?: MicrophoneInfo[] | null;
+  /** Microphone level while listening. */
+  level?: AudioLevel | null;
   onArm(armed: boolean): void;
   onStart(): void;
   onStop(): void;
+  onMicChange?(mic: MicChoice | null): void;
+  onRefreshMicrophones?(): void;
+  onCorrectionChange?(mode: CorrectionMode): void;
   /** Opens the « Modèles » screen (shown when a required model is missing). */
   onOpenModels?(): void;
   className?: string;
@@ -67,9 +80,14 @@ export function LiveSessionPanel({
   available,
   shortcut,
   models,
+  microphones = null,
+  level = null,
   onArm,
   onStart,
   onStop,
+  onMicChange,
+  onRefreshMicrophones,
+  onCorrectionChange,
   onOpenModels,
   className,
 }: LiveSessionPanelProps) {
@@ -138,7 +156,27 @@ export function LiveSessionPanel({
         <p className="text-[13px] leading-snug text-muted-foreground">
           {status?.start_pending ? t("liveSession.pending") : t("liveSession.testHint")}
         </p>
+        <LevelMeter level={level} />
       </div>
+
+      {onMicChange && (
+        <MicPicker
+          microphones={microphones}
+          value={status?.mic ?? null}
+          notice={status?.mic_notice ?? null}
+          disabled={status === null}
+          onChange={onMicChange}
+          onRefresh={onRefreshMicrophones}
+        />
+      )}
+
+      {onCorrectionChange && (
+        <CorrectionModes
+          value={status?.correction ?? "clean"}
+          onChange={onCorrectionChange}
+          disabled={status === null}
+        />
+      )}
 
       <Separator />
 
@@ -174,7 +212,7 @@ export function LiveSessionPanel({
         {status?.last_error && engines.state !== "failed" && (
           <p className="text-xs leading-snug text-destructive">{status.last_error}</p>
         )}
-        <p className="text-xs text-muted-foreground">{t("liveSession.cleaningRules")}</p>
+        <CleaningState engines={engines} models={models} correction={status?.correction ?? "clean"} />
         {injected !== undefined && injected > 0 && (
           <p className="text-xs text-muted-foreground">
             {t("liveSession.lastInjection", { count: injected })}
@@ -190,13 +228,16 @@ export function LiveSessionPanel({
               <li key={m.model_id} className="flex items-start gap-1.5" title={m.problem ?? m.path}>
                 {m.present ? (
                   <Check className="mt-px size-3.5 shrink-0 text-cleaned" />
+                ) : m.optional ? (
+                  <Circle className="mt-px size-3.5 shrink-0 text-muted-foreground" />
                 ) : (
                   <X className="mt-px size-3.5 shrink-0 text-destructive" />
                 )}
                 <span>
                   <span className="font-semibold">{m.name}</span>{" "}
                   <span className="text-muted-foreground">
-                    · {t(`liveSession.role.${m.role}`)} ·{" "}
+                    · {t(`liveSession.role.${m.role}`)}
+                    {m.optional && ` (${t("liveSession.model.optional")})`} ·{" "}
                     {m.present ? t("liveSession.model.present") : t("liveSession.model.missing")}
                   </span>
                   {m.gpu !== undefined && (

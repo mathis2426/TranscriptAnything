@@ -1,10 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "Dictation preview window: may only listen to the preview event, no command",
+  "description": "Dictation preview window: listens to its events, reads the live status and sets the correction mode (no injection)",
   "windows": ["overlay"],
   "permissions": [
     "core:event:allow-listen",
-    "core:event:allow-unlisten"
+    "core:event:allow-unlisten",
+    "allow-live-status",
+    "allow-live-set-correction"
   ]
 }

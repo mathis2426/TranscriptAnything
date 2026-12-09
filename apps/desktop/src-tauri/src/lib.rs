@@ -6,6 +6,7 @@ mod engines;
 mod gpu;
 mod lab;
 mod live;
+mod llm;
 mod models;
 mod overlay;
 
@@ -49,6 +50,9 @@ pub fn run() {
             live::live_start,
             live::live_stop,
             live::live_models,
+            live::live_microphones,
+            live::live_set_mic,
+            live::live_set_correction,
             lab::lab_state,
             lab::lab_test_pc,
             lab::lab_choose_configuration,

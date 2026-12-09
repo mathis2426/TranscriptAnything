@@ -5766,6 +5766,7 @@ dependencies = [
  "ta-audio",
  "ta-core",
  "ta-dictate",
+ "ta-llm",
  "ta-models",
  "ta-pipeline",
  "tauri",

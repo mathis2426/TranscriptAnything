@@ -1,9 +1,17 @@
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  AVAILABLE_CORRECTION_MODES,
+  CORRECTION_EVENT,
+  CORRECTION_MODES,
+  type CorrectionMode,
+  isCorrectionMode,
+} from "@/lib/liveSession";
 import { useT } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import {
+  CANCELLED_EVENT,
   LISTENING_PREVIEW,
   PRESSED_EVENT,
   PREVIEW_EVENT,
@@ -44,8 +52,10 @@ function useTauriEvent(event: string, handler: (payload: unknown) => void) {
 
 /**
  * Floating dictation pill (preview window, `#/overlay`): wave, live text
- * (its end stays visible), timer and the hint to finish. The window is
- * 520 × 76 and not transparent (`tauri.conf.json`), so the pill fills it.
+ * (its end stays visible), timer, then the correction modes (clickable: the
+ * window never takes the focus), the hint to finish and « Échap annuler ».
+ * The window is 520 × 76 and not transparent (`tauri.conf.json`), so the
+ * pill fills it.
  */
 export default function Overlay() {
   const t = useT();
@@ -55,6 +65,25 @@ export default function Overlay() {
   const [startedAt, setStartedAt] = useState<number | null>(demo ? Date.now() - 7_000 : null);
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [correction, setCorrection] = useState<CorrectionMode | null>(demo ? "clean" : null);
+
+  // Current mode once, then every change (from the main window or here).
+  useEffect(() => {
+    if (!isTauri()) return;
+    invoke<unknown>("live_status")
+      .then((s) => {
+        const mode = (s as { correction?: unknown } | null)?.correction;
+        if (isCorrectionMode(mode)) setCorrection((c) => c ?? mode);
+      })
+      .catch(() => undefined);
+  }, []);
+  useTauriEvent(CORRECTION_EVENT, (payload) => {
+    if (isCorrectionMode(payload)) setCorrection(payload);
+  });
+  const chooseCorrection = (mode: CorrectionMode) => {
+    setCorrection(mode);
+    if (isTauri()) void invoke("live_set_correction", { mode }).catch(() => undefined);
+  };
 
   // The window has no transparency: paint it with the pill colour.
   useEffect(() => {
@@ -80,6 +109,7 @@ export default function Overlay() {
     restart();
   });
   useTauriEvent(RELEASED_EVENT, () => setStoppedAt(Date.now()));
+  useTauriEvent(CANCELLED_EVENT, () => setStoppedAt(Date.now()));
 
   const running = startedAt !== null && stoppedAt === null;
   useEffect(() => {
@@ -126,9 +156,44 @@ export default function Overlay() {
         </div>
         {elapsed && <span className="shrink-0 text-xs text-[#b9b1a5] tabular-nums">{elapsed}</span>}
       </div>
-      {hint && (
-        <div className="flex border-t border-[#3a352f] pt-1.5 text-xs text-[#cfc8bb]">
-          <span className="ml-auto">{hint}</span>
+      {(hint || correction) && (
+        <div className="flex items-center gap-3 border-t border-[#3a352f] pt-1.5 text-xs leading-4 text-[#cfc8bb]">
+          {correction && (
+            <div role="group" aria-label={t("overlay.modes")} className="flex gap-1">
+              {CORRECTION_MODES.map((mode) => {
+                const available = AVAILABLE_CORRECTION_MODES.includes(mode);
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    disabled={!available}
+                    aria-pressed={mode === correction}
+                    title={
+                      available
+                        ? t(`liveSession.correction.${mode}Hint`)
+                        : t("liveSession.correction.rewriteUnavailable")
+                    }
+                    onClick={() => chooseCorrection(mode)}
+                    className={cn(
+                      "rounded-full px-2 text-[11px] leading-4 font-semibold transition-colors",
+                      mode === correction
+                        ? "bg-[#e0a84f] text-[#2b2722]"
+                        : "text-[#cfc8bb] hover:bg-[#3a352f] disabled:opacity-40 disabled:hover:bg-transparent",
+                    )}
+                  >
+                    {t(`liveSession.correction.${mode}`)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {hint && <span className="ml-auto">{hint}</span>}
+          {hint && (
+            <span className="shrink-0">
+              <kbd className="rounded border border-[#4a443c] px-1 font-sans text-[10px]">{t("overlay.escKey")}</kbd>{" "}
+              {t("overlay.cancel")}
+            </span>
+          )}
         </div>
       )}
     </div>
