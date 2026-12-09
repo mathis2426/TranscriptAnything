@@ -1,9 +1,11 @@
 [package]
 name = "ta-export"
-description = "Exports: Markdown, TXT, SRT, VTT, JSON, DOCX"
+description = "Exports: Markdown, TXT, SRT, VTT, JSON (DOCX later)"
 version.workspace = true
 edition.workspace = true
 publish = false
 
 [dependencies]
 ta-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
