@@ -5755,10 +5755,14 @@ dependencies = [
 name = "transcript-anything"
 version = "0.1.0"
 dependencies = [
+ "hound",
  "serde",
  "serde_json",
+ "ta-asr",
+ "ta-audio",
  "ta-core",
  "ta-dictate",
+ "ta-pipeline",
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",

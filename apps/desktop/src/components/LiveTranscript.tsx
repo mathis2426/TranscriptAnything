@@ -37,6 +37,8 @@ export interface LiveTranscriptProps {
   showUnstableTail: boolean;
   live: boolean;
   staleDropped?: number;
+  /** Shown when there is no segment yet (defaults to the demo hint). */
+  emptyMessage?: string;
   className?: string;
 }
 
@@ -45,6 +47,7 @@ export function LiveTranscript({
   showUnstableTail,
   live,
   staleDropped = 0,
+  emptyMessage,
   className,
 }: LiveTranscriptProps) {
   const t = useT();
@@ -132,7 +135,7 @@ export function LiveTranscript({
           aria-live="polite"
         >
           {shown.length === 0 ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">{t("live.empty")}</p>
+            <p className="py-16 text-center text-sm text-muted-foreground">{emptyMessage ?? t("live.empty")}</p>
           ) : (
             <ol className="space-y-3">
               {shown.map((segment) => (

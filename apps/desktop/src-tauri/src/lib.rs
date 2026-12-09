@@ -1,6 +1,8 @@
 use ta_core::latency::LiveParams;
 
 mod dictation;
+mod engines;
+mod live;
 mod overlay;
 
 /// Live parameters for a position of the latency slider (`0` = Instant,
@@ -16,6 +18,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             dictation::setup(app.handle())?;
+            live::setup(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -29,6 +32,11 @@ pub fn run() {
             dictation::dictation_shortcut,
             dictation::set_dictation_shortcut,
             dictation::dictation_preview,
+            live::live_status,
+            live::live_configure,
+            live::live_start,
+            live::live_stop,
+            live::live_models,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -66,6 +66,20 @@ impl Engine {
     }
 }
 
+/// The injection machine seen by live sessions ([`crate::live`]): the
+/// "efface ça" history is shared with the commands above.
+struct SharedEngine(Arc<Mutex<Engine>>);
+
+impl crate::live::InjectionSink for SharedEngine {
+    fn machine_config(&self) -> ta_dictate::MachineConfig {
+        *lock(&self.0).machine.config()
+    }
+
+    fn run(&self, events: Vec<DictationEvent>) -> Result<Vec<InjectionAction>, String> {
+        lock(&self.0).run(events)
+    }
+}
+
 /// Managed state of the dictation feature.
 pub struct Dictation {
     engine: Arc<Mutex<Engine>>,
@@ -93,6 +107,10 @@ impl Dictation {
                 registered: false,
             }),
         }
+    }
+
+    pub(crate) fn injection_sink(&self) -> Arc<dyn crate::live::InjectionSink> {
+        Arc::new(SharedEngine(Arc::clone(&self.engine)))
     }
 
     fn shortcut_info(&self) -> ShortcutInfo {
@@ -127,6 +145,8 @@ fn emit_trigger<R: Runtime>(app: &AppHandle<R>, trigger: DictationTrigger, mode:
     if let Err(e) = app.emit(event, ShortcutPayload { mode }) {
         eprintln!("dictation: cannot emit {event}: {e}");
     }
+    // Real dictation, when armed in the Dictation screen.
+    crate::live::on_trigger(app, trigger);
 }
 
 /// Handler of the global-shortcut plugin (called for every registered

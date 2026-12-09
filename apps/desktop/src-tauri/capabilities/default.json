@@ -15,6 +15,11 @@
     "allow-set-dictation-settings",
     "allow-dictation-shortcut",
     "allow-set-dictation-shortcut",
-    "allow-dictation-preview"
+    "allow-dictation-preview",
+    "allow-live-status",
+    "allow-live-configure",
+    "allow-live-start",
+    "allow-live-stop",
+    "allow-live-models"
   ]
 }

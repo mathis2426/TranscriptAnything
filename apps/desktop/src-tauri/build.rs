@@ -14,6 +14,11 @@ fn main() {
             "dictation_shortcut",
             "set_dictation_shortcut",
             "dictation_preview",
+            "live_status",
+            "live_configure",
+            "live_start",
+            "live_stop",
+            "live_models",
         ]),
     ))
     .expect("failed to run tauri-build");

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-live-models"
+description = "Enables the live_models command without any pre-configured scope."
+commands.allow = ["live_models"]
+
+[[permission]]
+identifier = "deny-live-models"
+description = "Denies the live_models command without any pre-configured scope."
+commands.deny = ["live_models"]

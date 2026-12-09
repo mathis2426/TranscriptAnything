@@ -8,14 +8,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ta_core::Result;
-use ta_core::asr::{AsrEngine, AsrOptions, AsrOutput, EngineInfo};
+use ta_core::asr::{AsrEngine, AsrOptions, AsrOutput, EngineInfo, Hypothesis, StreamingAsr};
 use ta_core::audio::{AudioChunk, ENGINE_SAMPLE_RATE, Track};
 use ta_core::edit::EditReason;
 use ta_core::lang::Lang;
 use ta_core::latency::LatencyPreset;
 use ta_core::llm::LlmClient;
 use ta_core::testing::{EnergyVad, FakeAsr, FakeLlm, FakeStreamingAsr};
-use ta_core::transcript::{Segment, SegmentState};
+use ta_core::transcript::{Segment, SegmentState, Word};
 use ta_pipeline::sim::{Scenario, ScriptedAsr, SimSelfRepairLlm, drive};
 use ta_pipeline::{
     Clock, LiveConfig, LiveEngines, LiveEvent, LivePipeline, LiveReport, LiveWarning, LlmCleaner,
@@ -642,5 +642,218 @@ fn threaded_pipeline_never_blocks_the_audio_thread() {
         view.text(true),
         "on doit push la feature avant la deadline\nrendez-vous mardi\n\
          je pense que le meeting est confirmé\nsend it to Paul"
+    );
+}
+
+/// One word per complete 400 ms of voiced audio (20 ms frames above an
+/// energy threshold), timed from `t0`. Shared by the timing fakes below.
+fn voiced_words(samples: &[f32], t0: f64, prefix: &str) -> Vec<Word> {
+    const FRAME: usize = ENGINE_SAMPLE_RATE as usize / 50;
+    let sr = f64::from(ENGINE_SAMPLE_RATE);
+    let mut words = Vec::new();
+    let mut run_start: Option<usize> = None;
+    let mut emitted = 0;
+    let frames = samples.len() / FRAME;
+    for f in 0..=frames {
+        let voiced = f < frames && {
+            let frame = &samples[f * FRAME..(f + 1) * FRAME];
+            frame.iter().map(|x| x * x).sum::<f32>() / FRAME as f32 > 0.02 * 0.02
+        };
+        match (voiced, run_start) {
+            (true, None) => {
+                run_start = Some(f);
+                emitted = 0;
+            }
+            (true, Some(start)) => {
+                // 20 frames = 400 ms.
+                if (f + 1 - start) / 20 > emitted {
+                    let w0 = t0 + ((start + emitted * 20) * FRAME) as f64 / sr;
+                    words.push(Word::new(format!("{prefix}{}", words.len()), w0, w0 + 0.35));
+                    emitted += 1;
+                }
+            }
+            (false, _) => run_start = None,
+        }
+    }
+    words
+}
+
+/// Streaming fake that follows the timing rule strictly: its word times
+/// restart at 0 after every `reset`.
+#[derive(Default)]
+struct ZeroBasedStreaming {
+    audio: Vec<f32>,
+    last_len: usize,
+}
+
+impl StreamingAsr for ZeroBasedStreaming {
+    fn info(&self) -> EngineInfo {
+        EngineInfo {
+            model_id: "zero-based".into(),
+            languages: vec![Lang::Fr],
+            code_switching: false,
+            streaming: true,
+        }
+    }
+    fn push_audio(&mut self, samples: &[f32]) -> Result<Option<Hypothesis>> {
+        self.audio.extend_from_slice(samples);
+        let words = voiced_words(&self.audio, 0.0, "p");
+        if words.len() == self.last_len {
+            return Ok(None);
+        }
+        self.last_len = words.len();
+        Ok(Some(Hypothesis {
+            stable_len: words.len().saturating_sub(1),
+            words,
+        }))
+    }
+    fn finish_utterance(&mut self) -> Result<Hypothesis> {
+        let words = voiced_words(&self.audio, 0.0, "p");
+        Ok(Hypothesis {
+            stable_len: words.len(),
+            words,
+        })
+    }
+    fn reset(&mut self) {
+        self.audio.clear();
+        self.last_len = 0;
+    }
+}
+
+/// Pass-2 fake: words of the voiced audio of the window, in stream time
+/// (batch engines receive `t0`). Calls after the first `ok_calls` fail.
+struct VoicedAsr {
+    calls: Mutex<usize>,
+    ok_calls: usize,
+}
+
+impl AsrEngine for VoicedAsr {
+    fn info(&self) -> EngineInfo {
+        EngineInfo {
+            model_id: "voiced".into(),
+            languages: vec![Lang::Fr],
+            code_switching: false,
+            streaming: false,
+        }
+    }
+    fn transcribe(&self, samples: &[f32], t0: f64, _opts: &AsrOptions) -> Result<AsrOutput> {
+        let mut calls = self.calls.lock().unwrap();
+        *calls += 1;
+        if *calls > self.ok_calls {
+            return Err(ta_core::Error::Inference("boom".into()));
+        }
+        Ok(AsrOutput {
+            words: voiced_words(samples, t0, "f"),
+            detected_lang: Some(Lang::Fr),
+            avg_confidence: Some(0.9),
+        })
+    }
+}
+
+/// Tone during `spans` (seconds), silence elsewhere, 20 ms chunks.
+fn tone_chunks(spans: &[(f64, f64)], total_s: f64) -> Vec<AudioChunk> {
+    let sr = f64::from(ENGINE_SAMPLE_RATE);
+    let mut audio = vec![0.0f32; (total_s * sr) as usize];
+    for &(a, b) in spans {
+        let span = &mut audio[(a * sr) as usize..(b * sr) as usize];
+        for (i, s) in span.iter_mut().enumerate() {
+            *s = 0.3 * (i as f32 * 0.1).sin();
+        }
+    }
+    audio
+        .chunks(ENGINE_SAMPLE_RATE as usize / 50)
+        .enumerate()
+        .map(|(i, c)| AudioChunk {
+            track: Track::Mic,
+            sample_rate: ENGINE_SAMPLE_RATE,
+            t0: i as f64 * 0.02,
+            samples: c.to_vec(),
+        })
+        .collect()
+}
+
+fn run_timing(ok_calls: usize) -> (Vec<LiveEvent>, LiveReport) {
+    let cfg = balanced(SessionMode::Meeting);
+    let engines = LiveEngines {
+        streaming: Box::new(ZeroBasedStreaming::default()),
+        vad: Box::new(EnergyVad::new(cfg.vad_config())),
+        asr: Arc::new(VoicedAsr {
+            calls: Mutex::new(0),
+            ok_calls,
+        }),
+        cleaner: cleaner(None, cfg.mode),
+    };
+    let clock = SimClock::new();
+    let mut p = LivePipeline::new(cfg, engines, Arc::new(clock.clone()), Scheduling::Manual);
+    let rx = p.events();
+    let mut events = Vec::new();
+    let chunks = tone_chunks(&[(0.5, 1.7), (4.0, 5.2)], 6.8);
+    drive(&mut p, &chunks, &clock, |p| {
+        p.run_until_idle();
+        events.extend(rx.drain());
+    });
+    let report = p.finish();
+    events.extend(rx.drain());
+    (events, report)
+}
+
+fn assert_within(s: &Segment, lo: f64, hi: f64) {
+    for w in &s.words {
+        assert!(
+            w.t0 >= lo && w.t1 <= hi,
+            "segment {} rev {} ({:?}): word {} at {:.2}-{:.2} outside {lo}-{hi}",
+            s.id,
+            s.rev,
+            s.state,
+            w.text,
+            w.t0,
+            w.t1
+        );
+    }
+}
+
+#[test]
+fn streaming_times_are_shifted_to_stream_time() {
+    let (events, report) = run_timing(usize::MAX);
+    check_revisions(&events);
+    let provisional: Vec<&Segment> = segments(&events)
+        .into_iter()
+        .filter(|s| s.state == SegmentState::Provisional)
+        .collect();
+    assert!(provisional.iter().any(|s| s.id == 2 && !s.words.is_empty()));
+    for s in &provisional {
+        match s.id {
+            1 => assert_within(s, 0.45, 1.8),
+            2 => assert_within(s, 3.95, 5.3),
+            id => panic!("unexpected segment {id}"),
+        }
+    }
+    // Pass 2 (stream time by contract) lands on the same utterances.
+    let segs = &report.segments;
+    assert_eq!(segs.len(), 2);
+    assert_within(&segs[0], 0.45, 1.8);
+    assert_within(&segs[1], 3.95, 5.3);
+    assert_eq!(texts(&segs[1]), ["f0", "f1", "f2"]);
+    assert!(segs[0].t1().unwrap() < segs[1].t0().unwrap());
+    // Pass 1 and pass 2 agree on where utterance 2 starts.
+    let p1 = provisional.iter().rfind(|s| s.id == 2).unwrap();
+    assert!((p1.t0().unwrap() - segs[1].t0().unwrap()).abs() < 0.05);
+}
+
+#[test]
+fn pass1_fallback_keeps_stream_time() {
+    // Pass 2 fails from the second utterance on: its final verbatim falls
+    // back to the pass-1 words, which must be in stream time.
+    let (events, report) = run_timing(1);
+    check_revisions(&events);
+    let segs = &report.segments;
+    assert_eq!(segs.len(), 2);
+    assert_eq!(texts(&segs[0]), ["f0", "f1", "f2"]);
+    assert_eq!(texts(&segs[1]), ["p0", "p1", "p2"]);
+    assert_within(&segs[1], 3.95, 5.3);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e.warning(), Some(LiveWarning::EngineError { pass: 2, .. })))
     );
 }

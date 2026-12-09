@@ -208,10 +208,15 @@ impl Scenario {
 
 /// Pass-1 engine following a scenario: a word appears 120 ms after it
 /// starts, shows its provisional variant until 150 ms after it ends, and is
-/// reported stable 200 ms after it ends. Time = samples pushed.
+/// reported stable 200 ms after it ends. Scenario time = samples pushed since
+/// creation (the scenario audio starts at stream time 0); reported word times
+/// follow the `StreamingAsr` timing rule: relative to the first sample pushed
+/// since the last [`StreamingAsr::reset`].
 pub struct ScriptedStreamingAsr {
     words: Vec<SimWord>,
     samples: u64,
+    /// `samples` at the last reset: origin of the reported times.
+    base: u64,
     floor: f64,
     last: Option<Hypothesis>,
     pub heard_s: f64,
@@ -224,6 +229,7 @@ impl ScriptedStreamingAsr {
         Self {
             words,
             samples: 0,
+            base: 0,
             floor: f64::MIN,
             last: None,
             heard_s: 0.12,
@@ -234,6 +240,14 @@ impl ScriptedStreamingAsr {
 
     fn now(&self) -> f64 {
         self.samples as f64 / SR
+    }
+
+    /// Scenario word → word timed relative to the last reset.
+    fn relative(&self, mut word: Word) -> Word {
+        let base = self.base as f64 / SR;
+        word.t0 -= base;
+        word.t1 -= base;
+        word
     }
 
     fn hypothesis(&self, now: f64) -> Hypothesis {
@@ -252,7 +266,7 @@ impl ScriptedStreamingAsr {
                     word.text.clone_from(v);
                 }
                 word.confidence = Some(0.8);
-                word
+                self.relative(word)
             })
             .collect();
         let stable_len = visible
@@ -284,7 +298,7 @@ impl StreamingAsr for ScriptedStreamingAsr {
             .words
             .iter()
             .filter(|w| w.word.t0 >= self.floor && w.word.t0 < now)
-            .map(|w| w.word.clone())
+            .map(|w| self.relative(w.word.clone()))
             .collect();
         self.floor = now;
         self.last = None;
@@ -296,6 +310,7 @@ impl StreamingAsr for ScriptedStreamingAsr {
 
     fn reset(&mut self) {
         self.last = None;
+        self.base = self.samples;
     }
 }
 

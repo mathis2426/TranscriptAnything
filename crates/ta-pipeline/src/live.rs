@@ -236,13 +236,16 @@ impl Shared {
         if !sealed {
             e.seg.state = SegmentState::Cleaned;
         }
-        self.emit(&mut st, id);
+        // The erase signal goes out *before* the cleaned revision: a
+        // per-sentence injector would otherwise inject this segment first
+        // and then erase it instead of the previous one.
         if out.erase_previous && !end_pass {
             self.outbox.push(JobEvent::ErasePreviousInjection {
                 job_id: self.cfg.job_id.clone(),
                 segment_id: id,
             });
         }
+        self.emit(&mut st, id);
         if let Some(err) = out.llm_error {
             self.warn(
                 &mut st,
@@ -340,6 +343,14 @@ struct Pass1 {
     pending: Vec<f32>,
     origin: Option<f64>,
     samples_in: u64,
+    /// Samples given to the streaming engine since the session start.
+    asr_fed: u64,
+    /// Samples given to the streaming engine since its last reset.
+    asr_utt_fed: u64,
+    /// Stream time of the first sample given to the streaming engine since
+    /// its last reset: streaming word times are relative to it
+    /// (`ta_core::asr::StreamingAsr` timing rule).
+    asr_base: f64,
     /// Audio since the last cut (trimmed), for pass 2.
     audio: VecDeque<f32>,
     audio_t0: f64,
@@ -481,13 +492,32 @@ impl Pass1 {
     }
 
     fn feed_asr(&mut self, block: &[f32]) {
+        if block.is_empty() {
+            return;
+        }
+        if self.asr_utt_fed == 0 {
+            self.asr_base = self.origin.unwrap_or(0.0) + self.asr_fed as f64 / SR;
+        }
+        self.asr_fed += block.len() as u64;
+        self.asr_utt_fed += block.len() as u64;
         match self.asr.push_audio(block) {
-            Ok(Some(h)) => self.on_hypothesis(&h),
+            Ok(Some(mut h)) => {
+                self.to_stream_time(&mut h);
+                self.on_hypothesis(&h);
+            }
             Ok(None) => {}
             Err(e) => self.shared.warn_now(LiveWarning::EngineError {
                 pass: 1,
                 error: e.to_string(),
             }),
+        }
+    }
+
+    /// Shifts utterance-relative streaming word times to stream time.
+    fn to_stream_time(&self, h: &mut Hypothesis) {
+        for w in &mut h.words {
+            w.t0 += self.asr_base;
+            w.t1 += self.asr_base;
         }
     }
 
@@ -527,6 +557,7 @@ impl Pass1 {
         let pass1_words = match self.asr.finish_utterance() {
             Ok(h) if open.is_some() => {
                 let mut h = h;
+                self.to_stream_time(&mut h);
                 h.stable_len = h.words.len();
                 self.stab.update(&h).words
             }
@@ -540,6 +571,7 @@ impl Pass1 {
             }
         };
         self.asr.reset();
+        self.asr_utt_fed = 0;
         self.stab.reset();
         let (min_utterance_s, pad_s) = (self.shared.cfg.min_utterance_s, self.shared.cfg.pad_s);
         if open.is_none() && end - start < min_utterance_s {
@@ -873,6 +905,9 @@ impl LivePipeline {
             pending: Vec::new(),
             origin: None,
             samples_in: 0,
+            asr_fed: 0,
+            asr_utt_fed: 0,
+            asr_base: 0.0,
             audio: VecDeque::new(),
             audio_t0: 0.0,
             open: None,

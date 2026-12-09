@@ -1,24 +1,43 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Eraser, Play, Square } from "lucide-react";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
 import { LiveControls } from "@/components/LiveControls";
+import { LiveSessionPanel, type ShortcutInfo } from "@/components/LiveSessionPanel";
 import { LiveTranscript } from "@/components/LiveTranscript";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { ModelPresence } from "@/lib/liveSession";
 import { emptyLiveState, liveReducer, orderedSegments } from "@/lib/liveStore";
 import { useT } from "@/lib/preferences";
 import { type Playback, parseScenario, playScenario } from "@/lib/simulator";
 import { useLiveParams } from "@/lib/useLiveParams";
+import { useLiveSession } from "@/lib/useLiveSession";
 import scenarioJson from "@/scenarios/dictation-demo.json";
 import { type LanguageProfile, PRESET_SLIDER_VALUE } from "@/types/core";
 import { ScreenHeader } from "./EmptyState";
 
 const scenario = parseScenario(scenarioJson);
 
+type Mode = "demo" | "mic";
+
+function isShortcutInfo(v: unknown): v is ShortcutInfo {
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    typeof (v as ShortcutInfo).accelerator === "string" &&
+    typeof (v as ShortcutInfo).registered === "boolean"
+  );
+}
+
 export function DictationScreen() {
   const t = useT();
+  const [mode, setMode] = useState<Mode>(isTauri() ? "mic" : "demo");
   const [profile, setProfile] = useState<LanguageProfile>({ kind: "fr_en_mixed" });
   const [slider, setSlider] = useState(PRESET_SLIDER_VALUE.balanced);
   const { params, source } = useLiveParams(slider);
+
+  // ----------------------------------------------------- simulated demo
   const [state, dispatch] = useReducer(liveReducer, emptyLiveState);
   const [playing, setPlaying] = useState(false);
   const playback = useRef<Playback | null>(null);
@@ -60,35 +79,112 @@ export function DictationScreen() {
     });
   };
 
+  // ------------------------------------------------------ real dictation
+  const onError = useCallback((message: string) => toast.error(message), []);
+  const live = useLiveSession(onError);
+  const status = live.state.status;
+  const [models, setModels] = useState<ModelPresence[] | null>(null);
+  const [shortcut, setShortcut] = useState<ShortcutInfo | null>(null);
+
+  // The first status from Rust restores the settings of an armed dictation.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (status === null || synced.current) return;
+    synced.current = true;
+    if (status.armed) {
+      setProfile(status.profile);
+      setSlider(status.slider);
+    }
+  }, [status]);
+
+  // Profile / latency changes reach Rust (applied to the next session).
+  const armed = status?.armed ?? false;
+  const { configure } = live;
+  useEffect(() => {
+    if (!synced.current) return;
+    void configure(armed, profile, slider);
+    // `configure` is a new closure on every render; the inputs are listed.
+  }, [armed, profile, slider]);
+
+  // Required models of the profile, refreshed when the engines change state
+  // (a failed load usually means a missing model).
+  const enginesState = status?.engines.state;
+  const { models: fetchModels } = live;
+  useEffect(() => {
+    if (mode !== "mic" || !live.available) return;
+    let cancelled = false;
+    fetchModels(profile)
+      .then((m) => !cancelled && setModels(m))
+      .catch(() => !cancelled && setModels(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, profile, enginesState, live.available]);
+
+  useEffect(() => {
+    if (!live.available) return;
+    invoke<unknown>("dictation_shortcut")
+      .then((s) => isShortcutInfo(s) && setShortcut(s))
+      .catch(() => setShortcut(null));
+  }, [live.available]);
+
+  // ------------------------------------------------------------- layout
+  const demoSegments = useMemo(() => orderedSegments(state), [state]);
+  const liveSegments = useMemo(
+    () => orderedSegments(live.state.transcript),
+    [live.state.transcript],
+  );
+  const mic = mode === "mic";
+  const segments = mic ? liveSegments : demoSegments;
+  const listening = status?.session.state === "listening" || status?.session.state === "finishing";
+
   const clear = () => {
-    stop();
-    dispatch({ type: "reset" });
+    if (mic) {
+      live.clear();
+    } else {
+      stop();
+      dispatch({ type: "reset" });
+    }
   };
 
-  const segments = useMemo(() => orderedSegments(state), [state]);
+  const switchMode = (value: string) => {
+    if (value !== "demo" && value !== "mic") return;
+    stop();
+    setMode(value);
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-6 p-8">
       <ScreenHeader
         title={t("dictation.title")}
-        subtitle={t("dictation.subtitle")}
+        subtitle={mic ? t("dictation.subtitleMic") : t("dictation.subtitle")}
         actions={
           <>
+            <ToggleGroup
+              type="single"
+              value={mode}
+              onValueChange={switchMode}
+              aria-label={t("dictation.mode")}
+            >
+              <ToggleGroupItem value="mic">{t("dictation.mode.mic")}</ToggleGroupItem>
+              <ToggleGroupItem value="demo">{t("dictation.mode.demo")}</ToggleGroupItem>
+            </ToggleGroup>
             <Button variant="ghost" onClick={clear} disabled={segments.length === 0}>
               <Eraser />
               {t("dictation.clear")}
             </Button>
-            {playing ? (
-              <Button variant="outline" onClick={stop}>
-                <Square className="fill-current" />
-                {t("dictation.stop")}
-              </Button>
-            ) : (
-              <Button onClick={simulate}>
-                <Play className="fill-current" />
-                {t("dictation.simulate")}
-              </Button>
-            )}
+            {!mic &&
+              (playing ? (
+                <Button variant="outline" onClick={stop}>
+                  <Square className="fill-current" />
+                  {t("dictation.stop")}
+                </Button>
+              ) : (
+                <Button onClick={simulate}>
+                  <Play className="fill-current" />
+                  {t("dictation.simulate")}
+                </Button>
+              ))}
           </>
         }
       />
@@ -96,19 +192,32 @@ export function DictationScreen() {
         <LiveTranscript
           segments={segments}
           showUnstableTail={params.show_unstable_tail}
-          live={playing}
-          staleDropped={state.staleDropped}
+          live={mic ? listening : playing}
+          staleDropped={mic ? live.state.transcript.staleDropped : state.staleDropped}
+          emptyMessage={mic ? t("liveSession.empty") : undefined}
         />
-        <LiveControls
-          className="self-start"
-          profile={profile}
-          onProfileChange={setProfile}
-          slider={slider}
-          onSliderChange={setSlider}
-          params={params}
-          paramsSource={source}
-          disabled={playing}
-        />
+        <div className="flex min-h-0 flex-col gap-4 self-start overflow-y-auto">
+          {mic && (
+            <LiveSessionPanel
+              state={live.state}
+              available={live.available}
+              shortcut={shortcut}
+              models={models}
+              onArm={(v) => void live.configure(v, profile, slider)}
+              onStart={() => void live.start()}
+              onStop={() => void live.stop()}
+            />
+          )}
+          <LiveControls
+            profile={profile}
+            onProfileChange={setProfile}
+            slider={slider}
+            onSliderChange={setSlider}
+            params={params}
+            paramsSource={source}
+            disabled={mic ? listening : playing}
+          />
+        </div>
       </div>
     </div>
   );
