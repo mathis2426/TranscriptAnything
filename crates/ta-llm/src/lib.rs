@@ -6,6 +6,8 @@
 //! - [`LlamaServer`]: the llama-server sidecar, started from a placement plan
 //!   (GPU / hybrid / CPU / mmap, MoE experts in RAM) on a random loopback
 //!   port, killed with the app.
+//! - [`runtime`]: the pinned official llama.cpp release the app downloads
+//!   llama-server from, on demand.
 //! - [`clean`]: cleaning by edits (deterministic rules, then LLM span
 //!   deletions validated by [`ta_core::edit::validate_edits`]).
 //! - [`summary`]: map-reduce meeting summary into a
@@ -17,6 +19,7 @@
 pub mod clean;
 pub mod client;
 pub mod endpoint;
+pub mod runtime;
 pub mod server;
 pub mod summary;
 

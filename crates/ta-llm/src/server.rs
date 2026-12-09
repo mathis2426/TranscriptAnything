@@ -108,6 +108,9 @@ pub struct LlamaServerConfig {
     pub cli: Option<ServerCli>,
     /// Extra arguments appended verbatim (e.g. `--flash-attn on`).
     pub extra_args: Vec<OsString>,
+    /// Extra environment variables of the child (e.g. a `PATH` that also
+    /// holds the folder of the CUDA runtime DLLs on Windows).
+    pub env: Vec<(OsString, OsString)>,
 }
 
 impl LlamaServerConfig {
@@ -131,6 +134,7 @@ impl LlamaServerConfig {
             startup_timeout: Duration::from_secs(180),
             cli: None,
             extra_args: Vec::new(),
+            env: Vec::new(),
         }
     }
 }
@@ -262,7 +266,8 @@ impl LlamaServer {
         cmd.args(build_args(cfg, port, cli))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+            .stderr(Stdio::piped())
+            .envs(cfg.env.iter().map(|(k, v)| (k, v)));
         hide_console(&mut cmd);
         let (mut child, guard) = guard::spawn(cmd).map_err(|e| {
             StartError::Fatal(Error::ModelUnavailable(format!(
@@ -353,11 +358,17 @@ impl LlamaServer {
         self.startup
     }
 
-    /// A client bound to this server (loopback policy, API key set).
-    pub fn client(&self) -> Result<OpenAiCompatClient> {
+    /// Client configuration bound to this server (loopback policy, API key
+    /// set), to adjust timeouts before building the client.
+    pub fn client_config(&self) -> ClientConfig {
         let mut config = ClientConfig::new(self.base_url(), self.alias.clone());
         config.api_key = self.api_key.clone();
-        OpenAiCompatClient::new(config)
+        config
+    }
+
+    /// A client bound to this server (loopback policy, API key set).
+    pub fn client(&self) -> Result<OpenAiCompatClient> {
+        OpenAiCompatClient::new(self.client_config())
     }
 
     /// Whether the process is still alive.
