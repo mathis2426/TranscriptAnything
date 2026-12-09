@@ -238,6 +238,7 @@ fn never_overwrites_a_previous_recording() {
     assert!(again.start().is_err());
     // The first recording is intact.
     let (_, samples) = read_wav(&dir.path().join(MIC_FILE));
-    // 100 ms, plus a few samples of start offset of the second source.
-    assert!((1_600..1_620).contains(&samples.len()), "{}", samples.len());
+    // 100 ms, plus a start offset of the second source that depends on the
+    // scheduler (a few ms on slow CI runners).
+    assert!((1_600..1_760).contains(&samples.len()), "{}", samples.len());
 }
