@@ -43,7 +43,13 @@ pub enum KeyState {
 pub enum DictationTrigger {
     Start,
     Stop,
+    /// Escape during a dictation: stop and inject nothing.
+    Cancel,
 }
+
+/// Key that cancels a running dictation. Only registered as a global
+/// shortcut while a dictation runs, so it never steals Escape otherwise.
+pub const CANCEL_SHORTCUT: &str = "Escape";
 
 /// Turns raw press/release events into start/stop, ignoring key auto-repeat
 /// (repeated `Pressed` while the key is held).
@@ -86,6 +92,16 @@ impl ShortcutTracker {
         self.key_down = false;
         self.active = false;
         was_active.then_some(DictationTrigger::Stop)
+    }
+
+    /// Escape pressed: cancels a running dictation. The dictation key may
+    /// still be held (push-to-talk): its release is then ignored.
+    pub fn cancel(&mut self) -> Option<DictationTrigger> {
+        if !self.active {
+            return None;
+        }
+        self.active = false;
+        Some(DictationTrigger::Cancel)
     }
 
     pub fn on_key(&mut self, state: KeyState) -> Option<DictationTrigger> {
@@ -173,6 +189,27 @@ mod tests {
         // The key is considered up: the next press starts again.
         assert_eq!(t.on_key(Pressed), Some(Start));
         assert_eq!(t.reset(), Some(Stop));
+    }
+
+    #[test]
+    fn escape_cancels_and_the_release_is_ignored() {
+        let mut t = ShortcutTracker::new(ShortcutMode::PushToTalk);
+        assert_eq!(t.cancel(), None, "nothing to cancel");
+        assert_eq!(t.on_key(Pressed), Some(Start));
+        assert_eq!(t.cancel(), Some(DictationTrigger::Cancel));
+        assert!(!t.is_active());
+        assert_eq!(t.cancel(), None);
+        // Releasing the held shortcut after Escape does not stop again.
+        assert_eq!(t.on_key(Released), None);
+        assert_eq!(t.on_key(Pressed), Some(Start));
+        assert_eq!(t.on_key(Released), Some(Stop));
+
+        let mut t = ShortcutTracker::new(ShortcutMode::Toggle);
+        t.on_key(Pressed);
+        t.on_key(Released);
+        assert_eq!(t.cancel(), Some(DictationTrigger::Cancel));
+        // The next press starts a new dictation.
+        assert_eq!(t.on_key(Pressed), Some(Start));
     }
 
     #[test]

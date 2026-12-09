@@ -88,7 +88,10 @@ pub enum DictationEvent {
     /// Cancels the last `Erase` (re-injects the erased text, or puts the
     /// utterance back in the buffer).
     UndoErase,
-    /// Abandons the dictation: buffered text is dropped, nothing is injected.
+    /// Abandons the dictation (Escape): buffered text is dropped, nothing
+    /// more is injected. Revisions and `End` arriving afterwards for this
+    /// dictation are ignored until the next `Start`. Text already injected
+    /// (`PerSentence`, `LiveTyping`) stays and remains erasable.
     Cancel,
 }
 
@@ -163,6 +166,9 @@ pub struct InjectionMachine {
     live: Option<LiveSegment>,
     history: InjectionHistory,
     erased: Option<Erased>,
+    /// The current dictation was cancelled (Escape): its late revisions and
+    /// its `End` inject nothing, until the next `Start`.
+    cancelled: bool,
 }
 
 impl Default for InjectionMachine {
@@ -181,6 +187,7 @@ impl InjectionMachine {
             live: None,
             history: InjectionHistory::new(),
             erased: None,
+            cancelled: false,
         }
     }
 
@@ -210,8 +217,22 @@ impl InjectionMachine {
     /// Feeds one event and returns the actions to perform, in order.
     pub fn handle(&mut self, event: DictationEvent) -> Vec<InjectionAction> {
         let policy = self.config.policy;
+        if self.cancelled
+            && matches!(
+                event,
+                DictationEvent::Partial { .. }
+                    | DictationEvent::Final { .. }
+                    | DictationEvent::Cleaned { .. }
+                    | DictationEvent::End
+            )
+        {
+            // Text of a cancelled dictation still flowing out of the
+            // pipeline: dropped.
+            return Vec::new();
+        }
         match event {
             DictationEvent::Start => {
+                self.cancelled = false;
                 self.end_dictation();
                 self.finished.clear();
                 self.context = CursorContext::FRESH;
@@ -261,6 +282,7 @@ impl InjectionMachine {
                 self.finished.extend(ids);
                 self.pending.clear();
                 self.end_dictation();
+                self.cancelled = true;
                 Vec::new()
             }
         }
@@ -678,6 +700,51 @@ mod tests {
         m.handle_all([E::Start, clean(1, "un."), E::End, E::Erase]);
         m.handle_all([E::Start, clean(1, "deux."), E::End]);
         assert!(m.handle(E::UndoErase).is_empty());
+    }
+
+    #[test]
+    fn cancel_ignores_late_revisions_until_the_next_dictation() {
+        for policy in [
+            InjectionPolicy::AtEnd,
+            InjectionPolicy::PerSentence,
+            InjectionPolicy::LiveTyping,
+        ] {
+            let mut m = machine(policy);
+            // Escape while speaking: the pipeline still flushes the
+            // utterance (final, cleaned) and the session ends with `End`.
+            let actions = m.handle_all([
+                E::Start,
+                partial(1, "bonjour"),
+                E::Cancel,
+                fin(1, "bonjour à tous"),
+                clean(2, "deuxième phrase."),
+                E::End,
+            ]);
+            let typed: Vec<&InjectionAction> = actions
+                .iter()
+                .filter(|a| matches!(a, InjectionAction::Inject(_)))
+                .collect();
+            // Live typing may have typed the stable prefix before Escape;
+            // nothing is typed after it.
+            if policy != InjectionPolicy::LiveTyping {
+                assert!(actions.is_empty(), "{policy:?}: {actions:?}");
+            }
+            assert!(typed.len() <= 1, "{policy:?}: {actions:?}");
+            assert_eq!(m.pending_text(), "");
+            // The next dictation works normally.
+            let mut f = RecordingInjector::default();
+            f.apply(&m.handle_all([E::Start, clean(1, "ça marche."), E::End]))
+                .unwrap();
+            assert!(f.text.ends_with("Ça marche. "), "{policy:?}: {}", f.text);
+        }
+    }
+
+    #[test]
+    fn cancel_keeps_the_previous_dictation_erasable() {
+        let mut m = machine(InjectionPolicy::AtEnd);
+        m.handle_all([E::Start, clean(1, "premier."), E::End]);
+        m.handle_all([E::Start, clean(1, "oups"), E::Cancel, E::End]);
+        assert_eq!(m.handle(E::Erase), vec![InjectionAction::Backspace(9)]);
     }
 
     #[test]

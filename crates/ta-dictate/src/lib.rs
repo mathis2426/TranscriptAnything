@@ -34,7 +34,9 @@ pub use normalize::{FrenchSpacing, NormalizeOptions, normalize};
 pub use policy::{
     DictationEvent, InjectionAction, InjectionMachine, InjectionPolicy, MachineConfig,
 };
-pub use shortcut::{DEFAULT_SHORTCUT, DictationTrigger, KeyState, ShortcutMode, ShortcutTracker};
+pub use shortcut::{
+    CANCEL_SHORTCUT, DEFAULT_SHORTCUT, DictationTrigger, KeyState, ShortcutMode, ShortcutTracker,
+};
 
 /// Errors of the OS injectors.
 #[derive(Debug, thiserror::Error)]
