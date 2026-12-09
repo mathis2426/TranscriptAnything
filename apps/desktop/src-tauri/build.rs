@@ -38,6 +38,12 @@ fn main() {
             "library_export",
             "library_settings",
             "set_library_settings",
+            "import_status",
+            "import_models",
+            "import_start",
+            "import_cancel",
+            "import_result",
+            "import_pick_file",
         ]),
     ))
     .expect("failed to run tauri-build");

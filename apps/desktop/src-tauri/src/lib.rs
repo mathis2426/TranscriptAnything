@@ -4,6 +4,7 @@ use tauri::Manager;
 mod dictation;
 mod engines;
 mod gpu;
+mod import;
 mod lab;
 pub mod library;
 mod live;
@@ -28,6 +29,7 @@ pub fn run() {
             library::setup(app.handle());
             dictation::setup(app.handle())?;
             live::setup(app.handle());
+            import::setup(app.handle());
             if gpu::BuildGpu::current().cuda
                 && let Some(window) = app.get_webview_window("main")
             {
@@ -72,6 +74,12 @@ pub fn run() {
             library::library_export,
             library::library_settings,
             library::set_library_settings,
+            import::import_status,
+            import::import_models,
+            import::import_start,
+            import::import_cancel,
+            import::import_result,
+            import::import_pick_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -5244,8 +5244,10 @@ dependencies = [
 name = "ta-pipeline"
 version = "0.1.0"
 dependencies = [
+ "hound",
  "serde",
  "serde_json",
+ "ta-asr",
  "ta-core",
  "ta-llm",
 ]
@@ -5924,6 +5926,7 @@ dependencies = [
  "ta-dictate",
  "ta-export",
  "ta-llm",
+ "ta-media",
  "ta-models",
  "ta-pipeline",
  "ta-store",

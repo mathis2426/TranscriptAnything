@@ -42,7 +42,6 @@ const CHOICES: Choice[] = [
     hint: "home.importHint",
     icon: ArrowDownToLine,
     tone: "bg-cleaned-soft text-cleaned",
-    soon: true,
   },
 ];
 

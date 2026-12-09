@@ -487,3 +487,148 @@ fn real_ffmpeg_produces_16k_mono_when_available() {
         bytes.len()
     );
 }
+
+#[test]
+fn prepare_installs_missing_tools_then_fetches_the_video_audio() {
+    use ta_media::{MediaInput, PrepareEvent, missing_sidecars, prepare_audio};
+
+    let server = FileServer::start();
+    let dir = temp_dir("prepare-url");
+    let m = manager(
+        &server,
+        &dir.join("sidecars"),
+        serve_sidecars(&server, None),
+    );
+    let input = MediaInput::Youtube("https://youtu.be/dQw4w9WgXcQ".into());
+    assert_eq!(missing_sidecars(&m, &input).len(), 3);
+
+    let mut steps: Vec<String> = Vec::new();
+    let mut tools = Vec::new();
+    let work = dir.join("work");
+    let prepared = prepare_audio(
+        &m,
+        &input,
+        &work,
+        &mut |e| {
+            let step = match &e {
+                PrepareEvent::Tool { kind, count, .. } => {
+                    assert_eq!(*count, 3);
+                    if tools.last() != Some(kind) {
+                        tools.push(*kind);
+                    }
+                    "tool"
+                }
+                PrepareEvent::Metadata { title, duration_s } => {
+                    assert_eq!(title, "Réunion d'équipe — bilan T4");
+                    assert_eq!(*duration_s, Some(212.0));
+                    "metadata"
+                }
+                PrepareEvent::Video(_) => "video",
+                PrepareEvent::Extract(_) => "extract",
+            };
+            if steps.last().map(String::as_str) != Some(step) {
+                steps.push(step.into());
+            }
+        },
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(steps, ["tool", "metadata", "video", "extract"]);
+    assert_eq!(tools, SidecarKind::ALL);
+    assert!(missing_sidecars(&m, &input).is_empty());
+    assert_eq!(prepared.title, "Réunion d'équipe — bilan T4");
+    // The YouTube duration is the hint given to ffmpeg.
+    assert_eq!(prepared.duration_s, Some(212.0));
+    let chapters = prepared.chapters();
+    assert_eq!(chapters.len(), 3);
+    assert_eq!(chapters[1].title, "Budget 2027");
+    assert_eq!((chapters[1].t0, chapters[1].t1), (61.5, 150.0));
+    assert_eq!(&fs::read(&prepared.wav).unwrap()[..4], b"RIFF");
+    assert!(prepared.wav.starts_with(&work));
+    assert!(!work.join("download").exists(), "downloaded stream deleted");
+
+    // Second run: nothing to install, no tool event.
+    let mut tool_events = 0;
+    prepare_audio(
+        &m,
+        &input,
+        &work,
+        &mut |e| tool_events += usize::from(matches!(e, PrepareEvent::Tool { .. })),
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(tool_events, 0);
+
+    // A bad URL is refused before any download.
+    let err = prepare_audio(
+        &m,
+        &MediaInput::Youtube("https://example.com/v".into()),
+        &work,
+        &mut |_| {},
+        &CancelToken::new(),
+    )
+    .unwrap_err();
+    assert!(matches!(err, MediaError::InvalidUrl(_)), "{err}");
+}
+
+#[test]
+fn prepare_converts_a_local_file_and_can_be_cancelled() {
+    use ta_media::{MediaInput, PrepareEvent, prepare_audio};
+
+    let server = FileServer::start();
+    let dir = temp_dir("prepare-file");
+    let m = manager(
+        &server,
+        &dir.join("sidecars"),
+        serve_sidecars(&server, None),
+    );
+    let video = dir.join("réunion.mp4");
+    fs::write(&video, b"not really a video").unwrap();
+    let input = MediaInput::File(video.clone());
+
+    // Cancelled before the start: nothing is downloaded.
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    let err = prepare_audio(&m, &input, &dir.join("w"), &mut |_| {}, &cancel).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            MediaError::Cancelled | MediaError::Download(DownloadError::Cancelled)
+        ),
+        "{err}"
+    );
+    assert!(m.locate(SidecarKind::Ffmpeg).is_none());
+
+    // Only ffmpeg is needed for a file.
+    let mut tools = std::collections::BTreeSet::new();
+    let mut extract = 0;
+    let prepared = prepare_audio(
+        &m,
+        &input,
+        &dir.join("w"),
+        &mut |e| match e {
+            PrepareEvent::Tool { kind, .. } => {
+                tools.insert(kind);
+            }
+            PrepareEvent::Extract(_) => extract += 1,
+            other => panic!("unexpected {other:?}"),
+        },
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(tools.into_iter().collect::<Vec<_>>(), [SidecarKind::Ffmpeg]);
+    assert!(extract > 0);
+    assert_eq!(prepared.title, "réunion");
+    assert!(prepared.chapters().is_empty() && prepared.info.is_none());
+    assert!(m.locate(SidecarKind::YtDlp).is_none());
+
+    let err = prepare_audio(
+        &m,
+        &MediaInput::File(dir.join("absent.mp4")),
+        &dir.join("w"),
+        &mut |_| {},
+        &CancelToken::new(),
+    )
+    .unwrap_err();
+    assert!(matches!(err, MediaError::Io { .. }), "{err}");
+}

@@ -213,6 +213,16 @@ Règles :
 | webpki-roots | CDLA-Permissive-2.0 | Outil de build seulement (script de `sherpa-onnx-sys`) : jamais livré |
 | tar (+ filetime), bzip2, libbz2-rs-sys | MIT OR Apache-2.0 / bzip2-1.0.6 (libbz2-rs-sys) | Extraction des archives `.tar.bz2` / `.tar.gz` des modèles après téléchargement (`ta-models`). libbz2-rs-sys est **livré** : mention « bzip2 © Julian Seward » dans l'écran « À propos » |
 
+## Dépendances Rust ajoutées en phase 2 (lots 2.2 / 2.3 : fichier ou vidéo)
+| Crate | Licence | Usage |
+|---|---|---|
+| tauri-plugin-dialog 2.9 | Apache-2.0 OR MIT | Fenêtre « Choisir un fichier » de l'écran « Un fichier ou une vidéo » |
+| rfd 0.18 (transitive) | MIT | Boîtes de dialogue natives (Windows, macOS, GTK) |
+| tauri-plugin-fs 2.8 (transitive) | Apache-2.0 OR MIT | Tiré par le plugin de dialogue ; aucune commande `fs` exposée à l'interface |
+| objc2-uniform-type-identifiers (transitive, macOS) | Zlib OR Apache-2.0 OR MIT | Filtres de types de fichiers sous macOS |
+
+`hound` (déjà listé) sert aussi à lire le WAV 16 kHz en flux dans `ta-pipeline::batch` ; `ta-asr` y devient une dépendance (feature `real-engines` pour les essais avec de vrais modèles).
+
 ### Sources des sidecars téléchargés à la demande (Windows x64)
 | Sidecar | Origine | Vérification | Remarque |
 |---|---|---|---|

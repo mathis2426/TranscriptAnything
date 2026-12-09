@@ -11,6 +11,20 @@ serde_json.workspace = true
 ta-core.workspace = true
 # Pass 3 adapter (`LlmCleaner` → `ta_llm::clean_segment_report`). Internal crate.
 ta-llm = { path = "../ta-llm" }
+# Batch job (`batch`): anti-drift guard and resampler, pure Rust in the
+# default build (internal crate).
+ta-asr = { path = "../ta-asr" }
+# Streams WAV files in the batch job (Apache-2.0, already used by ta-audio).
+hound = "3.5.1"
+
+[features]
+# Real sherpa-onnx engines for the `batch_lab` example and the `#[ignore]`
+# real-model test (`tests/batch_models.rs`).
+real-engines = ["ta-asr/sherpa"]
 
 [dev-dependencies]
 ta-core = { workspace = true, features = ["testing"] }
+
+[[example]]
+name = "batch_lab"
+required-features = ["real-engines"]

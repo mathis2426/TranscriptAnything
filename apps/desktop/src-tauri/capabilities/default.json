@@ -39,6 +39,12 @@
     "allow-library-delete",
     "allow-library-export",
     "allow-library-settings",
-    "allow-set-library-settings"
+    "allow-set-library-settings",
+    "allow-import-status",
+    "allow-import-models",
+    "allow-import-start",
+    "allow-import-cancel",
+    "allow-import-result",
+    "allow-import-pick-file"
   ]
 }

@@ -2,12 +2,14 @@
 
 import { dictationEn, dictationFr } from "./dictation";
 import { libraryEn, libraryFr } from "./library";
+import { importEn, importFr } from "./import";
 import { modelsEn, modelsFr } from "./models";
 
 const fr = {
   ...modelsFr,
   ...dictationFr,
   ...libraryFr,
+  ...importFr,
   "app.name": "Transcript Anything",
   "app.tagline": "Transcription 100 % locale",
   "app.local": "Tout reste sur cet ordinateur",
@@ -209,6 +211,7 @@ const en: Messages = {
   ...modelsEn,
   ...dictationEn,
   ...libraryEn,
+  ...importEn,
   "app.name": "Transcript Anything",
   "app.tagline": "100% local transcription",
   "app.local": "Everything stays on this computer",

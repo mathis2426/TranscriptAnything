@@ -120,5 +120,28 @@ Les captures viennent de la démo du navigateur (exemples fictifs) ; dans l'appl
 
 À me renvoyer : si une dictée n'apparaît pas, si la recherche sans accents échoue, ou si un export s'ouvre mal (avec le fichier exporté si possible).
 
+### 4.6 Transcrire un fichier ou une vidéo YouTube (nouveau)
+Rien à brancher : il suffit d'un fichier audio ou vidéo (MP3, WAV, M4A, MP4, MKV, MOV…) ou d'un lien YouTube. La transcription se fait sur votre PC ; Internet ne sert qu'à télécharger la vidéo YouTube et, **la première fois seulement**, les outils qui lisent les vidéos (ffmpeg, et pour YouTube yt-dlp et Deno, environ 200 Mo en tout).
+
+1. **Modèles** : **Réglages → Gérer les modèles** → choisissez la langue parlée → *Tester mon PC* → *Choisir cette configuration*, puis téléchargez :
+   - pour **Français** ou **Anglais** : **Silero VAD v6**, **Parakeet TDT v3** et **Qwen3-ASR 0.6B** (ce dernier vérifie les passages douteux ; sans lui la transcription marche quand même, en moins sûr) ;
+   - pour **Français + anglais mélangés** : **Silero VAD v6** et **Qwen3-ASR 0.6B**.
+
+   S'il en manque un, l'écran **Un fichier ou une vidéo** l'indique « manquant » et propose **Télécharger les modèles manquants**.
+2. **Accueil → Un fichier ou une vidéo**.
+3. Au choix :
+   - **glissez un fichier** depuis l'Explorateur Windows sur la fenêtre, ou cliquez **Choisir un fichier** ;
+   - **ou collez un lien YouTube** dans le champ « Lien d'une vidéo YouTube » (par exemple la vidéo de 13 minutes déjà essayée avec le kit de test).
+4. Choisissez la **langue parlée** (par défaut, celle de votre configuration), puis cliquez **Transcrire**.
+5. Suivez les étapes : *Téléchargement des outils* (la première fois), *Téléchargement de la vidéo* (YouTube), *Extraction du son*, *Chargement des modèles* (environ une minute la première fois), puis *Transcription* avec le pourcentage et le temps restant estimé. Les premiers passages s'affichent pendant la transcription. Essayez aussi **Annuler** en cours de route : l'écran doit dire « Transcription annulée ».
+6. À la fin : le titre, la durée, les chapitres (vidéos YouTube qui en ont), puis le texte, passage par passage, avec l'heure de début (0:00, 1:15…). **Tout copier** met le texte dans le presse-papier (collez-le dans le Bloc-notes pour vérifier). **Exporter** est grisé : il arrive bientôt, comme l'enregistrement dans la **Bibliothèque**.
+
+Ordre de grandeur mesuré sur un processeur à 4 cœurs : en **Français + anglais mélangés**, une vidéo de 10 minutes demande environ 5 minutes ; en **Français** sur un son propre, environ 1 minute (plus si le son est bruité, car les passages douteux sont vérifiés une seconde fois). La version carte graphique (§ 4.2) n'accélère pas encore cet écran.
+
+À me renvoyer :
+- pour un fichier et pour une vidéo YouTube : la durée de la vidéo, le temps total affiché à la fin (« Transcrit en … »), et une capture du résultat ;
+- les passages mal transcrits (heure + ce qui a été dit réellement) ;
+- tout message d'erreur (capture), en particulier si une étape reste bloquée.
+
 ## 5. En cas de problème
 Faites une capture d'écran du message et envoyez-la dans la conversation.

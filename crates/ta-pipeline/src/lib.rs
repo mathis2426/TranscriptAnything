@@ -15,7 +15,12 @@
 //! Time comes from an injectable [`Clock`]; [`Scheduling::Manual`] plus
 //! [`SimClock`] make every behaviour testable without threads or sleeps.
 //! [`sim`] provides scripted engines for tests and the `live_sim` example.
+//!
+//! Files (lots 2.2 / 2.3): [`BatchJob`] transcribes a whole file — VAD,
+//! segments, profile engine with the anti-drift guard — into a
+//! [`ta_core::transcript::Transcript`] (see [`batch`]).
 
+pub mod batch;
 pub mod clean;
 pub mod clock;
 pub mod config;
@@ -26,6 +31,10 @@ pub mod sim;
 pub mod stabilize;
 pub mod view;
 
+pub use batch::{
+    BatchAudio, BatchConfig, BatchEngines, BatchJob, BatchOutput, BatchReport, MemoryAudio,
+    TranscriptMeta, WavAudio,
+};
 pub use clean::{CleanInput, CleanOutput, Cleaner, LlmCleaner};
 pub use clock::{Clock, SimClock, SystemClock};
 pub use config::{LiveConfig, SaturationPolicy, SessionMode, StabilityPolicy, parse_preset};
