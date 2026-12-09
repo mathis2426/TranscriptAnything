@@ -18,7 +18,7 @@ Dans la même page **Artifacts**, téléchargez aussi **transcript-anything-wind
 
 | Fichier | Durée | Ce qu'il vérifie | Ce qu'il faut me renvoyer |
 |---|---|---|---|
-| `1-tester-mon-pc.bat` | 10 s | Carte graphique, mémoire, réglages proposés | Le fichier `rapport-materiel.json` |
+| `1-tester-mon-pc.bat` (remplacé par l'écran **Modèles → Tester mon PC** de l'application) | 10 s | Carte graphique, mémoire, réglages proposés | Le fichier `rapport-materiel.json` |
 | `2-test-dictee.bat` | 1 min | L'application sait écrire puis effacer dans Bloc-notes, Word, Teams… | Pour chaque application : OK / partiel / rien |
 | `3-test-enregistrement-2min.bat` | 2 min | Enregistrement simultané du micro et du son du PC | « Les deux fichiers s'écoutent bien » ou non |
 | `4-test-visio-30min.bat` | 30 min | Le vrai cas : une visio Teams/Meet/Zoom | Le fichier `manifest.json` |
@@ -29,6 +29,8 @@ Dans la même page **Artifacts**, téléchargez aussi **transcript-anything-wind
 | Écran | À faire | Ce qui doit se passer |
 |---|---|---|
 | **Dictée** → bouton *Simuler* | Regarder la démo, essayer le curseur de latence | Le texte apparaît en gris, se corrige, puis se nettoie (« lundi, non pardon, mardi » → « mardi ») |
+| **Modèles** → *Tester mon PC* | Choisir la langue parlée, cliquer « Tester mon PC » | Votre matériel en mots simples, puis 1 à 3 choix (Léger / Équilibré / Qualité). Un choix grisé explique pourquoi il n'est pas disponible. |
+| **Modèles** → *Choisir cette configuration* puis *Télécharger* | Accepter la licence, lancer un téléchargement, essayer *Annuler* puis *Reprendre* | La barre avance, la reprise repart là où elle s'était arrêtée, l'état passe à « Prêt » |
 | **Réglages** | Changer de thème | Clair / sombre |
 
 Les vrais moteurs (transcription, IA) arriveront au fil de la phase 1. Ce guide sera complété à chaque nouvel essai : capture du son d'une visio, raccourci de dictée, calibrage « Tester mon PC ».
