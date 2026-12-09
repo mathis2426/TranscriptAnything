@@ -231,6 +231,7 @@ impl LiveManager {
             inner.slot = Slot::Idle;
             inner.generation += 1;
         }
+        self.drop_outdated_engines(&mut inner);
         if armed {
             self.ensure_loading(&mut inner);
         }
@@ -242,6 +243,7 @@ impl LiveManager {
     pub fn start(&self, inject: bool) -> LiveStatus {
         let mut inner = lock(&self.inner);
         if inner.session.is_none() {
+            self.drop_outdated_engines(&mut inner);
             match &inner.slot {
                 Slot::Ready(engines) => {
                     let engines = Arc::clone(engines);
@@ -265,6 +267,19 @@ impl LiveManager {
             a.stop.cancel();
         }
         self.publish(&inner)
+    }
+
+    /// Drops ready engines that are not the ones the loader would load now
+    /// (another configuration was chosen on the « Modèles » screen). A
+    /// running session keeps its own engines.
+    fn drop_outdated_engines(&self, inner: &mut Inner) {
+        if let Slot::Ready(engines) = &inner.slot
+            && let Some(plan) = self.deps.loader.plan(&inner.profile)
+            && engines.models.as_ref() != Some(&plan)
+        {
+            inner.slot = Slot::Idle;
+            inner.generation += 1;
+        }
     }
 
     fn ensure_loading(&self, inner: &mut Inner) {

@@ -1,24 +1,25 @@
-//! Engines of the live dictation: which models a language profile needs
-//! (picked from `models/catalog.json`), where their files are, and loading
-//! them once so every dictation reuses them.
+//! Engines of the live dictation: which models a language profile needs,
+//! where their files are, and loading them once so every dictation reuses
+//! them.
 //!
-//! Models live in `<models root>/<catalog id>/`, the root being
-//! `$TA_MODELS_DIR` when set (development) or `<app data dir>/models` (where
-//! the « Modèles » screen downloads them). Nothing is ever downloaded here: a
-//! missing model is a clear error that names it.
+//! The models come from the configuration chosen on the « Modèles » screen
+//! (`model-config.json`, see [`crate::lab`]) when there is one for the
+//! profile, else from the catalog defaults ([`pick_models`]). They live in
+//! [`crate::models::models_dir`]`/<catalog id>/`. Nothing is ever
+//! downloaded here: a missing model is a clear error that names it.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use ta_asr::registry::{self, EngineOptions, EngineRegistry, EngineRequest};
 use ta_core::asr::{AsrEngine, EngineInfo, Hypothesis, StreamingAsr};
 use ta_core::lang::LanguageProfile;
 use ta_core::vad::{Vad, VadConfig};
+use ta_models::{Catalog, ModelEntry, Role, Runtime};
 use ta_pipeline::{Cleaner, LiveEngines};
 
-/// The model catalog, compiled in (the « Modèles » screen uses the same file).
-const CATALOG: &str = include_str!("../../../../models/catalog.json");
+use crate::lab::{ChosenConfiguration, MODEL_CONFIG_FILE};
 
 /// Role of a model in the live pipeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -30,12 +31,22 @@ pub enum ModelRole {
 }
 
 impl ModelRole {
-    /// Role name in the catalog's `roles` lists.
-    fn catalog_role(self) -> &'static str {
+    /// Matching catalog role.
+    fn catalog_role(self) -> Role {
         match self {
-            ModelRole::Vad => "vad",
-            ModelRole::LivePass1 => "live_pass1",
-            ModelRole::FinalPass2 => "final_pass2",
+            ModelRole::Vad => Role::Vad,
+            ModelRole::LivePass1 => Role::LivePass1,
+            ModelRole::FinalPass2 => Role::FinalPass2,
+        }
+    }
+
+    /// Role name in `model-config.json` (`ta_models::PlanRole`); the VAD is
+    /// not part of the calibrated plan.
+    fn plan_role(self) -> Option<&'static str> {
+        match self {
+            ModelRole::Vad => None,
+            ModelRole::LivePass1 => Some("live_stt"),
+            ModelRole::FinalPass2 => Some("final_stt"),
         }
     }
 
@@ -47,6 +58,18 @@ impl ModelRole {
             ModelRole::FinalPass2 => spec.batch,
         }
     }
+
+    /// Whether the live dictation of this build can load `entry` for this
+    /// role under `profile`: a sherpa-onnx model (the CPU runtime compiled
+    /// into the app; Kyutai needs the `kyutai` feature and a GPU to be
+    /// real-time, doc 06; transcribe.cpp is not integrated yet) that
+    /// `ta-asr` can build for the role.
+    fn can_load(self, entry: &ModelEntry, profile: &LanguageProfile) -> bool {
+        entry.runtime == Some(Runtime::SherpaOnnx)
+            && entry.roles.contains(&self.catalog_role())
+            && entry.serves_profile(profile)
+            && registry::spec(&entry.id).is_some_and(|s| self.fits(s))
+    }
 }
 
 /// A model chosen for a role.
@@ -57,6 +80,11 @@ pub struct ModelPick {
     pub model_id: String,
     /// Display name from the catalog.
     pub name: String,
+    /// Name of the model of the chosen configuration that this one replaces
+    /// because the live dictation cannot load it yet (e.g. Kyutai or
+    /// Qwen3-ASR 1.7B); `None` when the chosen model is used as is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<String>,
 }
 
 /// The three models of a live session.
@@ -73,34 +101,6 @@ impl LiveModels {
     }
 }
 
-#[derive(Deserialize)]
-struct CatalogFile {
-    models: Vec<CatalogModel>,
-}
-
-#[derive(Deserialize)]
-struct CatalogModel {
-    id: String,
-    name: String,
-    #[serde(default)]
-    runtime: Option<String>,
-    #[serde(default)]
-    profiles: Vec<String>,
-    #[serde(default)]
-    roles: Vec<String>,
-    #[serde(default)]
-    status: Option<String>,
-}
-
-fn profile_key(profile: &LanguageProfile) -> &'static str {
-    match profile {
-        LanguageProfile::FrEnMixed => "fr_en_mixed",
-        LanguageProfile::French => "french",
-        LanguageProfile::English => "english",
-        LanguageProfile::Other { .. } => "other",
-    }
-}
-
 /// French label of a profile, for messages.
 pub fn profile_label(profile: &LanguageProfile) -> &'static str {
     match profile {
@@ -111,56 +111,48 @@ pub fn profile_label(profile: &LanguageProfile) -> &'static str {
     }
 }
 
-/// Picks the models of the live pipeline for `profile` from the catalog.
-///
-/// For each role, the candidates are the catalog entries that list the role
-/// and the profile, run on **sherpa-onnx** (the CPU runtime compiled into the
-/// app; Kyutai needs the `kyutai` feature and a GPU to be real-time, doc 06)
-/// and that `ta-asr` can build for that role. `default` entries win over
-/// `candidate` ones; `rejected` entries are never used. With the current
-/// catalog: Silero VAD + Nemotron 3.5 Streaming for every live profile, then
-/// Parakeet TDT v3 for French and English, and Qwen3-ASR 0.6B for the mixed
-/// profile (Parakeet translates mixed French/English into English, doc 06
-/// §1.1, so the catalog does not list it for `fr_en_mixed`).
-pub fn pick_models(profile: &LanguageProfile) -> Result<LiveModels, String> {
-    if !profile.supports_live() {
-        return Err(format!(
+fn catalog() -> Result<&'static Catalog, String> {
+    crate::models::catalog().map_err(|e| format!("Catalogue des modèles illisible : {}", e.message))
+}
+
+fn live_check(profile: &LanguageProfile) -> Result<(), String> {
+    if profile.supports_live() {
+        Ok(())
+    } else {
+        Err(format!(
             "Le profil « {} » n'a pas de dictée en direct : choisissez Français, Anglais ou Français + anglais mélangés.",
             profile_label(profile)
-        ));
+        ))
     }
-    let catalog: CatalogFile = serde_json::from_str(CATALOG)
-        .map_err(|e| format!("Catalogue des modèles illisible : {e}"))?;
-    let key = profile_key(profile);
+}
+
+/// Default models of the live pipeline for `profile`, from the catalog.
+///
+/// For each role, the candidates are the non-rejected catalog entries that
+/// list the role and the profile and that this build can load
+/// ([`ModelRole::can_load`]); `default` entries win over `candidate` ones.
+/// With the current catalog: Silero VAD + Nemotron 3.5 Streaming for every
+/// live profile, then Parakeet TDT v3 for French and English, and
+/// Qwen3-ASR 0.6B for the mixed profile (Parakeet translates mixed
+/// French/English into English, doc 06 §1.1, so the catalog does not list
+/// it for `fr_en_mixed`; Kyutai and Qwen3-ASR 1.7B are not sherpa-onnx).
+pub fn pick_models(profile: &LanguageProfile) -> Result<LiveModels, String> {
+    live_check(profile)?;
+    let catalog = catalog()?;
     let pick = |role: ModelRole| -> Result<ModelPick, String> {
-        let mut candidates: Vec<(u8, &CatalogModel)> = catalog
-            .models
-            .iter()
-            .filter(|m| m.runtime.as_deref() == Some("sherpa_onnx"))
-            .filter(|m| m.profiles.iter().any(|p| p == key))
-            .filter(|m| m.roles.iter().any(|r| r == role.catalog_role()))
-            .filter(|m| registry::spec(&m.id).is_some_and(|s| role.fits(s)))
-            .filter_map(|m| {
-                let rank = match m.status.as_deref() {
-                    Some("default") => 0,
-                    Some("rejected") => return None,
-                    _ => 1,
-                };
-                Some((rank, m))
-            })
-            .collect();
-        // Stable: catalog order among models of the same status.
-        candidates.sort_by_key(|(rank, _)| *rank);
-        candidates
-            .first()
-            .map(|(_, m)| ModelPick {
+        catalog
+            .for_profile(profile, role.catalog_role())
+            .into_iter()
+            .find(|m| role.can_load(m, profile))
+            .map(|m| ModelPick {
                 role,
                 model_id: m.id.clone(),
                 name: m.name.clone(),
+                replaces: None,
             })
             .ok_or_else(|| {
                 format!(
-                    "Aucun modèle du catalogue ne peut tenir le rôle « {} » pour le profil « {} ».",
+                    "Aucun modèle du catalogue ne peut tenir le rôle « {:?} » pour le profil « {} ».",
                     role.catalog_role(),
                     profile_label(profile)
                 )
@@ -173,13 +165,62 @@ pub fn pick_models(profile: &LanguageProfile) -> Result<LiveModels, String> {
     })
 }
 
-/// Root folder of the models: `$TA_MODELS_DIR` if set and not empty, else
-/// `<app data dir>/models`.
-pub fn models_root(app_data_dir: Option<PathBuf>) -> Option<PathBuf> {
-    match std::env::var_os("TA_MODELS_DIR") {
-        Some(dir) if !dir.is_empty() => Some(PathBuf::from(dir)),
-        _ => app_data_dir.map(|d| d.join("models")),
-    }
+/// Models of the live pipeline for `profile`, honouring the configuration
+/// chosen on the « Modèles » screen.
+///
+/// `chosen` applies only when it was made for the same profile (its models
+/// are calibrated per profile). Its `live_stt` and `final_stt` models are
+/// used when this build can load them; otherwise the catalog default of the
+/// role is used and [`ModelPick::replaces`] names the chosen model, so the
+/// UI can say so. The VAD is always the catalog default. The `cleaning`
+/// model is not used yet: the live cleaner runs its rules only.
+pub fn plan_models(
+    profile: &LanguageProfile,
+    chosen: Option<&ChosenConfiguration>,
+) -> Result<LiveModels, String> {
+    let defaults = pick_models(profile)?;
+    let Some(chosen) = chosen.filter(|c| &c.profile == profile) else {
+        return Ok(defaults);
+    };
+    let catalog = catalog()?;
+    let apply = |default: ModelPick| -> ModelPick {
+        let wanted = default
+            .role
+            .plan_role()
+            .and_then(|role| chosen.models.iter().find(|m| m.role == role));
+        let Some(wanted) = wanted else {
+            return default;
+        };
+        match catalog.get(&wanted.model_id) {
+            Some(entry) if default.role.can_load(entry, profile) => ModelPick {
+                role: default.role,
+                model_id: entry.id.clone(),
+                name: entry.name.clone(),
+                replaces: None,
+            },
+            entry => {
+                let name = entry
+                    .map(|e| e.name.clone())
+                    .or_else(|| (!wanted.model_name.is_empty()).then(|| wanted.model_name.clone()))
+                    .unwrap_or_else(|| wanted.model_id.clone());
+                ModelPick {
+                    replaces: Some(name),
+                    ..default
+                }
+            }
+        }
+    };
+    Ok(LiveModels {
+        vad: defaults.vad,
+        streaming: apply(defaults.streaming),
+        batch: apply(defaults.batch),
+    })
+}
+
+/// Reads `model-config.json` from the application config directory
+/// (`None` when absent or unreadable: the catalog defaults apply).
+pub fn read_chosen(config_dir: Option<&Path>) -> Option<ChosenConfiguration> {
+    crate::lab::read_json(&config_dir?.join(MODEL_CONFIG_FILE))
 }
 
 fn missing_message(pick: &ModelPick, dir: &Path, detail: &str) -> String {
@@ -191,9 +232,35 @@ fn missing_message(pick: &ModelPick, dir: &Path, detail: &str) -> String {
     )
 }
 
-/// Finds the folder holding the files of `pick`: `<root>/<id>/` itself, or
-/// its only sub-folder that holds them (an upstream archive extracted in
-/// place keeps its top-level folder).
+/// How deep [`locate`] looks under `<root>/<id>/`: the downloader keeps the
+/// upstream paths (Silero lands in `src/silero_vad/data/`) and an archive
+/// extracted in place keeps its top-level folder.
+const LOCATE_DEPTH: usize = 4;
+
+/// First folder at most `depth` levels under `dir` (itself included) that
+/// holds the files of `spec`. Hidden folders are skipped.
+fn find_files(spec: &registry::EngineSpec, dir: &Path, depth: usize) -> Option<PathBuf> {
+    if registry::resolve_files(spec, dir).is_ok() {
+        return Some(dir.to_path_buf());
+    }
+    if depth == 0 {
+        return None;
+    }
+    let mut subdirs: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    subdirs.sort();
+    subdirs
+        .iter()
+        .find_map(|sub| find_files(spec, sub, depth - 1))
+}
+
+/// Finds the folder holding the files of `pick` under `<root>/<id>/` (that
+/// folder or one of its sub-folders, see [`LOCATE_DEPTH`]).
 pub fn locate(root: &Path, pick: &ModelPick) -> Result<PathBuf, String> {
     let spec = registry::spec(&pick.model_id)
         .ok_or_else(|| format!("Modèle inconnu du moteur : {}", pick.model_id))?;
@@ -201,16 +268,12 @@ pub fn locate(root: &Path, pick: &ModelPick) -> Result<PathBuf, String> {
     if !dir.is_dir() {
         return Err(missing_message(pick, &dir, ""));
     }
-    if registry::resolve_files(spec, &dir).is_ok() {
-        return Ok(dir);
+    if let Some(found) = find_files(spec, &dir, LOCATE_DEPTH) {
+        return Ok(found);
     }
     let mut archives = false;
     if let Ok(entries) = std::fs::read_dir(&dir) {
         for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() && registry::resolve_files(spec, &path).is_ok() {
-                return Ok(path);
-            }
             let name = entry.file_name().to_string_lossy().to_lowercase();
             archives |= name.ends_with(".tar.bz2") || name.ends_with(".tar.gz");
         }
@@ -238,12 +301,14 @@ pub struct ModelPresence {
     pub problem: Option<String>,
 }
 
-/// Which models `profile` needs and whether they are on disk.
+/// Which models `profile` needs (see [`plan_models`]) and whether they are
+/// on disk.
 pub fn presence(
     root: Option<&Path>,
     profile: &LanguageProfile,
+    chosen: Option<&ChosenConfiguration>,
 ) -> Result<Vec<ModelPresence>, String> {
-    let models = pick_models(profile)?;
+    let models = plan_models(profile, chosen)?;
     Ok(models
         .all()
         .into_iter()
@@ -356,6 +421,13 @@ pub trait EngineLoader: Send + Sync + 'static {
         profile: &LanguageProfile,
         progress: &dyn Fn(LoadProgress),
     ) -> Result<LoadedEngines, String>;
+
+    /// The models [`EngineLoader::load`] would load now, when the loader can
+    /// tell cheaply. The manager reloads engines that no longer match (a new
+    /// configuration chosen on the « Modèles » screen). `None`: no check.
+    fn plan(&self, _profile: &LanguageProfile) -> Option<LiveModels> {
+        None
+    }
 }
 
 /// French message for an engine creation error.
@@ -375,16 +447,29 @@ pub fn french_engine_error(name: &str, e: &ta_core::Error) -> String {
 
 /// Loads the real engines (sherpa-onnx, CPU) from the models folder.
 pub struct DiskLoader {
+    /// Models directory ([`crate::models::models_dir`]).
     pub root: Option<PathBuf>,
+    /// Application config directory, holding `model-config.json`.
+    pub config_dir: Option<PathBuf>,
+}
+
+impl DiskLoader {
+    fn chosen(&self) -> Option<ChosenConfiguration> {
+        read_chosen(self.config_dir.as_deref())
+    }
 }
 
 impl EngineLoader for DiskLoader {
+    fn plan(&self, profile: &LanguageProfile) -> Option<LiveModels> {
+        plan_models(profile, self.chosen().as_ref()).ok()
+    }
+
     fn load(
         &self,
         profile: &LanguageProfile,
         progress: &dyn Fn(LoadProgress),
     ) -> Result<LoadedEngines, String> {
-        let models = pick_models(profile)?;
+        let models = plan_models(profile, self.chosen().as_ref())?;
         let root = self.root.as_deref().ok_or_else(no_root_message)?;
         // Every missing model is reported at once.
         let located: Vec<Result<PathBuf, String>> =
@@ -506,11 +591,94 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
+    fn chosen(profile: LanguageProfile, models: &[(&str, &str)]) -> ChosenConfiguration {
+        ChosenConfiguration {
+            version: 1,
+            tier: "balanced".into(),
+            profile,
+            chosen_at: 0,
+            models: models
+                .iter()
+                .map(|(role, id)| crate::lab::ChosenModel {
+                    role: (*role).into(),
+                    model_id: (*id).into(),
+                    model_name: String::new(),
+                })
+                .collect(),
+            configuration: serde_json::Value::Null,
+        }
+    }
+
+    #[test]
+    fn chosen_configuration_drives_the_models() {
+        let mixed = LanguageProfile::FrEnMixed;
+        // No file, or a file for another profile: catalog defaults.
+        assert_eq!(
+            plan_models(&mixed, None).unwrap(),
+            pick_models(&mixed).unwrap()
+        );
+        let french = chosen(
+            LanguageProfile::French,
+            &[("final_stt", "parakeet-tdt-0.6b-v3")],
+        );
+        assert_eq!(
+            plan_models(&mixed, Some(&french)).unwrap(),
+            pick_models(&mixed).unwrap()
+        );
+
+        // Models this build cannot load (Kyutai: candle; Qwen3-ASR 1.7B:
+        // transcribe.cpp) fall back to the defaults, and say so.
+        let quality = chosen(
+            mixed.clone(),
+            &[
+                ("live_stt", "kyutai-stt-1b-en_fr"),
+                ("cleaning", "qwen3.5-4b-q4_k_m"),
+                ("final_stt", "qwen3-asr-1.7b"),
+            ],
+        );
+        let m = plan_models(&mixed, Some(&quality)).unwrap();
+        assert_eq!(
+            ids(&m),
+            [
+                "silero-vad-v6",
+                "nemotron-3.5-asr-streaming-0.6b",
+                "qwen3-asr-0.6b"
+            ]
+        );
+        assert!(m.vad.replaces.is_none());
+        assert!(m.streaming.replaces.as_deref().unwrap().contains("Kyutai"));
+        assert!(m.batch.replaces.as_deref().unwrap().contains("1.7B"));
+
+        // A loadable chosen model is used as is.
+        let light = chosen(
+            mixed.clone(),
+            &[
+                ("live_stt", "nemotron-3.5-asr-streaming-0.6b"),
+                ("final_stt", "qwen3-asr-0.6b"),
+            ],
+        );
+        let m = plan_models(&mixed, Some(&light)).unwrap();
+        assert!(m.all().iter().all(|p| p.replaces.is_none()));
+        assert_eq!(m.batch.model_id, "qwen3-asr-0.6b");
+    }
+
+    #[test]
+    fn locate_finds_files_kept_at_their_upstream_path() {
+        let root = tmp("silero");
+        let pick = pick_models(&LanguageProfile::French).unwrap().vad;
+        let data = root.join(&pick.model_id).join("src/silero_vad/data");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::write(data.join("silero_vad.onnx"), b"x").unwrap();
+        assert_eq!(locate(&root, &pick).unwrap(), data);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn disk_loader_names_every_missing_model() {
         let root = tmp("missing");
         let loader = DiskLoader {
             root: Some(root.clone()),
+            config_dir: None,
         };
         let err = loader
             .load(&LanguageProfile::FrEnMixed, &|_| {})
@@ -519,7 +687,7 @@ mod tests {
         assert_eq!(err.lines().count(), 3, "{err}");
         assert!(err.contains("Qwen3-ASR 0.6B"), "{err}");
         assert!(err.contains("Téléchargez-le depuis l'écran « Modèles »"));
-        let presence = presence(Some(&root), &LanguageProfile::French).unwrap();
+        let presence = presence(Some(&root), &LanguageProfile::French, None).unwrap();
         assert!(presence.iter().all(|p| !p.present && p.problem.is_some()));
         std::fs::remove_dir_all(root).unwrap();
     }

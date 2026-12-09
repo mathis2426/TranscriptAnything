@@ -196,6 +196,11 @@ export function LiveSessionPanel({
                     · {t(`liveSession.role.${m.role}`)} ·{" "}
                     {m.present ? t("liveSession.model.present") : t("liveSession.model.missing")}
                   </span>
+                  {m.replaces !== undefined && (
+                    <span className="block text-muted-foreground">
+                      {t("liveSession.model.replaces", { name: m.replaces })}
+                    </span>
+                  )}
                 </span>
               </li>
             ))}

@@ -25,6 +25,11 @@ export interface ModelPick {
   /** Catalog id, also the folder name under the models directory. */
   model_id: string;
   name: string;
+  /**
+   * Model of the configuration chosen on the « Modèles » screen that this
+   * one replaces because the live dictation cannot load it yet.
+   */
+  replaces?: string;
 }
 
 /** Result of `live_models`. */
@@ -79,7 +84,8 @@ function isModelPick(v: unknown): v is ModelPick {
     isObj(v) &&
     (v.role === "vad" || v.role === "live_pass1" || v.role === "final_pass2") &&
     isStr(v.model_id) &&
-    isStr(v.name)
+    isStr(v.name) &&
+    (v.replaces === undefined || isStr(v.replaces))
   );
 }
 

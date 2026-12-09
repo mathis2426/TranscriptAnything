@@ -74,6 +74,8 @@ const fr = {
   "liveSession.models": "Modèles nécessaires",
   "liveSession.model.present": "présent",
   "liveSession.model.missing": "manquant",
+  "liveSession.model.replaces":
+    "À la place de « {name} » (configuration choisie), pas encore pris en charge par la dictée en direct",
   "liveSession.role.vad": "Détection de la parole",
   "liveSession.role.live_pass1": "Live (passe 1)",
   "liveSession.role.final_pass2": "Final (passe 2)",
@@ -220,6 +222,8 @@ const en: Messages = {
   "liveSession.models": "Required models",
   "liveSession.model.present": "present",
   "liveSession.model.missing": "missing",
+  "liveSession.model.replaces":
+    "Instead of “{name}” (chosen configuration), not yet supported by live dictation",
   "liveSession.role.vad": "Speech detection",
   "liveSession.role.live_pass1": "Live (pass 1)",
   "liveSession.role.final_pass2": "Final (pass 2)",

@@ -163,6 +163,16 @@ describe("guards", () => {
         problem: "introuvable",
       }),
     ).toBe(true);
+    const substitute = {
+      role: "final_pass2",
+      model_id: "qwen3-asr-0.6b",
+      name: "Qwen3-ASR 0.6B",
+      present: true,
+      path: "C:/m/qwen3-asr-0.6b",
+      problem: null,
+    };
+    expect(isModelPresence({ ...substitute, replaces: "Qwen3-ASR 1.7B" })).toBe(true);
+    expect(isModelPresence({ ...substitute, replaces: 17 })).toBe(false);
     expect(jobSeq("live-12")).toBe(12);
     expect(jobSeq(null)).toBe(-1);
     expect(sessionActive(status({ state: "idle" }, { start_pending: true }))).toBe(true);

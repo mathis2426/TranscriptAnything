@@ -23,7 +23,7 @@ use ta_pipeline::sim::Scenario;
 use super::manager::{EngineStatus, SessionStatus};
 use super::session::dictation_events;
 use super::*;
-use crate::engines::{EngineLoader, LoadProgress, LoadedEngines, VadFactory};
+use crate::engines::{EngineLoader, LiveModels, LoadProgress, LoadedEngines, VadFactory};
 
 // ------------------------------------------------------------------ fakes
 
@@ -94,6 +94,8 @@ struct SimLoader {
     gate: Option<Mutex<Receiver<()>>>,
     fail: Option<String>,
     loads: Mutex<u32>,
+    /// Models the loader would load now (`EngineLoader::plan`).
+    plan: Mutex<Option<LiveModels>>,
 }
 
 impl SimLoader {
@@ -103,11 +105,16 @@ impl SimLoader {
             gate: None,
             fail: None,
             loads: Mutex::new(0),
+            plan: Mutex::new(None),
         }
     }
 }
 
 impl EngineLoader for SimLoader {
+    fn plan(&self, _profile: &LanguageProfile) -> Option<LiveModels> {
+        self.plan.lock().unwrap().clone()
+    }
+
     fn load(
         &self,
         _profile: &LanguageProfile,
@@ -128,7 +135,7 @@ impl EngineLoader for SimLoader {
         let vad: VadFactory =
             Arc::new(|config| Ok(Box::new(EnergyVad::new(config)) as Box<dyn Vad>));
         Ok(LoadedEngines::new(
-            None,
+            self.plan.lock().unwrap().clone(),
             Box::new(self.scenario.streaming_asr()),
             Arc::new(self.scenario.batch_asr()),
             vad,
@@ -317,7 +324,11 @@ fn start_stop_shows_revisions_and_injects_at_the_end() {
         }
     }
     use ta_core::transcript::SegmentState::*;
-    assert_eq!(states.first(), Some(&Provisional));
+    // Provisional revisions superseded before being read are dropped (the
+    // output queue keeps only the latest), so on a loaded machine the first
+    // one delivered may already be final: only the order is guaranteed.
+    assert!(states.is_sorted(), "{states:?}");
+    assert!(states.contains(&Cleaned), "{states:?}");
     assert_eq!(states.last(), Some(&Sealed));
     assert_eq!(view.text(true), "on doit push la feature");
     assert!(events.iter().all(|e| matches!(
@@ -440,6 +451,40 @@ fn start_while_loading_waits_and_stop_cancels_it() {
     h.manager.stop();
     h.wait_idle();
     assert!(h.events().iter().any(|e| e.segment().is_some()));
+}
+
+#[test]
+fn a_new_chosen_configuration_reloads_the_engines() {
+    let sc = Scenario::new().say(0.4, "bonjour");
+    let loader = Arc::new(SimLoader::new(sc));
+    let first = crate::engines::pick_models(&LanguageProfile::French).unwrap();
+    *loader.plan.lock().unwrap() = Some(first.clone());
+    let out = Arc::new(Recorder::default());
+    let manager = LiveManager::new(LiveDeps {
+        loader: loader.clone(),
+        sources: Arc::new(Sources::default()),
+        output: out.clone(),
+        status: out,
+        injection: None,
+    });
+    let ready = |m: &LiveManager| matches!(m.status().engines, EngineStatus::Ready { .. });
+    manager.configure(true, LanguageProfile::French, 0.5);
+    wait_for("ready", || ready(&manager));
+    // Same plan: the engines are kept.
+    manager.configure(true, LanguageProfile::French, 0.3);
+    assert!(ready(&manager));
+    assert_eq!(*loader.loads.lock().unwrap(), 1);
+
+    // Another configuration chosen on the « Modèles » screen: reloaded.
+    let mut second = first;
+    second.batch.model_id = "other-final-model".into();
+    *loader.plan.lock().unwrap() = Some(second.clone());
+    manager.configure(true, LanguageProfile::French, 0.3);
+    wait_for("reloaded", || {
+        matches!(&manager.status().engines,
+            EngineStatus::Ready { models } if models.iter().any(|m| m.model_id == "other-final-model"))
+    });
+    assert_eq!(*loader.loads.lock().unwrap(), 2);
 }
 
 #[test]
@@ -612,7 +657,10 @@ mod real_models {
         let sources = Arc::new(Sources::default());
         sources.0.lock().unwrap().push_back(chunks);
         let manager = LiveManager::new(LiveDeps {
-            loader: Arc::new(DiskLoader { root: Some(root) }),
+            loader: Arc::new(DiskLoader {
+                root: Some(root),
+                config_dir: None,
+            }),
             sources,
             output: out.clone(),
             status: out.clone(),

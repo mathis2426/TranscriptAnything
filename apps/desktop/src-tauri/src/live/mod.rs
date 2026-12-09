@@ -44,6 +44,7 @@ const MAIN_WINDOW: &str = "main";
 pub struct LiveState {
     manager: LiveManager,
     models_root: Option<PathBuf>,
+    config_dir: Option<PathBuf>,
 }
 
 struct TauriOutput<R: Runtime>(AppHandle<R>);
@@ -91,7 +92,13 @@ impl SourceFactory for DefaultMic {
 /// Registers the live state. Call after [`crate::dictation::setup`] (the
 /// injection machine is shared with it).
 pub fn setup<R: Runtime>(app: &AppHandle<R>) {
-    let models_root = crate::engines::models_root(app.path().app_data_dir().ok());
+    let models_root = crate::models::resolve_models_dir(
+        std::env::var_os(crate::models::MODELS_DIR_ENV),
+        app.path().app_data_dir().ok(),
+    )
+    .ok()
+    .map(|d| d.path);
+    let config_dir = app.path().app_config_dir().ok();
     let injection = app
         .try_state::<crate::dictation::Dictation>()
         .map(|d| d.injection_sink());
@@ -99,15 +106,25 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
     let manager = LiveManager::new(LiveDeps {
         loader: Arc::new(DiskLoader {
             root: models_root.clone(),
+            config_dir: config_dir.clone(),
         }),
         sources: Arc::new(DefaultMic),
         output: output.clone(),
         status: output,
         injection,
     });
+    // Start on the profile of the configuration chosen on the « Modèles »
+    // screen, so that its models are the ones loaded.
+    if let Some(chosen) = crate::engines::read_chosen(config_dir.as_deref())
+        && chosen.profile.supports_live()
+    {
+        let status = manager.status();
+        manager.configure(status.armed, chosen.profile, status.slider);
+    }
     app.manage(LiveState {
         manager,
         models_root,
+        config_dir,
     });
 }
 
@@ -161,15 +178,18 @@ pub fn live_stop(state: State<'_, LiveState>) -> LiveStatus {
     state.manager.stop()
 }
 
-/// The models `profile` needs, and whether they are on disk.
+/// The models `profile` needs (chosen configuration or catalog defaults),
+/// and whether they are on disk.
 #[tauri::command]
 pub async fn live_models(
     state: State<'_, LiveState>,
     profile: LanguageProfile,
 ) -> Result<Vec<ModelPresence>, String> {
     let root = state.models_root.clone();
+    let config_dir = state.config_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::engines::presence(root.as_deref(), &profile)
+        let chosen = crate::engines::read_chosen(config_dir.as_deref());
+        crate::engines::presence(root.as_deref(), &profile, chosen.as_ref())
     })
     .await
     .map_err(|e| e.to_string())?

@@ -105,6 +105,8 @@ struct SegEntry {
     final_at: Option<Duration>,
     clean_pending: bool,
     llm_at_end: bool,
+    /// `ErasePreviousInjection` already sent for this segment.
+    erase_sent: bool,
 }
 
 #[derive(Default)]
@@ -154,6 +156,7 @@ impl Shared {
             final_at: None,
             clean_pending: false,
             llm_at_end: false,
+            erase_sent: false,
         })
     }
 
@@ -238,8 +241,11 @@ impl Shared {
         }
         // The erase signal goes out *before* the cleaned revision: a
         // per-sentence injector would otherwise inject this segment first
-        // and then erase it instead of the previous one.
-        if out.erase_previous && !end_pass {
+        // and then erase it instead of the previous one. Sent once per
+        // segment, by whichever cleaning applies first (at `finish`, the
+        // end pass can overtake the pass-2 thread's rules cleaning).
+        if out.erase_previous && !e.erase_sent {
+            e.erase_sent = true;
             self.outbox.push(JobEvent::ErasePreviousInjection {
                 job_id: self.cfg.job_id.clone(),
                 segment_id: id,

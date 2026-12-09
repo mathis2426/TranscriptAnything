@@ -86,15 +86,15 @@ export function DictationScreen() {
   const [models, setModels] = useState<ModelPresence[] | null>(null);
   const [shortcut, setShortcut] = useState<ShortcutInfo | null>(null);
 
-  // The first status from Rust restores the settings of an armed dictation.
+  // The first status from Rust restores the settings of the live dictation
+  // (the last ones used, or the profile of the configuration chosen on the
+  // « Modèles » screen).
   const synced = useRef(false);
   useEffect(() => {
     if (status === null || synced.current) return;
     synced.current = true;
-    if (status.armed) {
-      setProfile(status.profile);
-      setSlider(status.slider);
-    }
+    setProfile(status.profile);
+    setSlider(status.slider);
   }, [status]);
 
   // Profile / latency changes reach Rust (applied to the next session).
