@@ -132,6 +132,7 @@ pub fn presence(root: Option<&Path>, plan: &ImportPlan) -> Vec<ImportModel> {
                         .map(|p| p.display().to_string())
                         .unwrap_or_default(),
                     problem: found.err(),
+                    optional: purpose == ImportPurpose::Guard,
                 },
                 purpose,
                 required: purpose != ImportPurpose::Guard,
