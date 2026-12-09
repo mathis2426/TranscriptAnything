@@ -302,9 +302,45 @@ pub fn split_at_pauses(samples: &[f32], sample_rate: u32) -> Vec<std::ops::Range
     pieces
 }
 
+/// Merges consecutive pieces of the same language (`None`: not detected)
+/// into decoding segments.
+pub fn language_runs<L: Copy + PartialEq>(
+    pieces: &[std::ops::Range<usize>],
+    languages: &[L],
+) -> Vec<(std::ops::Range<usize>, L)> {
+    let mut runs: Vec<(std::ops::Range<usize>, L)> = Vec::new();
+    for (piece, &lang) in pieces.iter().zip(languages) {
+        match runs.last_mut() {
+            Some((range, last)) if *last == lang && range.end == piece.start => {
+                range.end = piece.end;
+            }
+            _ => runs.push((piece.clone(), lang)),
+        }
+    }
+    runs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pieces_of_one_language_are_decoded_together() {
+        let pieces = [0..10, 10..20, 20..30, 30..40];
+        assert_eq!(
+            language_runs(&pieces, &[Some("fr"); 4]),
+            vec![(0..40, Some("fr"))]
+        );
+        assert_eq!(
+            language_runs(&pieces, &[Some("fr"), Some("fr"), Some("en"), Some("fr")]),
+            vec![
+                (0..20, Some("fr")),
+                (20..30, Some("en")),
+                (30..40, Some("fr"))
+            ]
+        );
+        assert!(language_runs::<Option<&str>>(&[], &[]).is_empty());
+    }
 
     /// 16 kHz tone bursts (`true`) and near silence (`false`), in seconds.
     fn bursts(parts: &[(bool, f32)]) -> Vec<f32> {

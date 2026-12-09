@@ -25,8 +25,8 @@ use whisper_rs::{
 use crate::guard::lang_from_code;
 use crate::registry::{EngineRequest, EngineSpec, ModelFiles, WHISPER_CUDA};
 use crate::whisper_text::{
-    ByteToken, LanguagePolicy, byte_tokens_to_words, initial_prompt, is_hallucination, padded,
-    pick_language, split_at_pauses,
+    ByteToken, LanguagePolicy, byte_tokens_to_words, initial_prompt, is_hallucination,
+    language_runs, padded, pick_language, split_at_pauses,
 };
 use crate::words::{mean_word_confidence, tag_lang};
 
@@ -250,16 +250,30 @@ impl AsrEngine for WhisperBatch {
         // Mixed profile: each sentence-sized piece in its own language (a
         // whole utterance in one language drops or translates a sentence in
         // the other one, doc 06 §2.7).
-        let pieces = match self.policy {
-            LanguagePolicy::Among(_) => split_at_pauses(samples, ENGINE_SAMPLE_RATE),
-            _ => std::iter::once(0..samples.len()).collect(),
+        // Decoding segments and their language. Mixed profile: the language
+        // is detected per sentence-sized piece, and consecutive pieces of one
+        // language are decoded together (the whole utterance when they all
+        // agree): a whole utterance in one language drops or translates a
+        // sentence in the other one (doc 06 §2.7).
+        let segments: Vec<(std::ops::Range<usize>, Option<&'static str>)> = match self.policy {
+            LanguagePolicy::Among(_) => {
+                let pieces = split_at_pauses(samples, ENGINE_SAMPLE_RATE);
+                let mut languages = Vec::with_capacity(pieces.len());
+                for piece in &pieces {
+                    languages.push(self.language(&mut state, &padded(&samples[piece.clone()]))?);
+                }
+                language_runs(&pieces, &languages)
+            }
+            _ => {
+                let language = self.language(&mut state, &padded(samples))?;
+                vec![(0..samples.len(), language)]
+            }
         };
         let mut words = Vec::new();
         // Seconds of audio per detected language, for `detected_lang`.
         let mut spoken: Vec<(&'static str, usize)> = Vec::new();
-        for piece in pieces {
+        for (piece, language) in segments {
             let audio = &samples[piece.clone()];
-            let language = self.language(&mut state, &padded(audio))?;
             let tokens = self.decode(&mut state, audio, language, prompt.as_deref())?;
             let offset = t0 + piece.start as f64 / f64::from(ENGINE_SAMPLE_RATE);
             let mut piece_words = byte_tokens_to_words(&tokens, offset);

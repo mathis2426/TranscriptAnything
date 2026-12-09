@@ -99,7 +99,7 @@ impl From<&GpuLive> for GpuVerdicts {
     fn from(live: &GpuLive) -> Self {
         Self {
             live: live.clone(),
-            final_pass: GpuLive::Unusable(NO_WHISPER_GPU_BUILD.into()),
+            final_pass: GpuLive::Unusable(FINAL_PASS_ON_CPU.into()),
             final_gpu_build: false,
         }
     }
@@ -113,6 +113,11 @@ impl From<&GpuVerdicts> for GpuVerdicts {
 
 /// Reason given by builds without CUDA.
 pub const NO_GPU_BUILD: &str = "version sans carte graphique : Kyutai demande la version « carte graphique (NVIDIA) » de l'application";
+
+/// Reason given for Whisper where only the CPU engines are used (file
+/// import, which has no GPU verdict of its own yet).
+pub const FINAL_PASS_ON_CPU: &str =
+    "la transcription de fichiers utilise pour l'instant les modèles du processeur";
 
 /// Reason given for Whisper by builds without its CUDA kernels.
 pub const NO_WHISPER_GPU_BUILD: &str = "version sans carte graphique : Whisper demande la version « carte graphique (NVIDIA) » de l'application";

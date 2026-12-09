@@ -252,7 +252,7 @@ pub async fn live_models(
     let gpu = Arc::clone(&state.gpu);
     tauri::async_runtime::spawn_blocking(move || {
         let chosen = crate::engines::read_chosen(config_dir.as_deref());
-        crate::engines::presence(root.as_deref(), &profile, chosen.as_ref(), &gpu.verdicts())
+        crate::engines::presence(root.as_deref(), &profile, chosen.as_ref(), gpu.verdicts())
     })
     .await
     .map_err(|e| e.to_string())?
