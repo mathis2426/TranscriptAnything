@@ -8,8 +8,8 @@ use ta_core::audio::Track;
 use ta_core::edit::{Edit, EditReason};
 use ta_core::lang::{Lang, LanguageProfile};
 use ta_core::transcript::{
-    ActionItem, Chapter, Segment, SegmentState, SourceKind, Speaker, SpeakerId, Summary,
-    Transcript, Word,
+    ActionItem, Chapter, Provenance, Segment, SegmentState, SourceKind, Speaker, SpeakerId,
+    Summary, SummarySection, Transcript, Word,
 };
 use ta_export::{
     ExportLang, ExportOptions, Format, TextLayer, clock, cues, duration_label, export, file_name,
@@ -125,7 +125,9 @@ fn fixture() -> Transcript {
                 t: Some(1.5),
             }],
             open_questions: vec!["Quels chiffres pour réviser le *scope* ?".into()],
+            sections: Vec::new(),
         }),
+        provenance: None,
     }
 }
 
@@ -141,6 +143,7 @@ fn dictation() -> Transcript {
         segments: vec![segment(1, None, 0.0, "Rappeler l'hôtel à 9 h.", Vec::new())],
         chapters: Vec::new(),
         summary: None,
+        provenance: None,
     }
 }
 
@@ -189,6 +192,54 @@ fn snapshots_en_verbatim() {
         "meeting-en-verbatim.txt",
         &export(&fixture(), Format::Txt, &options),
     );
+}
+
+#[test]
+fn markdown_shows_the_outline_and_where_the_text_comes_from() {
+    let mut t = fixture();
+    t.provenance = Some(Provenance::Subtitles {
+        engine: ta_core::transcript::SUBTITLES_ENGINE.into(),
+        automatic: true,
+        lang: "fr".into(),
+    });
+    let summary = t.summary.as_mut().unwrap();
+    summary.sections = vec![
+        SummarySection {
+            t0: 0.0,
+            t1: 600.0,
+            title: "Roadmap · export".into(),
+            text: "On fait le point sur l'export.".into(),
+        },
+        SummarySection {
+            t0: 600.0,
+            t1: 1325.0,
+            title: String::new(),
+            text: "Le *budget* est revu.".into(),
+        },
+    ];
+    let md = export(&t, Format::Markdown, &ExportOptions::default());
+    assert!(
+        md.contains("- **Texte :** sous-titres automatiques de YouTube, fr\n"),
+        "{md}"
+    );
+    assert!(
+        md.contains(
+            "### Déroulé\n\n- `00:00` **Roadmap · export** : On fait le point sur l'export.\n- `10:00` Le \\*budget\\* est revu.\n"
+        ),
+        "{md}"
+    );
+    t.provenance = Some(Provenance::Asr {
+        model: "parakeet-tdt-0.6b-v3".into(),
+    });
+    let en = ExportOptions {
+        lang: ExportLang::En,
+        ..ExportOptions::default()
+    };
+    let md = export(&t, Format::Markdown, &en);
+    assert!(md.contains("- **Text:** local transcription\n"), "{md}");
+    assert!(md.contains("### Outline\n"), "{md}");
+    let back: Transcript = serde_json::from_str(&export(&t, Format::Json, &en)).unwrap();
+    assert_eq!(back, t);
 }
 
 #[test]

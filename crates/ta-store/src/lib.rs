@@ -22,7 +22,7 @@ use std::sync::{Mutex, MutexGuard};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 use ta_core::lang::LanguageProfile;
-use ta_core::transcript::{Segment, SourceKind, SpeakerId, Transcript};
+use ta_core::transcript::{Segment, SourceKind, SpeakerId, Summary, Transcript};
 
 pub use schema::SCHEMA_VERSION;
 pub use search::{Highlight, fts_query};
@@ -381,15 +381,17 @@ impl Store {
         let tx = conn.transaction()?;
         let pk: i64 = tx.query_row(
             "INSERT INTO transcripts (id, title, origin, source, created_at, created_ms, updated_ms,
-                 duration, profile, speakers, chapters, summary, segment_count, preview)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+                 duration, profile, speakers, chapters, summary, segment_count, preview,
+                 provenance)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
              ON CONFLICT (id) DO UPDATE SET
                  title = excluded.title, origin = excluded.origin, source = excluded.source,
                  created_at = excluded.created_at, created_ms = excluded.created_ms,
                  updated_ms = excluded.updated_ms, duration = excluded.duration,
                  profile = excluded.profile, speakers = excluded.speakers,
                  chapters = excluded.chapters, summary = excluded.summary,
-                 segment_count = excluded.segment_count, preview = excluded.preview
+                 segment_count = excluded.segment_count, preview = excluded.preview,
+                 provenance = excluded.provenance
              RETURNING pk",
             params![
                 transcript.id,
@@ -410,6 +412,11 @@ impl Store {
                     .transpose()?,
                 transcript.segments.len() as i64,
                 preview_of(&texts),
+                transcript
+                    .provenance
+                    .as_ref()
+                    .map(serde_json::to_string)
+                    .transpose()?,
             ],
             |r| r.get(0),
         )?;
@@ -436,6 +443,21 @@ impl Store {
             .ok_or_else(|| Error::NotFound(transcript.id.clone()))?;
         tx.commit()?;
         Ok(item)
+    }
+
+    /// Replaces (or clears) the summary of a transcript; returns its list
+    /// entry (`has_summary` updated).
+    pub fn set_summary(&self, id: &str, summary: Option<&Summary>) -> Result<LibraryItem> {
+        let json = summary.map(serde_json::to_string).transpose()?;
+        let conn = self.conn();
+        let n = conn.execute(
+            "UPDATE transcripts SET summary = ?2, updated_ms = ?3 WHERE id = ?1",
+            params![id, json, time::now_ms()],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound(id.into()));
+        }
+        Self::item_in(&conn, id)?.ok_or_else(|| Error::NotFound(id.into()))
     }
 
     /// Records (or clears) the retained audio file of a transcript.
@@ -471,16 +493,27 @@ impl Store {
         let Some(item) = Self::item_in(&conn, id)? else {
             return Ok(None);
         };
-        let (pk, speakers, chapters, summary, audio_path): (
+        let (pk, speakers, chapters, summary, audio_path, provenance): (
             i64,
             String,
             String,
             Option<String>,
             Option<String>,
+            Option<String>,
         ) = conn.query_row(
-            "SELECT pk, speakers, chapters, summary, audio_path FROM transcripts WHERE id = ?1",
+            "SELECT pk, speakers, chapters, summary, audio_path, provenance
+             FROM transcripts WHERE id = ?1",
             [id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
         )?;
         let mut stmt =
             conn.prepare("SELECT data FROM segments WHERE transcript_pk = ?1 ORDER BY idx")?;
@@ -499,6 +532,8 @@ impl Store {
             segments,
             chapters: serde_json::from_str(&chapters)?,
             summary: summary.map(|s| serde_json::from_str(&s)).transpose()?,
+            // An unreadable provenance (newer build) is not worth failing.
+            provenance: provenance.and_then(|p| serde_json::from_str(&p).ok()),
         };
         Ok(Some(StoredTranscript {
             item,

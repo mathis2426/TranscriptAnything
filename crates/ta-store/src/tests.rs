@@ -2,8 +2,8 @@ use ta_core::audio::Track;
 use ta_core::edit::{Edit, EditReason};
 use ta_core::lang::LanguageProfile;
 use ta_core::transcript::{
-    ActionItem, Chapter, Segment, SegmentState, SourceKind, Speaker, SpeakerId, Summary,
-    Transcript, Word,
+    ActionItem, Chapter, Provenance, Segment, SegmentState, SourceKind, Speaker, SpeakerId,
+    Summary, SummarySection, Transcript, Word,
 };
 
 use super::*;
@@ -87,7 +87,9 @@ fn meeting(id: &str, title: &str, created_at: &str) -> Transcript {
                 t: Some(0.0),
             }],
             open_questions: Vec::new(),
+            sections: Vec::new(),
         }),
+        provenance: None,
     }
 }
 
@@ -103,6 +105,7 @@ fn dictation(id: &str, created_at: &str, text: &str) -> Transcript {
         segments: vec![segment(1, None, 0.0, text)],
         chapters: Vec::new(),
         summary: None,
+        provenance: None,
     }
 }
 
@@ -530,5 +533,71 @@ fn origin_of_source() {
     assert_eq!(
         serde_json::to_string(&Origin::Dictation).unwrap(),
         r#""dictation""#
+    );
+}
+
+#[test]
+fn provenance_and_summary_are_kept() {
+    let (_dir, store) = temp_store();
+    let mut t = dictation("y1", "2026-12-09T10:00:00Z", "Bonjour à tous");
+    t.source = SourceKind::Url {
+        url: "https://www.youtube.com/watch?v=x".into(),
+    };
+    t.provenance = Some(Provenance::Subtitles {
+        engine: ta_core::transcript::SUBTITLES_ENGINE.into(),
+        automatic: true,
+        lang: "fr".into(),
+    });
+    let item = store.save(&t, Origin::Import).unwrap();
+    assert!(!item.has_summary);
+    assert_eq!(store.get("y1").unwrap().unwrap().transcript, t);
+
+    let summary = Summary {
+        overview: "Une salutation.".into(),
+        key_points: vec!["Bonjour".into()],
+        sections: vec![SummarySection {
+            t0: 0.0,
+            t1: 1.5,
+            title: "Accueil".into(),
+            text: "On se salue.".into(),
+        }],
+        ..Summary::default()
+    };
+    let item = store.set_summary("y1", Some(&summary)).unwrap();
+    assert!(item.has_summary);
+    let stored = store.get("y1").unwrap().unwrap();
+    assert_eq!(stored.transcript.summary.as_ref(), Some(&summary));
+    // The rest of the entry is untouched.
+    assert_eq!(stored.transcript.segments, t.segments);
+    assert_eq!(stored.transcript.provenance, t.provenance);
+
+    let item = store.set_summary("y1", None).unwrap();
+    assert!(!item.has_summary);
+    assert!(matches!(
+        store.set_summary("nope", Some(&summary)),
+        Err(Error::NotFound(_))
+    ));
+}
+
+#[test]
+fn a_version_1_library_is_migrated() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.sqlite3");
+    {
+        // A library written by the first release: no provenance column.
+        let mut conn = Connection::open(&path).unwrap();
+        schema::migrate(&mut conn).unwrap();
+        conn.execute_batch(
+            "ALTER TABLE transcripts DROP COLUMN provenance; PRAGMA user_version = 1;",
+        )
+        .unwrap();
+    }
+    let store = Store::open(&path).unwrap();
+    assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
+    let t = dictation("d1", "2026-12-09T10:00:00Z", "Bonjour");
+    store.save(&t, Origin::Dictation).unwrap();
+    assert_eq!(
+        store.get("d1").unwrap().unwrap().transcript.provenance,
+        None
     );
 }

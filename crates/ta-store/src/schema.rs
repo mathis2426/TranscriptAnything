@@ -93,6 +93,11 @@ const MIGRATIONS: &[&str] = &[
         INSERT INTO titles_fts (rowid, title) VALUES (new.pk, new.title);
     END;
     "#,
+    // 2 — how the text was produced (ta_core::transcript::Provenance, JSON;
+    // NULL for older entries).
+    r#"
+    ALTER TABLE transcripts ADD COLUMN provenance TEXT;
+    "#,
 ];
 
 /// Schema version this build knows.

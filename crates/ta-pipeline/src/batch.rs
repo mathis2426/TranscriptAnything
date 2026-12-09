@@ -36,7 +36,9 @@ use ta_core::audio::{ENGINE_SAMPLE_RATE, Track};
 use ta_core::cancel::CancelToken;
 use ta_core::job::{JobEvent, JobWarning, Stage};
 use ta_core::lang::LanguageProfile;
-use ta_core::transcript::{Chapter, Segment, SegmentState, SourceKind, Transcript, join_words};
+use ta_core::transcript::{
+    Chapter, Provenance, Segment, SegmentState, SourceKind, Transcript, join_words,
+};
 use ta_core::vad::{Vad, VadConfig, VadEvent};
 use ta_core::{Error, Result};
 
@@ -701,6 +703,9 @@ impl BatchJob {
             segments: std::mem::take(&mut self.segments),
             chapters: meta.chapters,
             summary: None,
+            provenance: Some(Provenance::Asr {
+                model: report.engine.clone(),
+            }),
         };
         (self.events)(JobEvent::Completed {
             job_id: self.config.job_id.clone(),
