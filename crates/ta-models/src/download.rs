@@ -317,7 +317,8 @@ impl<'a> Tracker<'a> {
 /// [`HostPolicy::official`] allows, over HTTPS only: `huggingface.co`,
 /// `hf.co` and its sub-domains (LFS / Xet CDN), `cdn-lfs*.huggingface.co`,
 /// `github.com`, `objects.githubusercontent.com` and
-/// `release-assets.githubusercontent.com` (GitHub release assets). Extra
+/// `release-assets.githubusercontent.com` (GitHub release assets) and
+/// `raw.githubusercontent.com` (files of a tagged GitHub revision). Extra
 /// origins (`scheme://host[:port]`) can be added for tests or a mirror.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostPolicy {
@@ -400,6 +401,7 @@ impl HostPolicy {
                 | "github.com"
                 | "objects.githubusercontent.com"
                 | "release-assets.githubusercontent.com"
+                | "raw.githubusercontent.com"
         ) || host.ends_with(".hf.co")
             || (host.starts_with("cdn-lfs") && host.ends_with(".huggingface.co"))
     }
@@ -2313,6 +2315,7 @@ mod tests {
             "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe",
             "https://objects.githubusercontent.com/x",
             "https://release-assets.githubusercontent.com/x",
+            "https://raw.githubusercontent.com/snakers4/silero-vad/v6.3/src/silero_vad/data/silero_vad.onnx",
         ] {
             assert!(p.check(ok).is_ok(), "{ok}");
         }
@@ -2321,6 +2324,8 @@ mod tests {
             "https://evil.com/x",
             "https://huggingface.co.evil.com/x",
             "https://evilhf.co/x",
+            "http://raw.githubusercontent.com/x",
+            "https://gist.githubusercontent.com/x",
             "https://api.huggingface.co/x",
             "https://user@huggingface.co/x",
             "ftp://github.com/x",
@@ -2329,6 +2334,32 @@ mod tests {
         ] {
             assert!(p.check(bad).is_err(), "{bad}");
         }
+    }
+
+    /// Every file of the shipped catalog must be downloadable under the
+    /// official policy (regression: Silero VAD lives on
+    /// `raw.githubusercontent.com`, which was refused at first).
+    #[test]
+    fn shipped_catalog_urls_are_allowed() {
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../models/catalog.json");
+        let catalog = crate::catalog::Catalog::load(path).expect("catalog loads");
+        let downloader = Downloader::new(DownloaderConfig::default());
+        let policy = HostPolicy::official();
+        let mut checked = 0;
+        for entry in &catalog.models {
+            if entry.source.hf_repo.is_none() && entry.source.url.is_none() {
+                continue;
+            }
+            for file in &entry.source.files {
+                let url = downloader.file_url(entry, file).expect("file url");
+                policy
+                    .check(&url)
+                    .unwrap_or_else(|e| panic!("{}: {e}", entry.id));
+                checked += 1;
+            }
+        }
+        assert!(checked > 0);
     }
 
     #[test]
