@@ -1,0 +1,85 @@
+# Lot 1 — scripts lus (porteur, spk_a). Format : <recording>|<category>|<texte annoté>
+# Annotations : {mots anglais} ; ~mot = mot anglais francisé (lang fr, francized) ;
+# @Nom = nom propre / sigle (lang other) ; [mots supprimés|raison] = édition attendue
+# (raisons : self_repair, filler, repetition, voice_command) ; ligne « ! » = contre-exemple.
+
+## cs_0001 — Mélange français / anglais
+cs_0001|cs_insertion|on doit {push} la {feature} avant la {deadline}
+cs_0001|cs_insertion|tu peux faire une {pull request} pour que je {review} ton code
+cs_0001|cs_insertion|le {build} a cassé ce matin donc la {release} est décalée
+cs_0001|cs_insertion|il faut ~merger la branche avant le {daily}
+cs_0001|cs_insertion|j'ai ~checké les logs et le {bug} vient du cache
+cs_0001|cs_insertion|on se fait un {call} rapide après le {meeting}
+cs_0001|cs_insertion|c'est pas un {big deal} on corrigera au prochain {sprint}
+cs_0001|cs_insertion|le {backlog} est trop long il faut prioriser la {roadmap}
+cs_0001|cs_insertion|envoie-moi tes {slides} avant demain pour le {feedback}
+cs_0001|cs_insertion|on a eu un très bon {feedback} des clients sur le nouveau {design}
+cs_0001|cs_insertion|je vais ~pusher le correctif sur @GitHub ce soir
+cs_0001|cs_insertion|le {deploy} en production est prévu jeudi
+cs_0001|cs_insertion|on doit encore écrire les tests {end to end}
+cs_0001|cs_insertion|mets ça dans le {ticket} et assigne-le à @Marie
+cs_0001|cs_insertion|le {onboarding} des nouveaux arrivants prend trop de temps
+cs_0001|cs_insertion|j'ai besoin d'un {quick win} pour la démo de vendredi
+cs_0001|cs_insertion|on fait un point rapide sur le {pipeline} de données
+cs_0001|cs_insertion|c'est le {use case} principal de notre {product manager}
+cs_0001|cs_insertion|il a ~ghosté le recruteur après l'entretien
+cs_0001|cs_insertion|on garde ça {as is} pour l'instant
+cs_0001|cs_inter_sentence|je finis le rapport ce soir {then I'll send it to the client}
+cs_0001|cs_inter_sentence|{let's sync tomorrow morning} je ne suis pas dispo cet après-midi
+cs_0001|cs_inter_sentence|la démo s'est bien passée {they really liked the dashboard}
+cs_0001|cs_inter_sentence|{I think we should wait} on n'a pas encore les chiffres
+cs_0001|cs_inter_sentence|on a fini la migration {everything is running smoothly now}
+cs_0001|cs_inter_sentence|{can you share your screen} je ne vois rien de mon côté
+cs_0001|cs_inter_sentence|merci pour ton aide {have a great weekend}
+cs_0001|cs_inter_sentence|{the budget was approved} on peut lancer le projet lundi
+cs_0001|mono_fr|la réunion de demain est déplacée à quinze heures
+cs_0001|mono_fr|pense à réserver la salle pour la présentation
+cs_0001|mono_fr|nous avons dépassé les objectifs du trimestre
+cs_0001|mono_fr|je t'appelle dès que j'ai des nouvelles
+cs_0001|mono_fr|le fichier est enregistré dans le dossier partagé
+cs_0001|mono_fr|il faudra relire le contrat avant de le signer
+cs_0001|mono_en|{the meeting has been moved to three pm}
+cs_0001|mono_en|{please send me the latest version of the document}
+cs_0001|mono_en|{we need more time to test the new release}
+cs_0001|mono_en|{I will be out of office next week}
+cs_0001|mono_en|{the customer asked for a refund yesterday}
+cs_0001|mono_en|{let me know if you have any questions}
+
+## sr_0001 — Phrases où l'on se corrige
+sr_0001|self_repair|rendez-vous [lundi non pardon|self_repair] mardi
+sr_0001|self_repair|on se voit à [dix heures enfin|self_repair] onze heures
+sr_0001|self_repair|envoie-le à [@Paul je veux dire|self_repair] @Marie
+sr_0001|self_repair|le budget est de [trois mille non|self_repair] cinq mille euros
+sr_0001|self_repair|on part [demain plutôt|self_repair] après-demain
+sr_0001|self_repair|la réunion est [en salle B non attends|self_repair] en salle C
+sr_0001|self_repair|il faut appeler [le client pardon|self_repair] le fournisseur
+sr_0001|self_repair|j'arrive [vers midi enfin non|self_repair] vers treize heures
+sr_0001|self_repair|on livre [la version deux euh non|self_repair] la version trois
+sr_0001|self_repair|mets [le rouge non plutôt|self_repair] le bleu
+sr_0001|self_repair|on a [~pushé la {feature} non pardon|self_repair] ~mergé la {feature}
+sr_0001|self_repair|le {call} est [à quatorze heures non|self_repair] à quinze heures
+sr_0001|self_repair|{send it to} [@Paul {no wait}|self_repair] {to} @Marie
+sr_0001|self_repair|{we need} [{two} {actually}|self_repair] {three people}
+sr_0001|self_repair|{the deadline is} [{Monday} {I mean}|self_repair] {Tuesday}
+sr_0001|self_repair|{book the room for} [{ten} {sorry}|self_repair] {eleven}
+sr_0001|self_repair|{the file is in the} [{shared folder} {no}|self_repair] {archive folder}
+sr_0001|self_repair|{call} [{John} {or rather}|self_repair] {Peter}
+sr_0001|voice_command|ajoute du lait à la liste [efface ça|voice_command]
+sr_0001|voice_command|[efface ça|voice_command] la réunion est annulée
+sr_0001|voice_command|{the meeting is cancelled} [{scratch that}|voice_command]
+sr_0001|voice_command|[{scratch that}|voice_command] {the meeting is confirmed}
+sr_0001|filler|[euh|filler] je pense que [euh|filler] c'est une bonne idée
+sr_0001|repetition|[je je|repetition] je crois qu'on est prêts
+sr_0001|filler|{I think} [{um}|filler] {we should start now}
+sr_0001|repetition|c'est [c'est|repetition] vraiment important
+sr_0001|filler|alors [euh|filler] on commence par le budget
+sr_0001|repetition|{we} [{we}|repetition] {need to talk}
+!sr_0001|counter_example|je ne veux pas venir à la réunion
+!sr_0001|counter_example|{I actually enjoyed the presentation}
+!sr_0001|counter_example|je veux dire quelque chose d'important
+!sr_0001|counter_example|il a dit efface ça puis il est parti
+!sr_0001|counter_example|le résultat est plutôt bien
+!sr_0001|counter_example|non je ne suis pas d'accord avec ce plan
+!sr_0001|counter_example|pardon pour le retard de ce matin
+!sr_0001|counter_example|{no I don't think so}
+!sr_0001|counter_example|enfin les vacances arrivent

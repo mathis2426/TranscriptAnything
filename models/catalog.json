@@ -26,7 +26,7 @@
         ]
       },
       "pinned": false,
-      "requirements": { "min_ram_gb": 4, "recommended_accel": ["metal", "cuda"], "est_size_mb": 1500 },
+      "requirements": { "min_ram_gb": 4, "recommended_accel": ["metal", "cuda"], "est_size_mb": 1500, "bf16": true },
       "profiles": ["fr_en_mixed"],
       "roles": ["live_pass1", "final_pass2"],
       "status": "default",

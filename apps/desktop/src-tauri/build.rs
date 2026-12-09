@@ -19,6 +19,14 @@ fn main() {
             "live_start",
             "live_stop",
             "live_models",
+            "lab_state",
+            "lab_test_pc",
+            "lab_choose_configuration",
+            "models_overview",
+            "models_download",
+            "models_cancel",
+            "models_verify",
+            "models_delete",
         ]),
     ))
     .expect("failed to run tauri-build");

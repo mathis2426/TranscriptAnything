@@ -1,0 +1,6 @@
+# Static MSVC runtime on Windows: the prebuilt sherpa-onnx / ONNX Runtime
+# libraries (ta-asr, feature `sherpa`) are built with /MT, and mixing them with
+# the default dynamic CRT (/MD) gives LNK4098 and possible heap corruption.
+# Bonus: the app no longer needs the Visual C++ redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

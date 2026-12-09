@@ -20,6 +20,14 @@
     "allow-live-configure",
     "allow-live-start",
     "allow-live-stop",
-    "allow-live-models"
+    "allow-live-models",
+    "allow-lab-state",
+    "allow-lab-test-pc",
+    "allow-lab-choose-configuration",
+    "allow-models-overview",
+    "allow-models-download",
+    "allow-models-cancel",
+    "allow-models-verify",
+    "allow-models-delete"
   ]
 }

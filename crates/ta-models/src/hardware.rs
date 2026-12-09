@@ -81,6 +81,36 @@ pub enum GpuSource {
     Synthetic,
 }
 
+/// NVIDIA CUDA compute capability (`major.minor`), read through NVML.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct ComputeCapability {
+    pub major: u32,
+    pub minor: u32,
+}
+
+impl ComputeCapability {
+    pub const fn new(major: u32, minor: u32) -> Self {
+        ComputeCapability { major, minor }
+    }
+
+    /// Native bf16 arithmetic (Ampere, CC 8.0, and newer). Older cards make
+    /// candle upcast bf16 weights to f32.
+    pub fn supports_bf16(self) -> bool {
+        self >= ComputeCapability::new(8, 0)
+    }
+
+    /// CUDA 13 dropped Maxwell, Pascal and Volta (CC < 7.5): such cards need
+    /// the CUDA 12.x builds of the runtimes.
+    pub fn needs_cuda12(self) -> bool {
+        self < ComputeCapability::new(7, 5)
+    }
+
+    /// `"6.1"`.
+    pub fn label(self) -> String {
+        format!("{}.{}", self.major, self.minor)
+    }
+}
+
 /// One graphics adapter.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GpuInfo {
@@ -95,6 +125,9 @@ pub struct GpuInfo {
     /// GPU backends usable with this adapter (never [`Backend::Cpu`]).
     pub backends: Vec<Backend>,
     pub source: GpuSource,
+    /// CUDA compute capability (NVIDIA with NVML only; `null` otherwise).
+    #[serde(default)]
+    pub compute_capability: Option<ComputeCapability>,
 }
 
 impl GpuInfo {
@@ -173,9 +206,9 @@ impl HardwareInfo {
         }
     }
 
-    /// Hand-written profile: an NVIDIA GPU with `vram_mb` (none if `None`)
-    /// of which ≈ 400 MB are taken by the desktop, and `ram_mb` of RAM of
-    /// which 75 % is available. Used by tests and `hwinfo --simulate`.
+    /// Hand-written profile: an NVIDIA GPU (Ampere, CC 8.6) with `vram_mb`
+    /// (none if `None`) of which ≈ 400 MB are taken by the desktop, and
+    /// `ram_mb` of RAM of which 75 % is available. Used by tests and `hwinfo --simulate`.
     pub fn synthetic(vram_mb: Option<u64>, ram_mb: u64) -> Self {
         let gpus = vram_mb
             .filter(|&v| v > 0)
@@ -187,6 +220,8 @@ impl HardwareInfo {
                 unified_memory: false,
                 backends: vec![Backend::Cuda, Backend::Vulkan],
                 source: GpuSource::Synthetic,
+                // RTX 30xx-class (Ampere): bf16 supported.
+                compute_capability: Some(ComputeCapability::new(8, 6)),
             })
             .into_iter()
             .collect();
@@ -304,9 +339,30 @@ fn library_loads(names: &[&str]) -> bool {
     })
 }
 
-/// NVIDIA devices seen by NVML: `(name, total MB, free MB)`.
+/// An NVIDIA device seen by NVML.
 #[cfg(any(windows, target_os = "linux"))]
-fn nvml_devices(notes: &mut Vec<String>) -> Option<Vec<(String, u64, u64)>> {
+struct NvmlDevice {
+    name: String,
+    total_mb: u64,
+    free_mb: u64,
+    compute_capability: Option<ComputeCapability>,
+}
+
+/// Adds a note for cards that need the CUDA 12.x builds.
+#[cfg(any(windows, target_os = "linux"))]
+fn note_old_architecture(name: &str, cc: Option<ComputeCapability>, notes: &mut Vec<String>) {
+    if let Some(cc) = cc.filter(|cc| cc.needs_cuda12()) {
+        notes.push(format!(
+            "« {name} » : architecture ancienne (compute capability {}) — CUDA 13 ne la gère \
+             plus, les bibliothèques CUDA 12.x seront nécessaires",
+            cc.label()
+        ));
+    }
+}
+
+/// NVIDIA devices seen by NVML.
+#[cfg(any(windows, target_os = "linux"))]
+fn nvml_devices(notes: &mut Vec<String>) -> Option<Vec<NvmlDevice>> {
     use nvml_wrapper::Nvml;
     let nvml = Nvml::init().or_else(|first| {
         if cfg!(target_os = "linux") {
@@ -333,8 +389,20 @@ fn nvml_devices(notes: &mut Vec<String>) -> Option<Vec<(String, u64, u64)>> {
             continue;
         };
         let name = device.name().unwrap_or_else(|_| "GPU NVIDIA".to_owned());
+        let compute_capability = device.cuda_compute_capability().ok().and_then(|cc| {
+            Some(ComputeCapability::new(
+                u32::try_from(cc.major).ok()?,
+                u32::try_from(cc.minor).ok()?,
+            ))
+        });
+        note_old_architecture(&name, compute_capability, notes);
         match device.memory_info() {
-            Ok(mem) => out.push((name, mem.total / MB, mem.free / MB)),
+            Ok(mem) => out.push(NvmlDevice {
+                name,
+                total_mb: mem.total / MB,
+                free_mb: mem.free / MB,
+                compute_capability,
+            }),
             Err(e) => notes.push(format!("NVML : mémoire de « {name} » illisible ({e})")),
         }
     }
@@ -373,12 +441,13 @@ mod platform {
             if gpu.vendor == GpuVendor::Nvidia {
                 // Match by name (DXGI and NVML both report the marketing name);
                 // with a single NVIDIA card on both sides, they are the same.
-                let by_name = nvml.iter().position(|(name, _, _)| *name == gpu.name);
+                let by_name = nvml.iter().position(|d| d.name == gpu.name);
                 let pos = by_name.or((single_nvidia && nvml.len() == 1).then_some(0));
                 if let Some(pos) = pos {
-                    let (_, total, free) = nvml.remove(pos);
-                    gpu.vram_total_mb = gpu.vram_total_mb.max(total);
-                    gpu.vram_free_mb = Some(free);
+                    let device = nvml.remove(pos);
+                    gpu.vram_total_mb = gpu.vram_total_mb.max(device.total_mb);
+                    gpu.vram_free_mb = Some(device.free_mb);
+                    gpu.compute_capability = device.compute_capability;
                     gpu.source = GpuSource::DxgiNvml;
                 }
                 if cuda_driver {
@@ -441,6 +510,7 @@ mod platform {
                 unified_memory: dedicated < INTEGRATED_VRAM_THRESHOLD_MB,
                 backends: Vec::new(),
                 source: GpuSource::Dxgi,
+                compute_capability: None,
             });
         }
         gpus
@@ -457,19 +527,20 @@ mod platform {
         let mut gpus: Vec<GpuInfo> = Vec::new();
         let nvml = nvml_devices(notes);
         let nvml_ok = nvml.as_ref().is_some_and(|d| !d.is_empty());
-        for (name, total, free) in nvml.unwrap_or_default() {
+        for device in nvml.unwrap_or_default() {
             let mut backends = vec![Backend::Cuda];
             if vulkan {
                 backends.push(Backend::Vulkan);
             }
             gpus.push(GpuInfo {
                 vendor: GpuVendor::Nvidia,
-                name,
-                vram_total_mb: total,
-                vram_free_mb: Some(free),
+                name: device.name,
+                vram_total_mb: device.total_mb,
+                vram_free_mb: Some(device.free_mb),
                 unified_memory: false,
                 backends,
                 source: GpuSource::Nvml,
+                compute_capability: device.compute_capability,
             });
         }
         gpus.extend(sysfs_gpus(nvml_ok, vulkan));
@@ -536,6 +607,7 @@ mod platform {
                     Vec::new()
                 },
                 source: GpuSource::Sysfs,
+                compute_capability: None,
             });
         }
         gpus
@@ -566,6 +638,7 @@ mod platform {
             unified_memory: true,
             backends: vec![Backend::Metal],
             source: GpuSource::AppleSilicon,
+            compute_capability: None,
         }]
     }
 }
@@ -634,8 +707,30 @@ mod tests {
             unified_memory: true,
             backends: vec![Backend::Vulkan],
             source: GpuSource::Dxgi,
+            compute_capability: None,
         };
         assert!(!igpu.is_usable());
+    }
+
+    #[test]
+    fn compute_capability_rules() {
+        let pascal = ComputeCapability::new(6, 1);
+        let turing = ComputeCapability::new(7, 5);
+        let ampere = ComputeCapability::new(8, 6);
+        assert!(!pascal.supports_bf16() && !turing.supports_bf16());
+        assert!(ampere.supports_bf16() && ComputeCapability::new(8, 0).supports_bf16());
+        assert!(pascal.needs_cuda12() && ComputeCapability::new(7, 0).needs_cuda12());
+        assert!(!turing.needs_cuda12() && !ampere.needs_cuda12());
+        assert_eq!(pascal.label(), "6.1");
+        assert!(ComputeCapability::new(10, 0) > ComputeCapability::new(9, 9));
+        // Older reports without the field still deserialize.
+        let mut json = serde_json::to_value(HardwareInfo::synthetic(Some(8192), 8192)).unwrap();
+        json["gpus"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("compute_capability");
+        let hw: HardwareInfo = serde_json::from_value(json).unwrap();
+        assert_eq!(hw.gpus[0].compute_capability, None);
     }
 
     #[test]

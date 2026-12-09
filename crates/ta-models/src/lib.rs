@@ -16,13 +16,15 @@ pub mod memory;
 pub use calibration::{CalibrationError, Configuration, Estimate, RoleChoice, Speed, Tier};
 pub use catalog::{
     Accel, Catalog, CatalogError, ModelEntry, ModelFile, ModelKind, ModelSource, ModelStatus,
-    ProfileKind, Requirements, Role, Runtime, SUPPORTED_CATALOG_VERSION,
+    ProfileKind, RUNTIME_GPU_BACKENDS, Requirements, Role, Runtime, SUPPORTED_CATALOG_VERSION,
 };
 pub use download::{
     CancelToken, DownloadError, Downloader, DownloaderConfig, Expected, FileReport, HostPolicy,
     ModelLocalStatus, ModelManifest, ModelReport, ModelState, ModelStore, Progress,
 };
-pub use hardware::{Backend, DiskInfo, DiskKind, GpuInfo, GpuSource, GpuVendor, HardwareInfo};
+pub use hardware::{
+    Backend, ComputeCapability, DiskInfo, DiskKind, GpuInfo, GpuSource, GpuVendor, HardwareInfo,
+};
 pub use memory::{
     MemoryBudget, MemoryEstimate, ModelPlacement, ModelRequest, Phase, PhasedPlan, PlacementPlan,
     PlanRole, PlannedPlacement,

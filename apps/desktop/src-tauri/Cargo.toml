@@ -35,16 +35,21 @@ ta-dictate = { path = "../../../crates/ta-dictate" }
 ta-audio = { path = "../../../crates/ta-audio" }
 ta-asr = { path = "../../../crates/ta-asr" }
 ta-pipeline = { path = "../../../crates/ta-pipeline" }
+# Model catalog, hardware detection, calibration and verified downloads
+# (workspace crate). Downloads only run when the user clicks « Télécharger ».
+ta-models = { path = "../../../crates/ta-models" }
 # Apache-2.0 OR MIT. Push-to-talk dictation shortcut (desktop only; the app
 # does not target mobile).
 tauri-plugin-global-shortcut = "2"
+
+[dev-dependencies]
+# Local HTTP file server (127.0.0.1 only) for the download command tests.
+ta-models = { path = "../../../crates/ta-models", features = ["testing"] }
+ta-core = { workspace = true, features = ["testing"] }
+# WAV reading in the end-to-end live test (Apache-2.0, already used by ta-audio).
+hound = "3.5.1"
 
 [target.'cfg(windows)'.dependencies]
 # MIT OR Apache-2.0, already used by Tauri (same version): show the preview
 # window without stealing the focus from the application being dictated into.
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
-
-[dev-dependencies]
-ta-core = { workspace = true, features = ["testing"] }
-# WAV reading in the end-to-end live test (Apache-2.0, already used by ta-audio).
-hound = "3.5.1"
