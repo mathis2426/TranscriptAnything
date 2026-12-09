@@ -28,6 +28,12 @@
     "allow-models-download",
     "allow-models-cancel",
     "allow-models-verify",
-    "allow-models-delete"
+    "allow-models-delete",
+    "allow-import-status",
+    "allow-import-models",
+    "allow-import-start",
+    "allow-import-cancel",
+    "allow-import-result",
+    "allow-import-pick-file"
   ]
 }

@@ -27,6 +27,12 @@ fn main() {
             "models_cancel",
             "models_verify",
             "models_delete",
+            "import_status",
+            "import_models",
+            "import_start",
+            "import_cancel",
+            "import_result",
+            "import_pick_file",
         ]),
     ))
     .expect("failed to run tauri-build");

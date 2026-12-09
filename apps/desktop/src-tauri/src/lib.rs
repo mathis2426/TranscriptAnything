@@ -4,6 +4,7 @@ use tauri::Manager;
 mod dictation;
 mod engines;
 mod gpu;
+mod import;
 mod lab;
 mod live;
 mod models;
@@ -20,10 +21,12 @@ fn live_params(slider: f32) -> LiveParams {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(models::ModelJobs::default())
         .setup(|app| {
             dictation::setup(app.handle())?;
             live::setup(app.handle());
+            import::setup(app.handle());
             if gpu::BuildGpu::current().cuda
                 && let Some(window) = app.get_webview_window("main")
             {
@@ -57,6 +60,12 @@ pub fn run() {
             models::models_cancel,
             models::models_verify,
             models::models_delete,
+            import::import_status,
+            import::import_models,
+            import::import_start,
+            import::import_cancel,
+            import::import_result,
+            import::import_pick_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

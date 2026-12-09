@@ -47,6 +47,12 @@ ta-models = { path = "../../../crates/ta-models" }
 # Apache-2.0 OR MIT. Push-to-talk dictation shortcut (desktop only; the app
 # does not target mobile).
 tauri-plugin-global-shortcut = "2"
+# « Un fichier ou une vidéo »: sidecars (ffmpeg, yt-dlp, Deno) downloaded on
+# the user's request and audio extraction (internal crate).
+ta-media = { path = "../../../crates/ta-media" }
+# MIT OR Apache-2.0. Native « open file » dialog of the import screen (only
+# through the app's own `import_pick_file` command, no JS permission).
+tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 # Local HTTP file server (127.0.0.1 only) for the download command tests.
