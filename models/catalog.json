@@ -61,6 +61,37 @@
       "notes": "Streaming cache-aware (morceaux 80-1120 ms), 40 locales (~36 langues), langue forcée (fr-FR, en-US) ou auto. Live du profil mixte sur CPU seul (mode auto), live des profils monolingues (langue verrouillée). Bascules intra-phrase annoncées par NVIDIA mais contestées : à mesurer en S1. Licence OpenMDW-1.1 lue sur des miroirs, carte officielle non consultée (huggingface.co inaccessible). Spike S1 : export int8 officiel de sherpa-onnx (archive de la release `asr-models`, encodeur/décodeur/joiner + tokens.txt), une archive par taille de morceau (160, 560, 1120 ms ; 560 ms = préréglage Équilibré). Le dépôt GGUF supposé n'existe pas."
     },
     {
+      "id": "whisper-large-v3-turbo",
+      "name": "OpenAI Whisper large-v3-turbo",
+      "kind": "asr_batch",
+      "runtime": "whisper_cpp",
+      "languages": ["*"],
+      "code_switching": false,
+      "license": "MIT",
+      "commercial_use": true,
+      "attribution": "Whisper large-v3-turbo © OpenAI — MIT License",
+      "gated": false,
+      "redistributable": true,
+      "license_verified": true,
+      "source": {
+        "hf_repo": "ggerganov/whisper.cpp",
+        "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+        "files": [
+          {
+            "path": "ggml-large-v3-turbo-q5_0.bin",
+            "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+            "size_bytes": 574041195
+          }
+        ]
+      },
+      "pinned": true,
+      "requirements": { "min_ram_gb": 3, "recommended_accel": ["cuda"], "est_size_mb": 548 },
+      "profiles": ["fr_en_mixed", "french", "other", "english"],
+      "roles": ["final_pass2", "batch"],
+      "status": "default",
+      "notes": "Passe finale de la dictée sur carte graphique NVIDIA (version GPU de l'application : whisper.cpp + CUDA). Quantifié q5_0 : ≈ 0,55 Go de poids, ≈ 0,9 Go de mémoire vidéo, cohabite avec Kyutai et le modèle de nettoyage sur 6 Go. Profil mixte : langue détectée par énoncé parmi le français et l'anglais seulement (jamais de traduction). Mesures : doc 06 §2.7. Empreinte relevée dans plusieurs projets publics (huggingface.co inaccessible depuis l'environnement de dev). 99 langues : défaut du profil « autre » (pas de live)."
+    },
+    {
       "id": "qwen3-asr-1.7b",
       "name": "Qwen3-ASR 1.7B",
       "kind": "asr_batch",
@@ -169,33 +200,6 @@
       "roles": ["final_pass2", "batch"],
       "status": "candidate",
       "notes": "Mode « haute précision » (GPU conseillé). Pas de timestamps mot natifs (aligneur externe)."
-    },
-    {
-      "id": "whisper-large-v3-turbo",
-      "name": "OpenAI Whisper large-v3-turbo",
-      "kind": "asr_batch",
-      "runtime": "whisper_cpp",
-      "languages": ["*"],
-      "code_switching": false,
-      "license": "MIT",
-      "commercial_use": true,
-      "attribution": "Whisper large-v3-turbo © OpenAI — MIT License",
-      "gated": false,
-      "redistributable": true,
-      "license_verified": true,
-      "source": {
-        "hf_repo": "ggerganov/whisper.cpp",
-        "revision": null,
-        "files": [
-          { "path": "ggml-large-v3-turbo.bin", "sha256": null, "size_bytes": null }
-        ]
-      },
-      "pinned": false,
-      "requirements": { "min_ram_gb": 3, "recommended_accel": ["cpu", "metal", "cuda", "vulkan"], "est_size_mb": 1620 },
-      "profiles": ["other", "french", "english"],
-      "roles": ["batch"],
-      "status": "default",
-      "notes": "99 langues : défaut du profil « autre » (pas de live). En FR/EN : langue forcée + prompt bilingue (mode auto = traduction parasite vers l'anglais)."
     },
     {
       "id": "whisper-large-v3",
