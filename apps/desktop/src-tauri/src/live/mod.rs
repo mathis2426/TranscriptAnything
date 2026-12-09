@@ -35,7 +35,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use crate::engines::{DiskLoader, ModelPresence};
 use crate::gpu::LiveGpu;
 pub use manager::{LiveDeps, LiveManager, LiveStatus, SourceFactory, StatusOutput};
-pub use session::{InjectionReport, InjectionSink, LiveOutput};
+pub use session::{InjectionReport, InjectionSink, LiveOutput, SessionRecord};
 
 pub const STATUS_EVENT: &str = "live://status";
 pub const JOB_EVENT: &str = "live://job-event";
@@ -71,6 +71,9 @@ impl<R: Runtime> LiveOutput for TauriOutput<R> {
     }
     fn injection(&self, report: &InjectionReport) {
         self.emit(INJECTION_EVENT, report);
+    }
+    fn session_finished(&self, record: &SessionRecord) {
+        crate::library::on_live_session(&self.0, record);
     }
 }
 

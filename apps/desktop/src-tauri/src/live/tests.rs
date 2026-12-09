@@ -33,6 +33,7 @@ struct Recorder {
     previews: Mutex<Vec<Option<String>>>,
     injections: Mutex<Vec<InjectionReport>>,
     statuses: Mutex<Vec<LiveStatus>>,
+    finished: Mutex<Vec<SessionRecord>>,
 }
 
 impl LiveOutput for Recorder {
@@ -44,6 +45,9 @@ impl LiveOutput for Recorder {
     }
     fn injection(&self, report: &InjectionReport) {
         self.injections.lock().unwrap().push(report.clone());
+    }
+    fn session_finished(&self, record: &SessionRecord) {
+        self.finished.lock().unwrap().push(record.clone());
     }
 }
 
@@ -384,6 +388,27 @@ fn ui_session_does_not_inject() {
     assert!(h.field.actions().is_empty());
     assert!(h.out.previews.lock().unwrap().is_empty());
     assert!(h.events().iter().any(|e| e.segment().is_some()));
+}
+
+#[test]
+fn a_finished_session_reports_its_segments_once() {
+    let sc = Scenario::new().say(0.4, "rappeler l'hôtel demain");
+    let h = harness(SimLoader::new(sc.clone()), InjectionPolicy::AtEnd);
+    h.manager.configure(false, LanguageProfile::French, 0.5);
+    h.session(sc.chunks(20, Track::Mic), false);
+    let finished = h.out.finished.lock().unwrap().clone();
+    assert_eq!(finished.len(), 1);
+    let record = &finished[0];
+    assert_eq!(record.job_id, "live-1");
+    assert_eq!(record.profile, LanguageProfile::French);
+    assert!(!record.failed);
+    assert!(record.started_ms > 0);
+    let text: Vec<String> = record.segments.iter().map(|s| s.clean()).collect();
+    assert_eq!(text.join(" "), "rappeler l'hôtel demain");
+    // What the library makes of it (see `crate::library`).
+    let t = crate::library::dictation_transcript(record).expect("a transcript");
+    assert_eq!(t.source, ta_core::transcript::SourceKind::Dictation);
+    assert_eq!(t.segments.len(), 1);
 }
 
 #[test]

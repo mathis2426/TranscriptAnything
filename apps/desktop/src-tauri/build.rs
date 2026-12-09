@@ -27,6 +27,14 @@ fn main() {
             "models_cancel",
             "models_verify",
             "models_delete",
+            "library_list",
+            "library_search",
+            "library_get",
+            "library_rename",
+            "library_delete",
+            "library_export",
+            "library_settings",
+            "set_library_settings",
         ]),
     ))
     .expect("failed to run tauri-build");
