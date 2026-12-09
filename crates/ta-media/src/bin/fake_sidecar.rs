@@ -150,8 +150,19 @@ fn ytdlp(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     };
     if has(args, "--write-subs") {
-        let path = dir.join(format!("{VIDEO_ID}.fr.vtt"));
-        let vtt = "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nBonjour à tous\n";
+        // The first requested language; automatic captions are rolling
+        // (each line repeated by the next cue), like YouTube's.
+        let lang = value_after(args, "--sub-langs")
+            .and_then(|l| l.split(',').next().map(str::to_owned))
+            .unwrap_or_else(|| "fr".into());
+        let path = dir.join(format!("{VIDEO_ID}.{lang}.vtt"));
+        let vtt = if has(args, "--write-auto-subs") {
+            "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n \nbonjour<00:00:00.500><c> à</c><00:00:00.700><c> tous</c>\n\n\
+             00:00:01.000 --> 00:00:01.010\nbonjour à tous\n \n\n\
+             00:00:01.010 --> 00:00:02.000\nbonjour à tous\non<00:00:01.400><c> commence</c>\n"
+        } else {
+            "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nBonjour à tous\n"
+        };
         return match fs::write(&path, vtt) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {

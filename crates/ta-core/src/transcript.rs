@@ -132,6 +132,18 @@ pub struct ActionItem {
     pub t: Option<f64>,
 }
 
+/// One timed part of a summary (« Déroulé »): what is said between `t0`
+/// and `t1`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SummarySection {
+    pub t0: f64,
+    pub t1: f64,
+    /// A few words (topics of the part), may be empty.
+    pub title: String,
+    /// What the part says, in 1 to 4 sentences.
+    pub text: String,
+}
+
 /// Structured summary produced by the LLM (map-reduce, doc 02 §3.3).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Summary {
@@ -140,7 +152,36 @@ pub struct Summary {
     pub decisions: Vec<String>,
     pub actions: Vec<ActionItem>,
     pub open_questions: Vec<String>,
+    /// Timed outline, in order (added after the first contract: absent in
+    /// older JSON).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<SummarySection>,
 }
+
+/// How the text of a transcript was produced.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Provenance {
+    /// Speech recognition on this computer.
+    Asr {
+        /// Catalog id of the transcription model.
+        model: String,
+    },
+    /// Subtitles published with the video, downloaded instead of
+    /// transcribing ([`SUBTITLES_ENGINE`]).
+    Subtitles {
+        /// Where they come from: [`SUBTITLES_ENGINE`] for YouTube.
+        engine: String,
+        /// Automatic captions of the platform (speech recognition on its
+        /// side) rather than subtitles written by the author.
+        automatic: bool,
+        /// Language code of the track (`fr`, `en-US`...).
+        lang: String,
+    },
+}
+
+/// [`Provenance::Subtitles::engine`] of YouTube subtitles.
+pub const SUBTITLES_ENGINE: &str = "youtube-subtitles";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Transcript {
@@ -155,4 +196,46 @@ pub struct Transcript {
     pub segments: Vec<Segment>,
     pub chapters: Vec<Chapter>,
     pub summary: Option<Summary>,
+    /// How the text was produced (added after the first contract: absent
+    /// in older JSON).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<Provenance>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn older_json_without_provenance_or_sections_still_reads() {
+        let json = r#"{"id":"t","title":"x","source":{"kind":"dictation"},
+            "created_at":"2026-12-09T10:00:00Z","duration":1.0,
+            "profile":{"kind":"french"},"speakers":[],"segments":[],"chapters":[],
+            "summary":{"overview":"o","key_points":[],"decisions":[],"actions":[],
+            "open_questions":[]}}"#;
+        let t: Transcript = serde_json::from_str(json).unwrap();
+        assert_eq!(t.provenance, None);
+        assert!(t.summary.as_ref().unwrap().sections.is_empty());
+        // Written back without the new fields while they are empty.
+        let back = serde_json::to_value(&t).unwrap();
+        assert!(back.get("provenance").is_none());
+        assert!(back["summary"].get("sections").is_none());
+    }
+
+    #[test]
+    fn provenance_json_shape() {
+        let p = Provenance::Subtitles {
+            engine: SUBTITLES_ENGINE.into(),
+            automatic: true,
+            lang: "fr".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(&p).unwrap(),
+            serde_json::json!({"kind":"subtitles","engine":"youtube-subtitles","automatic":true,"lang":"fr"})
+        );
+        let asr = Provenance::Asr {
+            model: "parakeet-tdt-0.6b-v3".into(),
+        };
+        assert_eq!(serde_json::to_value(&asr).unwrap()["kind"], "asr");
+    }
 }

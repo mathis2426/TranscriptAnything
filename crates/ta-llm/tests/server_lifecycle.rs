@@ -199,3 +199,58 @@ fn app_crash_kills_the_server() {
         std::thread::sleep(Duration::from_millis(50));
     }
 }
+
+/// A map-reduce summary through the real HTTP client and the fake server:
+/// every answer is the same block analysis, so the reduce answer is invalid
+/// and the deterministic merge is used.
+#[test]
+fn summary_through_the_fake_server() {
+    use ta_core::audio::Track;
+    use ta_core::cancel::CancelToken;
+    use ta_core::transcript::{Segment, SegmentState};
+    use ta_llm::summary::ReduceOutcome;
+    use ta_llm::{SummaryOptions, SummaryProgress, summarize_segments_with};
+
+    let answer = r#"{"topics":["Budget"],"decisions":[],"actions":[{"what":"Envoyer le devis","owner":"","due":"","at":"00:10"}],"open_questions":[],"partial_summary":"On parle du budget."}"#;
+    let server = LlamaServer::start(&config("summary.gguf", &["--fake-answer", answer])).unwrap();
+    let llm = server.client().unwrap();
+    let segments: Vec<Segment> = (0..40u32)
+        .map(|i| {
+            let t0 = f64::from(i) * 30.0;
+            Segment {
+                id: u64::from(i),
+                rev: 0,
+                state: SegmentState::Final,
+                track: Track::File,
+                speaker: None,
+                words: vec![Word::new("budget", t0, t0 + 20.0)],
+                stable_len: 1,
+                edits: Vec::new(),
+            }
+        })
+        .collect();
+    let opts = SummaryOptions {
+        chunk_target_s: 600.0,
+        chunk_max_s: 720.0,
+        ..SummaryOptions::default()
+    };
+    let mut progress = Vec::new();
+    let out = summarize_segments_with(
+        &llm,
+        &segments,
+        &[],
+        &opts,
+        &mut |p| progress.push(p),
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(out.chunks.len(), 2);
+    assert_eq!(progress.last(), Some(&SummaryProgress::Reduce { count: 2 }));
+    assert!(matches!(out.reduce, ReduceOutcome::Fallback { .. }));
+    let s = &out.summary;
+    assert_eq!(s.overview, "On parle du budget. On parle du budget.");
+    assert_eq!(s.actions.len(), 1);
+    assert_eq!(s.actions[0].t, Some(10.0));
+    assert_eq!(s.sections.len(), 2);
+    assert_eq!(s.sections[1].t0, 630.0);
+}

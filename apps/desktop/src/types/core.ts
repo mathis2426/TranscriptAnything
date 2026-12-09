@@ -115,7 +115,22 @@ export interface Summary {
   decisions: string[];
   actions: ActionItem[];
   open_questions: string[];
+  /** Timed outline (absent in older JSON). */
+  sections?: SummarySection[];
 }
+
+/** One part of the timed outline of a summary. */
+export interface SummarySection {
+  t0: number;
+  t1: number;
+  title: string;
+  text: string;
+}
+
+/** Where the text comes from (`ta_core::transcript::Provenance`). */
+export type Provenance =
+  | { kind: "asr"; model: string }
+  | { kind: "subtitles"; engine: string; automatic: boolean; lang: string };
 
 export interface Transcript {
   id: string;
@@ -129,6 +144,8 @@ export interface Transcript {
   segments: Segment[];
   chapters: Chapter[];
   summary: Summary | null;
+  /** Absent in older JSON. */
+  provenance?: Provenance;
 }
 
 // -------------------------------------------------------------- latency.rs
@@ -345,8 +362,25 @@ export function isSummary(v: unknown): v is Summary {
     arrayOf(isStr)(v.key_points) &&
     arrayOf(isStr)(v.decisions) &&
     arrayOf(isActionItem)(v.actions) &&
-    arrayOf(isStr)(v.open_questions)
+    arrayOf(isStr)(v.open_questions) &&
+    (v.sections === undefined || arrayOf(isSummarySection)(v.sections))
   );
+}
+
+function isSummarySection(v: unknown): v is SummarySection {
+  return isObj(v) && isNum(v.t0) && isNum(v.t1) && isStr(v.title) && isStr(v.text);
+}
+
+export function isProvenance(v: unknown): v is Provenance {
+  if (!isObj(v)) return false;
+  switch (v.kind) {
+    case "asr":
+      return isStr(v.model);
+    case "subtitles":
+      return isStr(v.engine) && typeof v.automatic === "boolean" && isStr(v.lang);
+    default:
+      return false;
+  }
 }
 
 function isSpeaker(v: unknown): v is Speaker {
@@ -390,7 +424,8 @@ export function isTranscript(v: unknown): v is Transcript {
     arrayOf(isSpeaker)(v.speakers) &&
     arrayOf(isSegment)(v.segments) &&
     arrayOf(isChapter)(v.chapters) &&
-    nullable(isSummary)(v.summary)
+    nullable(isSummary)(v.summary) &&
+    (v.provenance === undefined || isProvenance(v.provenance))
   );
 }
 

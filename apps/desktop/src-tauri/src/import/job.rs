@@ -3,6 +3,12 @@
 //! (`ta_pipeline::BatchJob`). Runs on its own thread; every change of
 //! [`ImportStatus`] and every `JobEvent` goes to an [`ImportOutput`].
 //!
+//! For a YouTube URL (unless the user unticked « Utiliser les sous-titres de
+//! YouTube »), the subtitles published with the video are tried first
+//! ([`ImportStep::Subtitles`], `ta_media::prepare_subtitles`): when there
+//! are some, only that file is downloaded and becomes the transcript — no
+//! audio, no models. Otherwise the job goes on with the audio as above.
+//!
 //! The steps that touch the disk, the network or the engines are behind
 //! [`ImportBackend`] so the runner is tested with fakes.
 
@@ -14,8 +20,11 @@ use serde::{Deserialize, Serialize};
 use ta_core::cancel::CancelToken;
 use ta_core::job::JobEvent;
 use ta_core::lang::LanguageProfile;
-use ta_core::transcript::{Chapter, SourceKind, Transcript};
-use ta_media::{MediaError, MediaInput, PrepareEvent, PreparedAudio, SidecarKind};
+use ta_core::transcript::{Chapter, Provenance, SUBTITLES_ENGINE, SourceKind, Transcript};
+use ta_media::{
+    MediaError, MediaInput, MergeOptions, PrepareEvent, PreparedAudio, SidecarKind, SubtitleFetch,
+    SubtitleTrack, VideoInfo,
+};
 use ta_pipeline::batch::rfc3339_utc;
 use ta_pipeline::{BatchAudio, BatchConfig, BatchJob, BatchReport, TranscriptMeta, WavAudio};
 
@@ -47,6 +56,48 @@ impl ImportSource {
     }
 }
 
+fn yes() -> bool {
+    true
+}
+
+/// Choices of the import form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportOptions {
+    /// « Utiliser les sous-titres de YouTube quand ils existent » (default:
+    /// on). Ignored for files.
+    #[serde(default = "yes")]
+    pub use_subtitles: bool,
+}
+
+impl Default for ImportOptions {
+    fn default() -> Self {
+        Self {
+            use_subtitles: true,
+        }
+    }
+}
+
+/// Subtitle languages wanted for a profile, in order (the video's own
+/// language is tried after them by `ta_media::choose_subtitles`).
+pub fn subtitle_langs(profile: &LanguageProfile) -> Vec<String> {
+    match profile {
+        LanguageProfile::French => vec!["fr".into()],
+        LanguageProfile::English => vec!["en".into()],
+        LanguageProfile::FrEnMixed => vec!["fr".into(), "en".into()],
+        LanguageProfile::Other { lang } => lang.iter().cloned().collect(),
+    }
+}
+
+/// « Sous-titres de l'auteur (fr) » / « Sous-titres automatiques de YouTube
+/// (en) ».
+pub fn subtitle_label(automatic: bool, lang: &str) -> String {
+    if automatic {
+        format!("Sous-titres automatiques de YouTube ({lang})")
+    } else {
+        format!("Sous-titres de l'auteur ({lang})")
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportPhase {
@@ -63,6 +114,8 @@ pub enum ImportPhase {
 pub enum ImportStep {
     /// « Téléchargement des outils » (ffmpeg, yt-dlp, Deno).
     Tools,
+    /// « Sous-titres de YouTube »: looking for them, then downloading them.
+    Subtitles,
     /// « Téléchargement de la vidéo ».
     Video,
     /// « Extraction de l'audio ».
@@ -102,8 +155,11 @@ pub struct ImportStatus {
     pub missing_models: bool,
     /// Non-fatal French notice (guard disabled…).
     pub notice: Option<String>,
-    /// Measures of the finished job.
+    /// Measures of the finished job (local transcription only).
     pub report: Option<BatchReport>,
+    /// Where the text of the finished transcript comes from (subtitles or
+    /// local transcription).
+    pub provenance: Option<Provenance>,
 }
 
 impl ImportStatus {
@@ -125,6 +181,7 @@ impl ImportStatus {
             missing_models: false,
             notice: None,
             report: None,
+            provenance: None,
         }
     }
 }
@@ -143,11 +200,25 @@ pub trait ImportBackend: Send + Sync + 'static {
     fn models(&self, profile: &LanguageProfile) -> Result<(ImportPlan, Vec<ImportModel>), String>;
     /// Tools the input needs that must be downloaded.
     fn missing_tools(&self, input: &MediaInput) -> Vec<SidecarKind>;
-    /// Tools download + video download + extraction.
+    /// Tools the subtitle shortcut needs that must be downloaded.
+    fn missing_subtitle_tools(&self) -> Vec<SidecarKind>;
+    /// Tools download + video metadata + subtitle file only
+    /// (`ta_media::prepare_subtitles`).
+    fn fetch_subtitles(
+        &self,
+        url: &str,
+        work_dir: &Path,
+        langs: &[String],
+        on_event: &mut dyn FnMut(PrepareEvent),
+        cancel: &CancelToken,
+    ) -> Result<SubtitleFetch, MediaError>;
+    /// Tools download + video download + extraction. `known`: metadata
+    /// already read by [`ImportBackend::fetch_subtitles`].
     fn prepare(
         &self,
         input: &MediaInput,
         work_dir: &Path,
+        known: Option<VideoInfo>,
         on_event: &mut dyn FnMut(PrepareEvent),
         cancel: &CancelToken,
     ) -> Result<PreparedAudio, MediaError>;
@@ -188,9 +259,18 @@ impl StatusCell {
     pub fn update(&self, f: impl FnOnce(&mut ImportStatus)) {
         let snapshot = {
             let mut s = lock(&self.status);
-            let before = (s.phase, s.step, s.segments, s.title.clone());
+            let key = |s: &ImportStatus| {
+                (
+                    s.phase,
+                    s.step,
+                    s.segments,
+                    s.title.clone(),
+                    s.detail.clone(),
+                )
+            };
+            let before = key(&s);
             f(&mut s);
-            let important = before != (s.phase, s.step, s.segments, s.title.clone());
+            let important = before != key(&s);
             let mut last = lock(&self.last_emit);
             let due = last.is_none_or(|t| t.elapsed() >= STATUS_THROTTLE);
             if !(important || due) {
@@ -212,6 +292,7 @@ pub struct JobContext {
     pub job_id: String,
     pub source: ImportSource,
     pub profile: LanguageProfile,
+    pub options: ImportOptions,
     pub backend: Arc<dyn ImportBackend>,
     pub status: Arc<StatusCell>,
     pub cancel: CancelToken,
@@ -249,7 +330,8 @@ pub fn run(ctx: &JobContext, on_ready: impl FnOnce(&Transcript)) -> Option<Trans
                 s.detail = None;
                 s.segments = transcript.segments.len();
                 s.duration_s = Some(transcript.duration);
-                s.report = Some(report);
+                s.report = report;
+                s.provenance = transcript.provenance.clone();
             });
             Some(transcript)
         }
@@ -316,24 +398,133 @@ pub fn media_message(e: &MediaError) -> String {
     }
 }
 
-fn run_inner(ctx: &JobContext, work_dir: &Path) -> Result<(Transcript, BatchReport), Failure> {
+/// The transcript made of the subtitles of a video.
+fn subtitle_transcript(ctx: &JobContext, url: &str, fetch: &SubtitleFetch) -> Option<Transcript> {
+    let SubtitleTrack { choice, lines } = fetch.track.as_ref()?;
+    let segments = ta_media::captions::segments_from_lines(lines, &MergeOptions::default());
+    let spoken = segments.iter().filter_map(|s| s.t1()).fold(0.0, f64::max);
+    Some(Transcript {
+        id: ctx.job_id.clone(),
+        title: fetch.info.title.clone(),
+        source: SourceKind::Url {
+            url: fetch
+                .info
+                .webpage_url
+                .clone()
+                .unwrap_or_else(|| url.to_owned()),
+        },
+        created_at: rfc3339_utc(SystemTime::now()),
+        duration: fetch.info.duration_s.unwrap_or(0.0).max(spoken),
+        profile: ctx.profile.clone(),
+        speakers: Vec::new(),
+        segments,
+        chapters: fetch.chapters(),
+        summary: None,
+        provenance: Some(Provenance::Subtitles {
+            engine: SUBTITLES_ENGINE.into(),
+            automatic: choice.automatic,
+            lang: choice.lang.clone(),
+        }),
+    })
+}
+
+/// What the subtitle step left for the audio path.
+struct SubtitleAttempt {
+    info: VideoInfo,
+    notice: String,
+}
+
+/// Step « Sous-titres de YouTube »: `Ok(Ok(transcript))` when the video's
+/// subtitles make the transcript, `Ok(Err(attempt))` to go on with the
+/// audio.
+fn try_subtitles(
+    ctx: &JobContext,
+    url: &str,
+    work_dir: &Path,
+) -> Result<Result<Transcript, SubtitleAttempt>, Failure> {
     let status = &ctx.status;
-    // 1. Models first: nothing is downloaded if they are missing.
+    let mut steps = Vec::new();
+    if !ctx.backend.missing_subtitle_tools().is_empty() {
+        steps.push(ImportStep::Tools);
+    }
+    steps.push(ImportStep::Subtitles);
+    let first = steps[0];
+    status.update(|s| {
+        s.steps = steps;
+        s.step = Some(first);
+        s.fraction = None;
+    });
+    if ctx.cancel.is_cancelled() {
+        return Err(Failure::Cancelled);
+    }
+    let fetch = ctx
+        .backend
+        .fetch_subtitles(
+            url,
+            work_dir,
+            &subtitle_langs(&ctx.profile),
+            &mut |e| on_prepare_event(status, &e),
+            &ctx.cancel,
+        )
+        .map_err(media_failure)?;
+    if ctx.cancel.is_cancelled() {
+        return Err(Failure::Cancelled);
+    }
+    if let Some(transcript) = subtitle_transcript(ctx, url, &fetch) {
+        return Ok(Ok(transcript));
+    }
+    let notice = match &fetch.problem {
+        Some(problem) => format!(
+            "Les sous-titres de la vidéo n'ont pas pu être utilisés ({problem}) : la vidéo est transcrite sur cet ordinateur."
+        ),
+        None => "Cette vidéo n'a pas de sous-titres utilisables : elle est transcrite sur cet ordinateur.".into(),
+    };
+    Ok(Err(SubtitleAttempt {
+        info: fetch.info,
+        notice,
+    }))
+}
+
+fn run_inner(
+    ctx: &JobContext,
+    work_dir: &Path,
+) -> Result<(Transcript, Option<BatchReport>), Failure> {
+    let status = &ctx.status;
+    // 1. Models first: nothing is downloaded if they are missing — unless
+    // the video's subtitles can do without them.
     let (plan, models) = ctx.backend.models(&ctx.profile)?;
-    if let Some(message) = missing_message(&models) {
-        return Err(Failure::Error {
-            message: format!(
-                "Il manque des modèles pour transcrire en « {} » :\n{message}",
-                crate::engines::profile_label(&ctx.profile)
-            ),
-            models: true,
-        });
+    let missing = missing_message(&models).map(|message| Failure::Error {
+        message: format!(
+            "Il manque des modèles pour transcrire en « {} » :\n{message}",
+            crate::engines::profile_label(&ctx.profile)
+        ),
+        models: true,
+    });
+    let subtitles_url = match &ctx.source {
+        ImportSource::Url { url } if ctx.options.use_subtitles => Some(url.trim().to_owned()),
+        _ => None,
+    };
+    let mut attempt = None;
+    if let Some(url) = &subtitles_url {
+        match try_subtitles(ctx, url, work_dir)? {
+            Ok(transcript) => return Ok((transcript, None)),
+            Err(a) => {
+                status.update(|s| s.notice = Some(a.notice.clone()));
+                attempt = Some(a);
+            }
+        }
+    }
+    if let Some(failure) = missing {
+        return Err(failure);
     }
 
     // 2. The audio.
     let input = ctx.source.media_input();
     let direct = direct_wav(&ctx.source);
     let mut steps = Vec::new();
+    if attempt.is_some() {
+        steps.push(ImportStep::Subtitles);
+    }
     if direct.is_none() {
         if !ctx.backend.missing_tools(&input).is_empty() {
             steps.push(ImportStep::Tools);
@@ -344,15 +535,17 @@ fn run_inner(ctx: &JobContext, work_dir: &Path) -> Result<(Transcript, BatchRepo
         steps.push(ImportStep::Extract);
     }
     steps.extend([ImportStep::Models, ImportStep::Transcribe]);
-    let first = steps[0];
+    let first = steps[usize::from(attempt.is_some())];
     status.update(|s| {
         s.steps = steps;
         s.step = Some(first);
         s.fraction = None;
+        s.detail = None;
     });
     if ctx.cancel.is_cancelled() {
         return Err(Failure::Cancelled);
     }
+    let subtitle_notice = attempt.as_ref().map(|a| a.notice.clone());
 
     let (wav, title, chapters, canonical_url) = match direct {
         Some(path) => {
@@ -365,6 +558,7 @@ fn run_inner(ctx: &JobContext, work_dir: &Path) -> Result<(Transcript, BatchRepo
                 .prepare(
                     &input,
                     work_dir,
+                    attempt.map(|a| a.info),
                     &mut |e| on_prepare_event(status, &e),
                     &ctx.cancel,
                 )
@@ -394,10 +588,15 @@ fn run_inner(ctx: &JobContext, work_dir: &Path) -> Result<(Transcript, BatchRepo
     }
 
     // 4. Transcription.
+    let notice = [subtitle_notice, loaded.notice.clone()]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("\n");
     status.update(|s| {
         s.step = Some(ImportStep::Transcribe);
         s.fraction = Some(0.0);
-        s.notice = loaded.notice.clone();
+        s.notice = (!notice.is_empty()).then_some(notice);
     });
     let started = Instant::now();
     let output = Arc::clone(status.output());
@@ -434,7 +633,7 @@ fn run_inner(ctx: &JobContext, work_dir: &Path) -> Result<(Transcript, BatchRepo
             ta_core::Error::Cancelled => Failure::Cancelled,
             other => Failure::from(format!("La transcription a échoué : {other}.")),
         })?;
-    Ok((out.transcript, out.report))
+    Ok((out.transcript, Some(out.report)))
 }
 
 /// Remaining time from the elapsed time and the done fraction (`None` until
@@ -459,10 +658,20 @@ fn on_prepare_event(status: &StatusCell, e: &PrepareEvent) {
                 .map(|f| ((*index as f64 + f) / (*count).max(1) as f64) as f32);
         }
         PrepareEvent::Metadata { title, duration_s } => {
-            s.step = Some(ImportStep::Video);
+            // The subtitle step reads the metadata too.
+            s.step = Some(if s.steps.contains(&ImportStep::Video) {
+                ImportStep::Video
+            } else {
+                ImportStep::Subtitles
+            });
             s.title = Some(title.clone());
             s.duration_s = *duration_s;
             s.detail = None;
+            s.fraction = None;
+        }
+        PrepareEvent::Subtitles { lang, automatic } => {
+            s.step = Some(ImportStep::Subtitles);
+            s.detail = Some(subtitle_label(*automatic, lang));
             s.fraction = None;
         }
         PrepareEvent::Video(p) => {

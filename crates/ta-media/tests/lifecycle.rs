@@ -524,6 +524,7 @@ fn prepare_installs_missing_tools_then_fetches_the_video_audio() {
                     "metadata"
                 }
                 PrepareEvent::Video(_) => "video",
+                PrepareEvent::Subtitles { .. } => "subtitles",
                 PrepareEvent::Extract(_) => "extract",
             };
             if steps.last().map(String::as_str) != Some(step) {
@@ -631,4 +632,92 @@ fn prepare_converts_a_local_file_and_can_be_cancelled() {
     )
     .unwrap_err();
     assert!(matches!(err, MediaError::Io { .. }), "{err}");
+}
+
+#[test]
+fn prepare_subtitles_downloads_only_the_subtitle_file() {
+    use ta_media::{
+        MediaInput, PrepareEvent, missing_sidecars, missing_subtitle_sidecars, prepare_audio_with,
+        prepare_subtitles,
+    };
+
+    let server = FileServer::start();
+    let dir = temp_dir("prepare-subs");
+    let m = manager(
+        &server,
+        &dir.join("sidecars"),
+        serve_sidecars(&server, None),
+    );
+    let url = "https://youtu.be/dQw4w9WgXcQ";
+    assert_eq!(
+        missing_subtitle_sidecars(&m),
+        [SidecarKind::YtDlp, SidecarKind::Deno]
+    );
+    let work = dir.join("work");
+    let mut tools = Vec::new();
+    let mut chosen = None;
+    let fetch = prepare_subtitles(
+        &m,
+        url,
+        &work,
+        &["fr".to_string()],
+        &mut |e| match e {
+            PrepareEvent::Tool { kind, count, .. } => {
+                assert_eq!(count, 2);
+                if tools.last() != Some(&kind) {
+                    tools.push(kind);
+                }
+            }
+            PrepareEvent::Metadata { .. } => {}
+            PrepareEvent::Subtitles { lang, automatic } => chosen = Some((lang, automatic)),
+            other => panic!("unexpected {other:?}"),
+        },
+        &CancelToken::new(),
+    )
+    .unwrap();
+    // ffmpeg is not needed (nor installed) for subtitles.
+    assert_eq!(tools, [SidecarKind::YtDlp, SidecarKind::Deno]);
+    assert!(m.locate(SidecarKind::Ffmpeg).is_none());
+    assert_eq!(chosen, Some(("fr".to_string(), false)));
+    let track = fetch.track.as_ref().unwrap();
+    assert_eq!(track.choice.key, "fr");
+    assert_eq!(track.lines.len(), 1);
+    assert_eq!(track.lines[0].text(), "Bonjour à tous");
+    assert!(fetch.problem.is_none());
+    assert_eq!(fetch.info.title, "Réunion d'équipe — bilan T4");
+    assert_eq!(fetch.chapters().len(), 3);
+    assert!(!work.join("subtitles").exists(), "subtitle folder removed");
+
+    // Falling back to the audio afterwards reuses the metadata.
+    let input = MediaInput::Youtube(url.into());
+    assert_eq!(missing_sidecars(&m, &input), [SidecarKind::Ffmpeg]);
+    let mut metadata = 0;
+    let prepared = prepare_audio_with(
+        &m,
+        &input,
+        &work,
+        Some(fetch.info.clone()),
+        &mut |e| metadata += usize::from(matches!(e, PrepareEvent::Metadata { .. })),
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(metadata, 1, "the title is still reported");
+    assert_eq!(prepared.info.as_ref(), Some(&fetch.info));
+
+    // Cancelled before anything runs.
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    let err = prepare_subtitles(&m, url, &work, &["fr".into()], &mut |_| {}, &cancel).unwrap_err();
+    assert!(matches!(err, MediaError::Cancelled), "{err}");
+    // A bad URL is refused before anything else.
+    let err = prepare_subtitles(
+        &m,
+        "https://example.com/v",
+        &work,
+        &["fr".into()],
+        &mut |_| {},
+        &CancelToken::new(),
+    )
+    .unwrap_err();
+    assert!(matches!(err, MediaError::InvalidUrl(_)), "{err}");
 }

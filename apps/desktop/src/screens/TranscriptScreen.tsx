@@ -5,11 +5,13 @@
 // « Exporter » button. Without an id (`#summary`), the mockup's example is
 // shown, marked as such.
 
-import { FileText, MoreHorizontal, Pencil, Sparkles, Trash2 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { Download, FileText, LoaderCircle, MoreHorizontal, Pencil, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useId, useState } from "react";
+import { toast } from "sonner";
 import { ExportMenu } from "@/components/library/ExportMenu";
 import { DeleteDialog, RenameDialog } from "@/components/library/ItemDialogs";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,6 +23,7 @@ import { errorMessage, libraryApi } from "@/lib/libraryApi";
 import { clock, durationLabel, longDate, speakerNames, transcriptLines } from "@/lib/libraryView";
 import { type TFunction, usePreferences, useT } from "@/lib/preferences";
 import { hrefOf, transcriptIdFromHash } from "@/lib/routes";
+import { type SummaryJob, summaryPercent, useSummaryJob } from "@/lib/summaryJob";
 import { useHash, useLibraryVersion } from "@/lib/useLibrary";
 import { cn } from "@/lib/utils";
 import type { Summary, Transcript } from "@/types/core";
@@ -68,7 +71,11 @@ function TranscriptView({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // Time to show in the transcript (a clicked timestamp of the summary).
+  const [jump, setJump] = useState<{ t: number } | null>(null);
   const tabsId = useId();
+  const onSummaryError = useCallback((message: string) => toast.error(message), []);
+  const job = useSummaryJob(id, onSummaryError);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,8 +127,14 @@ function TranscriptView({ id }: { id: string }) {
   }
 
   const { item, transcript } = stored;
-  const summary = transcript.summary;
-  const current: Tab = tab ?? (summary ? "summary" : "transcript");
+  const fresh = job.status?.phase === "finished" ? job.status.summary : null;
+  const summary = fresh ?? transcript.summary;
+  const summaryRunning = job.status?.phase === "running";
+  const current: Tab = tab ?? (summary || summaryRunning || transcript.source.kind === "url" ? "summary" : "transcript");
+  const goTo = (t: number) => {
+    setJump({ t });
+    setTab("transcript");
+  };
   const meta = [longDate(item.created_at, locale)];
   if (item.duration > 0) meta.push(durationLabel(item.duration));
   meta.push(t(`lib.origin.${item.origin}` as MessageKey));
@@ -197,25 +210,39 @@ function TranscriptView({ id }: { id: string }) {
         className="flex flex-col gap-10"
       >
         {current === "summary" ? (
-          summary ? (
-            <SummaryPanel summary={summary} transcript={transcript} />
-          ) : (
-            <div className="flex flex-col items-start gap-4 rounded-2xl bg-surface px-6 py-7">
-              <span className="flex size-12 items-center justify-center rounded-full bg-card text-primary shadow-soft">
-                <Sparkles className="size-5" strokeWidth={1.8} aria-hidden />
-              </span>
-              <div className="flex flex-col gap-1.5">
-                <p className="text-lg font-bold">{t("transcript.noSummary")}</p>
-                <p className="text-[15px] leading-relaxed text-soft-foreground">{t("transcript.noSummaryHint")}</p>
-              </div>
-              <Button variant="secondary" onClick={() => setTab("transcript")}>
-                <FileText aria-hidden />
-                {t("transcript.readTranscript")}
-              </Button>
-            </div>
-          )
+          <>
+            <SummaryJobView job={job} hasSummary={summary !== null} />
+            {summary ? (
+              <SummaryPanel summary={summary} transcript={transcript} onJump={goTo} />
+            ) : (
+              !summaryRunning && (
+                <div className="flex flex-col items-start gap-4 rounded-2xl bg-surface px-6 py-7">
+                  <span className="flex size-12 items-center justify-center rounded-full bg-card text-primary shadow-soft">
+                    <Sparkles className="size-5" strokeWidth={1.8} aria-hidden />
+                  </span>
+                  <div className="flex flex-col gap-1.5">
+                    <p className="text-lg font-bold">{t("transcript.noSummary")}</p>
+                    <p className="text-[15px] leading-relaxed text-soft-foreground">{t("transcript.noSummaryHint")}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button onClick={() => void job.start()} disabled={job.availability?.ready === false}>
+                      <Sparkles aria-hidden />
+                      {t("transcript.summarize")}
+                    </Button>
+                    <Button variant="secondary" onClick={() => setTab("transcript")}>
+                      <FileText aria-hidden />
+                      {t("transcript.readTranscript")}
+                    </Button>
+                  </div>
+                  {job.availability?.ready === false && job.status?.phase !== "failed" && (
+                    <MissingModel message={job.availability.message} canDownload={job.availability.missing.length > 0} />
+                  )}
+                </div>
+              )
+            )}
+          </>
         ) : (
-          <TranscriptPanel transcript={transcript} />
+          <TranscriptPanel transcript={transcript} jump={jump} />
         )}
       </div>
 
@@ -235,7 +262,103 @@ function TranscriptView({ id }: { id: string }) {
   );
 }
 
-function SummaryPanel({ summary, transcript }: { summary: Summary; transcript: Transcript }) {
+/** Why no summary can be written, and the way to the « Modèles » screen. */
+function MissingModel({ message, canDownload }: { message: string | null; canDownload: boolean }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      {message && <p className="text-[15px] leading-relaxed text-soft-foreground">{message}</p>}
+      {canDownload && (
+        <Button asChild variant="secondary">
+          <a href={hrefOf("models")} className="no-underline">
+            <Download aria-hidden />
+            {t("transcript.downloadModel")}
+          </a>
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Progress, failure or « Régénérer » of the local AI summary. */
+function SummaryJobView({ job, hasSummary }: { job: SummaryJob; hasSummary: boolean }) {
+  const t = useT();
+  const s = job.status;
+  if (s?.phase === "running") {
+    const blocks = Math.max(1, s.total > 1 ? s.total - 1 : s.total);
+    const label =
+      s.step === "analysing"
+        ? t("transcript.summaryStep.analysing", { index: Math.min(s.done + 1, blocks), count: blocks })
+        : t(`transcript.summaryStep.${s.step ?? "loading_model"}` as MessageKey);
+    return (
+      <section
+        aria-live="polite"
+        className="flex flex-col gap-3 rounded-2xl bg-surface px-6 py-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="flex items-center gap-2 font-semibold">
+            <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden />
+            {label}
+          </p>
+          <Button variant="outline" size="sm" onClick={() => void job.cancel()}>
+            {t("transcript.summaryCancel")}
+          </Button>
+        </div>
+        <Progress value={summaryPercent(s)} aria-label={label} />
+        {s.model && (
+          <p className="text-sm text-muted-foreground">
+            {t("transcript.summaryModel", { model: s.model, placement: s.placement ?? "" })}
+          </p>
+        )}
+        {s.automatic && <p className="text-sm text-muted-foreground">{t("transcript.summaryAuto")}</p>}
+      </section>
+    );
+  }
+  return (
+    <>
+      {s?.phase === "failed" && (
+        <div role="alert" className="flex flex-col items-start gap-3 rounded-lg bg-recording-soft px-4 py-3">
+          <p className="text-recording">{t("transcript.summaryFailed", { error: s.error ?? "" })}</p>
+          {s.missing.length > 0 && <MissingModel message={null} canDownload />}
+        </div>
+      )}
+      {s?.phase === "cancelled" && <p className="text-sm text-muted-foreground">{t("transcript.summaryCancelled")}</p>}
+      {hasSummary && (
+        <div className="flex justify-end">
+          <Button variant="outline" size="sm" onClick={() => void job.start()} disabled={job.availability?.ready === false}>
+            <RotateCcw aria-hidden />
+            {t("transcript.resummarize")}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** A timestamp of the summary: shows that moment in the transcript. */
+function TimeLink({ t0, onJump }: { t0: number; onJump(t: number): void }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      onClick={() => onJump(t0)}
+      aria-label={t("transcript.jumpTo", { time: clock(t0) })}
+      className="w-14 shrink-0 rounded-sm text-left text-sm font-semibold text-primary tabular-nums underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      {clock(t0)}
+    </button>
+  );
+}
+
+function SummaryPanel({
+  summary,
+  transcript,
+  onJump,
+}: {
+  summary: Summary;
+  transcript: Transcript;
+  onJump(t: number): void;
+}) {
   const t = useT();
   const id = useId();
   // Decisions and open questions, folded together as in the mockup.
@@ -266,6 +389,7 @@ function SummaryPanel({ summary, transcript }: { summary: Summary; transcript: T
             >
               <input type="checkbox" className="size-5 accent-primary" />
               <span className="min-w-0 flex-1">{a.what}</span>
+              {a.t !== null && <TimeLink t0={a.t} onJump={onJump} />}
               <span className="text-sm text-muted-foreground">
                 {[a.owner, a.due].filter((x) => x && x.trim()).join(" · ")}
               </span>
@@ -302,6 +426,25 @@ function SummaryPanel({ summary, transcript }: { summary: Summary; transcript: T
         </details>
       )}
 
+      {(summary.sections ?? []).length > 0 && (
+        <section aria-labelledby={`${id}-outline`} className="flex flex-col gap-2">
+          <h2 id={`${id}-outline`} className="text-xl font-bold">
+            {t("transcript.outline")}
+          </h2>
+          <ol className="flex flex-col gap-1">
+            {(summary.sections ?? []).map((sec) => (
+              <li key={`${sec.t0}-${sec.title}`} className="flex gap-3 rounded-lg px-1 py-2">
+                <TimeLink t0={sec.t0} onJump={onJump} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{sec.title}</p>
+                  <p className="leading-relaxed text-soft-foreground">{sec.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       {transcript.chapters.length > 0 && <Chapters transcript={transcript} />}
     </>
   );
@@ -327,9 +470,17 @@ function Chapters({ transcript }: { transcript: Transcript }) {
   );
 }
 
-function TranscriptPanel({ transcript }: { transcript: Transcript }) {
+function TranscriptPanel({ transcript, jump }: { transcript: Transcript; jump: { t: number } | null }) {
   const t = useT();
   const lines = transcriptLines(transcript);
+  useEffect(() => {
+    if (jump === null) return;
+    // The last line that starts at or before the time.
+    const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-t0]"));
+    const row = rows.filter((r) => Number(r.dataset.t0) <= jump.t + 0.5).pop() ?? rows[0];
+    row?.scrollIntoView?.({ block: "center" });
+    row?.focus({ preventScroll: true });
+  }, [jump]);
   if (lines.length === 0) {
     return <p className="rounded-lg bg-surface px-4 py-4 text-soft-foreground">{t("transcript.emptyText")}</p>;
   }
@@ -338,7 +489,12 @@ function TranscriptPanel({ transcript }: { transcript: Transcript }) {
       {!transcript.summary && transcript.chapters.length > 0 && <Chapters transcript={transcript} />}
       <div className="flex flex-col gap-6 text-[1.0625rem] leading-[1.75]">
         {lines.map((line) => (
-          <div key={line.key} className={cn(line.continued && "-mt-3")}>
+          <div
+            key={line.key}
+            data-t0={line.t0 ?? undefined}
+            tabIndex={-1}
+            className={cn("rounded-sm outline-none focus:bg-primary/5", line.continued && "-mt-3")}
+          >
             {(line.speaker || line.t0 !== null) && !line.continued && (
               <p className="mb-1 flex items-baseline gap-2.5 text-sm">
                 {line.speaker && (

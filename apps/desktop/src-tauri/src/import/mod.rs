@@ -2,9 +2,14 @@
 //! a YouTube URL, transcribed on this computer.
 //!
 //! Network: only the downloads the user starts with « Transcrire » — the
-//! missing tools (ffmpeg, yt-dlp, Deno; `ta-media`) and the YouTube audio.
-//! Models are never downloaded here: when one is missing the job fails at
-//! once with `missing_models` and the UI offers the « Modèles » screen.
+//! missing tools (ffmpeg, yt-dlp, Deno; `ta-media`), the YouTube subtitles
+//! (tried first, [`ImportOptions::use_subtitles`]) and the YouTube audio
+//! when there are none. Models are never downloaded here: when one is
+//! missing (and the video has no subtitles) the job fails with
+//! `missing_models` and the UI offers the « Modèles » screen.
+//!
+//! A transcript made of subtitles starts the local AI summary
+//! ([`crate::summary::auto_start`]) once saved.
 //!
 //! Commands: `import_status`, `import_models`, `import_start`,
 //! `import_cancel`, `import_result`, `import_pick_file`.
@@ -32,13 +37,18 @@ use serde::Serialize;
 use ta_core::cancel::CancelToken;
 use ta_core::job::JobEvent;
 use ta_core::lang::LanguageProfile;
-use ta_core::transcript::Transcript;
-use ta_media::{MediaError, MediaInput, PrepareEvent, PreparedAudio, SidecarKind, SidecarManager};
+use ta_core::transcript::{Provenance, Transcript};
+use ta_media::{
+    MediaError, MediaInput, PrepareEvent, PreparedAudio, SidecarKind, SidecarManager,
+    SubtitleFetch, VideoInfo,
+};
 use ta_models::{Downloader, DownloaderConfig};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use engines::{ImportModel, ImportPlan, LoadedImport};
-pub use job::{ImportBackend, ImportOutput, ImportPhase, ImportSource, ImportStatus, StatusCell};
+pub use job::{
+    ImportBackend, ImportOptions, ImportOutput, ImportPhase, ImportSource, ImportStatus, StatusCell,
+};
 
 pub const STATUS_EVENT: &str = "import://status";
 pub const JOB_EVENT: &str = "import://job-event";
@@ -99,6 +109,7 @@ impl ImportManager {
         &self,
         source: ImportSource,
         profile: LanguageProfile,
+        options: ImportOptions,
     ) -> Result<ImportStatus, String> {
         let mut running = lock(&self.running);
         if self.is_running() {
@@ -131,6 +142,7 @@ impl ImportManager {
             job_id,
             source,
             profile,
+            options,
             backend: Arc::clone(&self.backend),
             status: Arc::clone(&self.status),
             cancel,
@@ -186,14 +198,30 @@ impl ImportBackend for DiskBackend {
         ta_media::missing_sidecars(&self.sidecars, input)
     }
 
+    fn missing_subtitle_tools(&self) -> Vec<SidecarKind> {
+        ta_media::missing_subtitle_sidecars(&self.sidecars)
+    }
+
+    fn fetch_subtitles(
+        &self,
+        url: &str,
+        work_dir: &Path,
+        langs: &[String],
+        on_event: &mut dyn FnMut(PrepareEvent),
+        cancel: &CancelToken,
+    ) -> Result<SubtitleFetch, MediaError> {
+        ta_media::prepare_subtitles(&self.sidecars, url, work_dir, langs, on_event, cancel)
+    }
+
     fn prepare(
         &self,
         input: &MediaInput,
         work_dir: &Path,
+        known: Option<VideoInfo>,
         on_event: &mut dyn FnMut(PrepareEvent),
         cancel: &CancelToken,
     ) -> Result<PreparedAudio, MediaError> {
-        ta_media::prepare_audio(&self.sidecars, input, work_dir, on_event, cancel)
+        ta_media::prepare_audio_with(&self.sidecars, input, work_dir, known, on_event, cancel)
     }
 
     fn load(&self, plan: &ImportPlan, profile: &LanguageProfile) -> Result<LoadedImport, String> {
@@ -229,12 +257,17 @@ impl<R: Runtime> ImportOutput for TauriOutput<R> {
     fn finished(&self, transcript: &Transcript) {
         // Saved in the library before the front end hears about it, so the
         // « Bibliothèque » and « Récemment » lists already hold it.
-        if let Err(e) =
-            crate::library::save_transcript(&self.0, transcript, ta_store::Origin::Import)
-        {
+        let saved = crate::library::save_transcript(&self.0, transcript, ta_store::Origin::Import);
+        if let Err(e) = &saved {
             eprintln!("import: cannot save the transcript in the library: {e}");
         }
         self.emit(FINISHED_EVENT, transcript);
+        // Subtitles took seconds: the user's goal is the summary, started
+        // right away when a local AI model is installed (silently skipped
+        // otherwise; the Compte rendu screen offers the download).
+        if saved.is_ok() && matches!(transcript.provenance, Some(Provenance::Subtitles { .. })) {
+            crate::summary::auto_start(&self.0, &transcript.id);
+        }
     }
 }
 
@@ -305,8 +338,9 @@ pub fn import_start(
     state: State<'_, ImportManager>,
     source: ImportSource,
     profile: LanguageProfile,
+    options: Option<ImportOptions>,
 ) -> Result<ImportStatus, String> {
-    state.start(source, profile)
+    state.start(source, profile, options.unwrap_or_default())
 }
 
 #[tauri::command]

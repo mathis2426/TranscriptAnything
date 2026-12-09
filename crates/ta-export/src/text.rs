@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use ta_core::transcript::{SourceKind, Transcript};
+use ta_core::transcript::{Provenance, SourceKind, Transcript};
 
 use crate::{ExportLang, ExportOptions, clock, duration_label, segment_text, speaker_name};
 
@@ -16,12 +16,17 @@ struct Labels {
     decisions: &'static str,
     actions: &'static str,
     open_questions: &'static str,
+    outline: &'static str,
     chapters: &'static str,
     transcript: &'static str,
     meeting: &'static str,
     dictation: &'static str,
     file: &'static str,
     url: &'static str,
+    text_source: &'static str,
+    author_subtitles: &'static str,
+    auto_subtitles: &'static str,
+    local_asr: &'static str,
     /// Separator between a label and its value (French puts a space first).
     colon: &'static str,
     months: [&'static str; 12],
@@ -37,12 +42,17 @@ const FR: Labels = Labels {
     decisions: "Décisions",
     actions: "Actions",
     open_questions: "Questions ouvertes",
+    outline: "Déroulé",
     chapters: "Chapitres",
     transcript: "Transcription",
     meeting: "Réunion",
     dictation: "Dictée",
     file: "Fichier",
     url: "Lien",
+    text_source: "Texte",
+    author_subtitles: "sous-titres de l'auteur (YouTube)",
+    auto_subtitles: "sous-titres automatiques de YouTube",
+    local_asr: "transcription locale",
     colon: " :",
     months: [
         "janvier",
@@ -70,12 +80,17 @@ const EN: Labels = Labels {
     decisions: "Decisions",
     actions: "Action items",
     open_questions: "Open questions",
+    outline: "Outline",
     chapters: "Chapters",
     transcript: "Transcript",
     meeting: "Meeting",
     dictation: "Dictation",
     file: "File",
     url: "Link",
+    text_source: "Text",
+    author_subtitles: "author's subtitles (YouTube)",
+    auto_subtitles: "YouTube automatic captions",
+    local_asr: "local transcription",
     colon: ":",
     months: [
         "January",
@@ -149,6 +164,23 @@ fn source_label(source: &SourceKind, l: &Labels, markdown: bool) -> String {
     }
 }
 
+/// How the text was produced, for the details list.
+fn provenance_label(p: &Provenance, l: &Labels) -> String {
+    match p {
+        Provenance::Asr { .. } => l.local_asr.into(),
+        Provenance::Subtitles {
+            automatic, lang, ..
+        } => {
+            let what = if *automatic {
+                l.auto_subtitles
+            } else {
+                l.author_subtitles
+            };
+            format!("{what}, {lang}")
+        }
+    }
+}
+
 /// Escapes the characters Markdown would interpret inside a paragraph.
 fn md_escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -207,6 +239,14 @@ pub fn markdown(t: &Transcript, options: &ExportOptions) -> String {
         l.source,
         source_label(&t.source, l, true)
     );
+    if let Some(provenance) = &t.provenance {
+        let _ = writeln!(
+            out,
+            "- **{}{c}** {}",
+            l.text_source,
+            provenance_label(provenance, l)
+        );
+    }
     let speakers = speaker_list(t);
     if !speakers.is_empty() {
         let names: Vec<String> = speakers.iter().map(|s| md_escape(s)).collect();
@@ -254,6 +294,17 @@ pub fn markdown(t: &Transcript, options: &ExportOptions) -> String {
             let _ = writeln!(out, "### {}\n", l.open_questions);
             for q in &summary.open_questions {
                 let _ = writeln!(out, "- {}", md_escape(q));
+            }
+            out.push('\n');
+        }
+        if !summary.sections.is_empty() {
+            let _ = writeln!(out, "### {}\n", l.outline);
+            for s in &summary.sections {
+                let mut line = format!("- `{}`", clock(s.t0));
+                if !s.title.trim().is_empty() {
+                    let _ = write!(line, " **{}**{c}", md_escape(s.title.trim()));
+                }
+                let _ = writeln!(out, "{line} {}", md_escape(s.text.trim()));
             }
             out.push('\n');
         }

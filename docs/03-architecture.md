@@ -69,6 +69,8 @@ Variantes GPU : build par défaut CPU + Vulkan (Windows/Linux) et Metal (macOS) 
 ### 2.5 YouTube & vidéo
 - **yt-dlp** en sidecar **téléchargé à la demande** et mis à jour indépendamment de l'app. Il exige un runtime JS (Deno).
 - Si des sous-titres existent, les récupérer d'abord (`--write-subs --skip-download`) comme raccourci, avec une option pour forcer la transcription locale.
+  - Implémenté (décembre 2026) : `ta-media::prepare_subtitles` lit les métadonnées (`subtitles`, `automatic_captions`), choisit une piste (auteur dans la langue cible → automatique **originale** dans la langue cible, jamais une traduction automatique → auteur dans la langue de la vidéo), télécharge ce seul fichier et `ta-media::captions` le lit (VTT/SRT, dédoublonnage des sous-titres « déroulants » de YouTube, balises et entités retirées, passages de 5 à 20 s). La transcription porte `provenance` (`ta-core`, `kind: subtitles`, moteur `youtube-subtitles`, `automatic`, `lang`) ; aucun modèle ASR n'est nécessaire. Option « Utiliser les sous-titres de YouTube » cochée par défaut ; sans sous-titres, repli sur téléchargement + transcription locale.
+  - Le résumé local (`ta-llm::summary`, map-reduce) tourne ensuite sur le même `llama-server` que le nettoyage (contexte 8 k, blocs de 10 min / 12 000 caractères, fusion bornée à 16 000 caractères puis fusion déterministe) ; il est stocké dans `ta-store` (`Summary.sections` = déroulé horodaté) et exporté en Markdown.
 - Avertissement CGU YouTube ; fonction désactivable.
 - **ffmpeg** en build **LGPL** pour la vidéo ; **Symphonia** pour le décodage audio courant.
 

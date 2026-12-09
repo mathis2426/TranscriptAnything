@@ -23,7 +23,9 @@ import { Progress } from "@/components/ui/progress";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { MessageKey } from "@/i18n/messages";
 import {
+  DEFAULT_IMPORT_OPTIONS,
   type ImportModel,
+  type ImportOptions,
   type ImportSource,
   type ImportState,
   type ImportStatus,
@@ -37,6 +39,7 @@ import {
   stepStates,
   transcriptText,
 } from "@/lib/importJob";
+import { hrefOfTranscript } from "@/lib/routes";
 import { useImportJob } from "@/lib/useImportJob";
 import { useT } from "@/lib/preferences";
 import { hrefOf } from "@/lib/routes";
@@ -73,6 +76,16 @@ export function ImportScreen() {
     api.reset();
   };
 
+  // Subtitles took seconds: the user's goal is the summary, written on the
+  // Compte rendu screen (started by the app when a model is installed).
+  const finishedId = phase === "finished" && status?.provenance?.kind === "subtitles" ? status.job_id : null;
+  const { demo, reset } = api;
+  useEffect(() => {
+    if (finishedId === null || demo) return;
+    window.location.hash = hrefOfTranscript(finishedId);
+    reset();
+  }, [finishedId, demo, reset]);
+
   return (
     <ScreenFrame>
       <ScreenHeader
@@ -105,7 +118,7 @@ export function ImportScreen() {
       ) : phase === "running" ? (
         <RunningView t={t} state={api.state} status={status} onCancel={() => void api.cancel()} />
       ) : phase === "finished" ? (
-        <ResultView t={t} state={api.state} status={status} onNew={onNew} />
+        <ResultView t={t} state={api.state} status={status} onNew={onNew} demo={api.demo} />
       ) : (
         <StoppedView t={t} status={status} onNew={onNew} />
       )}
@@ -135,10 +148,11 @@ function ImportForm({
   onUrl(text: string): void;
   pickFile(): Promise<string | null>;
   models(profile: LanguageProfile): Promise<ImportModel[]>;
-  start(source: ImportSource, profile: LanguageProfile): Promise<boolean>;
+  start(source: ImportSource, profile: LanguageProfile, options: ImportOptions): Promise<boolean>;
   demo: boolean;
 }) {
   const id = useId();
+  const [useSubtitles, setUseSubtitles] = useState(DEFAULT_IMPORT_OPTIONS.use_subtitles);
   const [profile, setProfile] = useState<ImportProfile>(asImportProfile(status.profile));
   const [models, setModels] = useState<ImportModel[] | null>(null);
   const [over, setOver] = useState(false);
@@ -160,7 +174,10 @@ function ImportForm({
   const source: ImportSource | null =
     file !== null ? { kind: "file", path: file } : trimmed !== "" && !urlInvalid ? { kind: "url", url: trimmed } : null;
   const missing = models?.some((m) => m.required && !m.present) ?? false;
-  const canStart = source !== null && models !== null && !missing && !busy;
+  // The video's subtitles need no speech model: a missing one does not
+  // block (the job fails later only if there are no subtitles).
+  const subtitlesFirst = source?.kind === "url" && useSubtitles;
+  const canStart = source !== null && models !== null && (!missing || subtitlesFirst) && !busy;
 
   // Browser preview only: in the app, Tauri hands the dropped file's path to
   // the hook (`onDragDropEvent`), the page never sees the file itself.
@@ -258,6 +275,24 @@ function ImportForm({
           <p id={`${id}-url-note`} className={cn("text-sm", urlInvalid ? "text-destructive" : "text-muted-foreground")}>
             {urlInvalid ? t("importer.url.invalid") : t("importer.url.note")}
           </p>
+          <div className="flex items-start gap-3 pt-1">
+            <input
+              id={`${id}-subs`}
+              type="checkbox"
+              checked={useSubtitles}
+              onChange={(e) => setUseSubtitles(e.target.checked)}
+              aria-describedby={`${id}-subs-hint`}
+              className="mt-1 size-4 shrink-0 accent-primary"
+            />
+            <div className="flex flex-col gap-1">
+              <label htmlFor={`${id}-subs`} className="font-medium">
+                {t("importer.subtitles.option")}
+              </label>
+              <p id={`${id}-subs-hint`} className="text-sm text-muted-foreground">
+                {t("importer.subtitles.hint")}
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -285,7 +320,7 @@ function ImportForm({
           onClick={() => {
             if (source === null) return;
             setBusy(true);
-            void start(source, { kind: profile }).finally(() => setBusy(false));
+            void start(source, { kind: profile }, { use_subtitles: useSubtitles }).finally(() => setBusy(false));
           }}
         >
           {busy && <LoaderCircle className="animate-spin" aria-hidden />}
@@ -353,6 +388,7 @@ function MissingModels({ t }: { t: T }) {
 
 const STEP_LABEL: Record<ImportStatus["steps"][number], MessageKey> = {
   tools: "importer.step.tools",
+  subtitles: "importer.step.subtitles",
   video: "importer.step.video",
   extract: "importer.step.extract",
   models: "importer.step.models",
@@ -506,11 +542,13 @@ function ResultView({
   state,
   status,
   onNew,
+  demo,
 }: {
   t: T;
   state: ImportState;
   status: ImportStatus;
   onNew(): void;
+  demo: boolean;
 }) {
   const transcript = state.transcript;
   const segments = shownSegments(state);
@@ -530,6 +568,16 @@ function ResultView({
     facts.push(t("importer.result.duration", { duration: formatClock(duration) }));
   }
   facts.push(t("importer.result.segments", { count: segments.length }));
+  const provenance = transcript?.provenance ?? status.provenance ?? null;
+  const textSource =
+    provenance === null
+      ? null
+      : provenance.kind === "asr"
+        ? t("importer.provenance.asr")
+        : provenance.automatic
+          ? t("importer.provenance.auto")
+          : t("importer.provenance.author");
+  const savedId = transcript?.id ?? status.job_id;
 
   return (
     <div className="flex flex-col gap-8">
@@ -539,8 +587,16 @@ function ResultView({
             <Badge variant="cleaned">{youtube ? t("importer.source.youtube") : t("importer.source.file")}</Badge>
             <h2 className="text-xl font-bold break-words">{transcript?.title ?? status.title ?? sourceLabel(status)}</h2>
             <p className="text-sm text-soft-foreground">{facts.join(" · ")}</p>
+            {textSource !== null && (
+              <p className="text-sm font-semibold">{t("importer.result.textSource", { source: textSource })}</p>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
+            {!demo && savedId !== null && (
+              <Button variant="outline" asChild>
+                <a href={hrefOfTranscript(savedId)}>{t("importer.result.openSummary")}</a>
+              </Button>
+            )}
             <Button onClick={copy} disabled={segments.length === 0}>
               <Copy aria-hidden />
               {t("importer.copy")}

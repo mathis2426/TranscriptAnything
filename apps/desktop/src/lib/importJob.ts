@@ -9,6 +9,7 @@
 import {
   type JobEvent,
   type LanguageProfile,
+  type Provenance,
   type Segment,
   type Transcript,
   isLanguageProfile,
@@ -24,9 +25,24 @@ export type ImportSource = { kind: "file"; path: string } | { kind: "url"; url: 
 
 export type ImportPhase = "idle" | "running" | "finished" | "failed" | "cancelled";
 
-export type ImportStep = "tools" | "video" | "extract" | "models" | "transcribe";
+export type ImportStep = "tools" | "subtitles" | "video" | "extract" | "models" | "transcribe";
 
-export const IMPORT_STEPS: readonly ImportStep[] = ["tools", "video", "extract", "models", "transcribe"];
+export const IMPORT_STEPS: readonly ImportStep[] = [
+  "tools",
+  "subtitles",
+  "video",
+  "extract",
+  "models",
+  "transcribe",
+];
+
+/** Mirror of `import::job::ImportOptions`. */
+export interface ImportOptions {
+  /** YouTube: use the video's subtitles when there are some (no download, no models). */
+  use_subtitles: boolean;
+}
+
+export const DEFAULT_IMPORT_OPTIONS: ImportOptions = { use_subtitles: true };
 
 /** Mirror of `ta_pipeline::BatchReport`. */
 export interface BatchReport {
@@ -59,6 +75,8 @@ export interface ImportStatus {
   missing_models: boolean;
   notice: string | null;
   report: BatchReport | null;
+  /** How the text was produced (absent from older back ends). */
+  provenance?: Provenance | null;
 }
 
 export type ImportPurpose = "vad" | "transcription" | "guard";
@@ -189,6 +207,7 @@ export function idleStatus(profile: LanguageProfile): ImportStatus {
     missing_models: false,
     notice: null,
     report: null,
+    provenance: null,
   };
 }
 
