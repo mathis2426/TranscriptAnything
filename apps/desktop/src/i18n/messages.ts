@@ -1,9 +1,11 @@
 // Minimal i18n: flat dictionaries, French first. `{name}` placeholders.
 
+import { importEn, importFr } from "./import";
 import { modelsEn, modelsFr } from "./models";
 
 const fr = {
   ...modelsFr,
+  ...importFr,
   "app.name": "Transcript Anything",
   "app.tagline": "Transcription 100 % locale",
   "app.local": "Tout reste sur cet ordinateur",
@@ -204,6 +206,7 @@ export type Messages = Record<MessageKey, string>;
 
 const en: Messages = {
   ...modelsEn,
+  ...importEn,
   "app.name": "Transcript Anything",
   "app.tagline": "100% local transcription",
   "app.local": "Everything stays on this computer",

@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 import { DictationScreen } from "@/screens/DictationScreen";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { ModelsScreen } from "@/screens/ModelsScreen";
-import { ImportScreen, LibraryScreen, MeetingScreen, SummaryScreen } from "@/screens/PlaceholderScreens";
+import { ImportScreen } from "@/screens/ImportScreen";
+import { LibraryScreen, MeetingScreen, SummaryScreen } from "@/screens/PlaceholderScreens";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 
 const NAV: Record<NavId, { label: MessageKey; icon: LucideIcon }> = {
