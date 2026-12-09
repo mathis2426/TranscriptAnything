@@ -165,6 +165,49 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Spike S1: Kyutai stt-1b-en_fr on NVIDIA GPUs (candle CUDA). Experimental
+  # and non-blocking: the runner has no GPU, it only checks that the CUDA build
+  # links and ships it for the owner's PCs.
+  windows-asr-cuda:
+    name: Windows ASR lab (CUDA, experimental)
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+      - uses: Jimver/cuda-toolkit@v0.2.30
+        id: cuda
+        with:
+          cuda: "12.6.3"
+          method: network
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "curand", "curand_dev", "nvrtc", "nvrtc_dev", "visual_studio_integration"]'
+      - name: Build asr_lab (Kyutai CUDA + sherpa CPU)
+        env:
+          # RUSTFLAGS replaces .cargo/config.toml rustflags: keep crt-static.
+          RUSTFLAGS: "--cfg ta_cuda -C target-feature=+crt-static"
+          # Ampere (RTX 30) PTX; newer GPUs JIT it. Adjust once the owner's
+          # target PCs are known (docs/07-materiel-memoire.md).
+          CUDA_COMPUTE_CAP: "86"
+        run: cargo build --release --locked -p ta-asr --features kyutai,sherpa --example asr_lab
+      - name: Assemble CUDA lab
+        shell: pwsh
+        run: |
+          $out = "asr-cuda"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item target/release/examples/asr_lab.exe $out
+          $bin = Join-Path $env:CUDA_PATH "bin"
+          foreach ($pat in "cublas64_*.dll", "cublasLt64_*.dll", "curand64_*.dll", "nvrtc64_*.dll", "nvrtc-builtins64_*.dll", "cudart64_*.dll") {
+            Get-ChildItem $bin -Filter $pat | Copy-Item -Destination $out
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: transcript-anything-windows-asr-cuda
+          path: asr-cuda/
+          if-no-files-found: error
+          retention-days: 14
+
   licenses:
     name: Licenses & advisories (cargo-deny)
     runs-on: ubuntu-22.04
