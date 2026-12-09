@@ -183,8 +183,12 @@ jobs:
           cuda: "12.6.3"
           method: network
           sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "curand", "curand_dev", "nvrtc", "nvrtc_dev", "visual_studio_integration"]'
+      # nvcc needs cl.exe on PATH (MSVC developer environment).
+      - uses: ilammy/msvc-dev-cmd@v1
       - name: Build asr_lab (Kyutai CUDA + sherpa CPU)
         env:
+          # The runner's MSVC can be newer than what CUDA 12.6 officially lists.
+          NVCC_PREPEND_FLAGS: "-allow-unsupported-compiler"
           # RUSTFLAGS replaces .cargo/config.toml rustflags: keep crt-static.
           RUSTFLAGS: "--cfg ta_cuda -C target-feature=+crt-static"
           # Ampere (RTX 30) PTX; newer GPUs JIT it. Adjust once the owner's
