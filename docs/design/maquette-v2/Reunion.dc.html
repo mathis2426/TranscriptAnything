@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Réunion en direct — Transcript Anything</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF8F4}
+a{color:#2E4A78}a:hover{color:#22385C}
+button{font:inherit;color:inherit;cursor:pointer}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div style="min-height: 900px; position: relative; display: flex; flex-direction: column; font-family: {{font}}; font-size: 15px; color: #2B2722; background: #FAF8F4">
+
+<header style="display: flex; align-items: center; gap: 16px; padding: 20px 32px">
+<a href="Main.dc.html" aria-label="Retour à l'accueil" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; color: #5C554C"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"></path></svg></a>
+<span style="flex: 1; font-weight: 600; color: #5C554C">Point hebdo produit</span>
+<span style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; background: {{pillBg}}; color: {{pillFg}}; font-weight: 700; font-variant-numeric: tabular-nums">
+<span style="width: 10px; height: 10px; border-radius: 50%; background: {{pillFg}}; animation: {{pulse}}"></span>{{status}} · 23:41</span>
+<span style="flex: 1"></span>
+<button type="button" onClick="{{togglePause}}" aria-label="{{pauseLabel}}" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #EEEAE2">
+<sc-if value="{{recording}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"></rect><rect x="14" y="5" width="4" height="14" rx="1.5"></rect></svg></sc-if>
+<sc-if value="{{paused}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></sc-if>
+</button>
+<a href="CompteRendu.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: 999px; background: #2E4A78; color: #FFFFFF; font-weight: 700; text-decoration: none">Terminer</a>
+</header>
+
+<main aria-label="Transcription en direct" style="flex: 1; box-sizing: border-box; padding: 48px 32px 160px; display: flex; justify-content: center">
+<div style="width: 100%; max-width: 680px; display: flex; flex-direction: column; gap: 36px; font-size: 19px; line-height: 1.75">
+
+<div style="opacity: .72">
+<p style="margin: 0 0 4px; font-size: 14px; font-weight: 700; color: #2E4A78">Camille</p>
+<p style="margin: 0">Bon, côté roadmap, on doit push la feature d'export avant la deadline du 15. Yanis, tu peux me confirmer que le build Windows est prêt ?</p>
+</div>
+
+<div style="opacity: .86">
+<p style="margin: 0 0 4px; font-size: 14px; font-weight: 700; color: #8A5A14">Yanis</p>
+<p style="margin: 0">Oui, la release candidate passe tous les tests. On se revoit mardi pour la démo.</p>
+</div>
+
+<div>
+<p style="margin: 0 0 4px; font-size: 14px; font-weight: 700; color: #3D7A60">Intervenant 3</p>
+<p style="margin: 0">Pour le budget, je propose qu'on garde l'enveloppe actuelle et qu'on revoie le scope avec le board <span style="color: #8C857A">en fin de mois si les chiffres</span><span style="display: inline-block; width: 2px; height: 20px; margin-left: 3px; vertical-align: -3px; background: #2E4A78; animation: pulse 1s infinite"></span></p>
+</div>
+</div>
+</main>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 24px">
+<sc-if value="{{drawer}}" hint-placeholder-val="{{ false }}">
+<div style="width: 100%; max-width: 520px; box-sizing: border-box; padding: 20px 24px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 12px 40px rgba(43,39,34,.12); display: flex; flex-direction: column; gap: 14px">
+<p style="margin: 0; font-weight: 700">Repéré pour le compte rendu</p>
+<label style="display: flex; gap: 12px; align-items: center"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #2E4A78">Pousser la feature d'export avant le 15</label>
+<label style="display: flex; gap: 12px; align-items: center"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #2E4A78">Démo du build Windows mardi</label>
+</div>
+</sc-if>
+<button type="button" onClick="{{toggleDrawer}}" aria-expanded="{{drawerOpen}}" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: #FFFFFF; box-shadow: 0 4px 16px rgba(43,39,34,.10); font-weight: 600; color: #2B2722">
+<span style="display: flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; border-radius: 12px; background: #E9EEF6; color: #2E4A78; font-size: 13px; font-weight: 700">2</span>{{drawerLabel}}</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"font":{"editor":"enum","options":["Nunito","DM Sans"],"default":"Nunito"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { paused: false, drawer: false }; }
+  renderVals() {
+    const s = this.state;
+    const f = this.props.font ?? 'Nunito';
+    return {
+      font: "'" + f + "', system-ui, sans-serif",
+      recording: !s.paused,
+      paused: s.paused,
+      status: s.paused ? 'En pause' : 'Enregistrement',
+      pillBg: s.paused ? '#F7EEDF' : '#FBEAE6',
+      pillFg: s.paused ? '#8A5A14' : '#A8382A',
+      pulse: s.paused ? 'none' : 'pulse 1.6s infinite',
+      pauseLabel: s.paused ? 'Reprendre' : 'Mettre en pause',
+      togglePause: () => this.setState({ paused: !s.paused }),
+      drawer: s.drawer,
+      drawerOpen: s.drawer ? 'true' : 'false',
+      drawerLabel: s.drawer ? 'Masquer' : 'actions repérées',
+      toggleDrawer: () => this.setState({ drawer: !s.drawer })
+    };
+  }
+}
+</script>
+</body>
+</html>

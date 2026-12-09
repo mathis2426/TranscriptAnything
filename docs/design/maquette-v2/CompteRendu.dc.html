@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Compte rendu — Transcript Anything</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF8F4}
+a{color:#2E4A78}a:hover{color:#22385C}
+button{font:inherit;color:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 1000px; display: flex; flex-direction: column; font-family: {{font}}; font-size: 16px; color: #2B2722; background: #FAF8F4">
+
+<header style="display: flex; align-items: center; gap: 12px; padding: 20px 32px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 4px; border-radius: 999px; color: #5C554C; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"></path></svg>Bibliothèque</a>
+<span style="flex: 1"></span>
+<button type="button" style="min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: #EEEAE2; font-weight: 600">Exporter</button>
+</header>
+
+<main style="flex: 1; box-sizing: border-box; padding: 32px 32px 72px; display: flex; justify-content: center">
+<div style="width: 100%; max-width: 700px; display: flex; flex-direction: column; gap: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -.01em">Point hebdo produit</h1>
+<p style="margin: 0; color: #6B645A">Aujourd'hui · 47 min · Camille, Yanis et 1 autre</p>
+</div>
+
+<div role="tablist" aria-label="Vue" style="align-self: flex-start; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #EEEAE2">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2">
+<button type="button" role="tab" aria-selected="{{t.selected}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
+</sc-for>
+</div>
+
+<section aria-label="En bref" style="padding: 32px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(43,39,34,.05), 0 8px 24px rgba(43,39,34,.06)">
+<p style="margin: 0; font-size: 20px; line-height: 1.7">L'export sort <strong>avant le 15 décembre</strong>. Le build Windows est prêt, la démo est <strong>déplacée à mardi</strong>. Le budget ne change pas.</p>
+</section>
+
+<section aria-labelledby="todo" style="display: flex; flex-direction: column; gap: 6px">
+<h2 id="todo" style="margin: 0 0 8px; font-size: 20px; font-weight: 700">À faire</h2>
+<label style="display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 16px; border-radius: 16px; background: #FFFFFF">
+<input type="checkbox" style="width: 20px; height: 20px; accent-color: #2E4A78"><span style="flex: 1">Pousser la feature d'export</span><span style="font-size: 14px; color: #6B645A">Camille · 15 déc.</span></label>
+<label style="display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 16px; border-radius: 16px; background: #FFFFFF">
+<input type="checkbox" style="width: 20px; height: 20px; accent-color: #2E4A78"><span style="flex: 1">Présenter la démo du build Windows</span><span style="font-size: 14px; color: #6B645A">Yanis · mardi</span></label>
+<label style="display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 16px; border-radius: 16px; background: #FFFFFF">
+<input type="checkbox" style="width: 20px; height: 20px; accent-color: #2E4A78"><span style="flex: 1">Préparer le point budget avec le board</span><span style="font-size: 14px; color: #6B645A">Fin de mois</span></label>
+</section>
+
+<details style="border-radius: 16px; background: #F1EEE8; padding: 4px 16px">
+<summary style="min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 600">Décisions et questions ouvertes · 3</summary>
+<ul style="margin: 0; padding: 0 0 16px 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.6; color: #3E3933">
+<li>Décision : sortie de l'export Markdown/DOCX avant le 15 décembre. <a href="#" style="font-size: 14px">Écouter</a></li>
+<li>Décision : enveloppe budgétaire actuelle conservée. <a href="#" style="font-size: 14px">Écouter</a></li>
+<li>Question : quels chiffres déclencheront la révision du périmètre ? <a href="#" style="font-size: 14px">Écouter</a></li>
+</ul>
+</details>
+
+<p style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #6B645A">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #C98A2E" aria-hidden="true"></span>2 passages peu clairs dans l'enregistrement.<a href="#">Les vérifier</a></p>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"font":{"editor":"enum","options":["Nunito","DM Sans"],"default":"Nunito"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'summary' }; }
+  renderVals() {
+    const s = this.state;
+    const f = this.props.font ?? 'Nunito';
+    const tabs = [['summary', 'Résumé'], ['transcript', 'Transcription']].map(([id, label]) => ({
+      label, selected: s.tab === id ? 'true' : 'false',
+      pick: () => this.setState({ tab: id }),
+      style: 'min-height:40px;padding:0 20px;border:0;border-radius:999px;font-size:15px;' + (s.tab === id ? 'background:#FFFFFF;font-weight:700;box-shadow:0 1px 3px rgba(43,39,34,.1)' : 'background:transparent;color:#5C554C')
+    }));
+    return { font: "'" + f + "', system-ui, sans-serif", tabs };
+  }
+}
+</script>
+</body>
+</html>

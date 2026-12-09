@@ -1,0 +1,106 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "1 · Accueil — une seule question",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Reunion.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "2 · Réunion — seulement la parole",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "CompteRendu.dc.html": {
+      "x": 0,
+      "y": 1100,
+      "w": 1440,
+      "h": 1000,
+      "title": "3 · Compte rendu — l'essentiel d'abord",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Dictee.dc.html": {
+      "x": 1520,
+      "y": 1100,
+      "w": 1280,
+      "h": 800,
+      "title": "4 · Dictée — pastille flottante",
+      "is_interactive": true
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-09T10:14:20Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "title",
+    "n1",
+    "n2",
+    "n3",
+    "n4"
+  ],
+  "notes": {
+    "title": {
+      "kind": "title1",
+      "maxW": 2960,
+      "text": "Transcript Anything — refonte UX/UI · v2 épurée",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "n1": {
+      "x": 0,
+      "y": 2220,
+      "w": 420,
+      "text": "Accueil · une seule question\n• « Que voulez-vous transcrire ? » au centre : 3 grands choix, rien d'autre au-dessus.\n• Menu réduit à 3 entrées.\n• Récemment : 3 lignes, détails dans la bibliothèque.\n• Raccourcis clavier montrés au survol, pas en permanence.",
+      "fill": "blue",
+      "size": "m"
+    },
+    "n2": {
+      "x": 480,
+      "y": 2220,
+      "w": 420,
+      "text": "Réunion · seulement la parole\n• Une colonne centrée, texte en grand ; les phrases anciennes s'estompent.\n• En haut : minuteur, pause, Terminer. C'est tout.\n• Les actions repérées attendent derrière un bouton.\n• Latence et sources : dans Réglages, pas pendant la réunion.",
+      "fill": "orange",
+      "size": "m"
+    },
+    "n3": {
+      "x": 960,
+      "y": 2220,
+      "w": 420,
+      "text": "Compte rendu · l'essentiel d'abord\n• Le résumé en 3 phrases est le premier regard.\n• Puis « À faire », cochable.\n• Décisions et questions repliées.\n• Un seul bouton : Exporter.",
+      "fill": "green",
+      "size": "m"
+    },
+    "n4": {
+      "x": 1440,
+      "y": 2220,
+      "w": 420,
+      "text": "Dictée · pastille flottante (gardée)\n• Seul changement : police plus douce et coins plus ronds, comme le reste.",
+      "fill": "purple",
+      "size": "m"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Reunion.dc.html",
+    "CompteRendu.dc.html",
+    "Dictee.dc.html"
+  ],
+  "pages": [],
+  "title": "Transcript Anything — Mockup UX/UI"
+}
