@@ -20,7 +20,6 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -121,33 +120,16 @@ fn io_err(path: &Path) -> impl FnOnce(io::Error) -> DownloadError + '_ {
 // Cancellation and progress
 // ---------------------------------------------------------------------------
 
-/// Cooperative cancellation flag shared between the UI and a worker thread.
-///
-/// Cloning shares the flag. A cancelled download keeps its `.part` file, so
-/// the next attempt resumes where it stopped.
-#[derive(Debug, Clone, Default)]
-pub struct CancelToken(Arc<AtomicBool>);
+// Shared cancellation flag (core contract). A cancelled download keeps its
+// `.part` file, so the next attempt resumes where it stopped.
+pub use ta_core::cancel::CancelToken;
 
-impl CancelToken {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Requests cancellation (idempotent).
-    pub fn cancel(&self) {
-        self.0.store(true, Ordering::SeqCst);
-    }
-
-    pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::SeqCst)
-    }
-
-    fn check(&self) -> Result<(), DownloadError> {
-        if self.is_cancelled() {
-            Err(DownloadError::Cancelled)
-        } else {
-            Ok(())
-        }
+/// `Err(DownloadError::Cancelled)` once `cancel` was triggered.
+fn checked(cancel: &CancelToken) -> Result<(), DownloadError> {
+    if cancel.is_cancelled() {
+        Err(DownloadError::Cancelled)
+    } else {
+        Ok(())
     }
 }
 
@@ -768,7 +750,7 @@ impl Downloader {
         tracker: &mut Tracker<'_>,
         cancel: &CancelToken,
     ) -> Result<FileReport, DownloadError> {
-        cancel.check()?;
+        checked(cancel)?;
         if let Some(report) = existing_file(dest, expected)? {
             tracker.finish_file(report.size);
             return Ok(report);
@@ -778,7 +760,7 @@ impl Downloader {
         let resumed_from = state.len;
         let mut attempt = 0;
         loop {
-            cancel.check()?;
+            checked(cancel)?;
             let before = state.len;
             match self.attempt(url, &part, &mut state, expected, tracker, cancel) {
                 Ok(()) => break,
@@ -1005,10 +987,10 @@ impl Downloader {
             .min(Duration::from_secs(30));
         let deadline = Instant::now() + delay;
         while Instant::now() < deadline {
-            cancel.check()?;
+            checked(cancel)?;
             std::thread::sleep((deadline - Instant::now()).min(Duration::from_millis(50)));
         }
-        cancel.check()
+        checked(cancel)
     }
 }
 
@@ -1381,7 +1363,7 @@ pub fn sha256_file(path: &Path, cancel: &CancelToken) -> Result<String, Download
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; BUFFER_SIZE];
     loop {
-        cancel.check()?;
+        checked(cancel)?;
         let n = file.read(&mut buf).map_err(io_err(path))?;
         if n == 0 {
             break;

@@ -48,6 +48,13 @@ pub struct Hypothesis {
 }
 
 /// Streaming engine: one instance per live stream (pass 1).
+///
+/// **Timing rule**: word times in a [`Hypothesis`] are in seconds relative
+/// to the first sample pushed since the engine was created or last
+/// [`StreamingAsr::reset`] (i.e. relative to the current utterance). The
+/// caller, which knows where that sample sits in the stream, adds the offset
+/// to get stream time. Batch engines ([`AsrEngine`]) instead receive `t0`
+/// and return stream time directly.
 pub trait StreamingAsr: Send {
     fn info(&self) -> EngineInfo;
     /// Feeds audio. Returns the updated hypothesis of the current utterance

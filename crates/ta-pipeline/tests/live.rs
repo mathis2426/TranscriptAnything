@@ -18,8 +18,8 @@ use ta_core::testing::{EnergyVad, FakeAsr, FakeLlm, FakeStreamingAsr};
 use ta_core::transcript::{Segment, SegmentState};
 use ta_pipeline::sim::{Scenario, ScriptedAsr, SimSelfRepairLlm, drive};
 use ta_pipeline::{
-    Clock, LiveConfig, LiveEngines, LiveEvent, LiveNotice, LivePipeline, LiveReport, LiveWarning,
-    LlmCleaner, SaturationPolicy, Scheduling, SessionMode, SimClock, SystemClock, TranscriptView,
+    Clock, LiveConfig, LiveEngines, LiveEvent, LivePipeline, LiveReport, LiveWarning, LlmCleaner,
+    SaturationPolicy, Scheduling, SessionMode, SimClock, SystemClock, TranscriptView,
 };
 
 const DELETE_1_4: &str =
@@ -526,9 +526,7 @@ fn erase_command_signals_previous_injection() {
         .events
         .iter()
         .filter_map(|e| match e {
-            LiveEvent::Notice(LiveNotice::ErasePreviousInjection { segment_id, .. }) => {
-                Some(*segment_id)
-            }
+            LiveEvent::ErasePreviousInjection { segment_id, .. } => Some(*segment_id),
             _ => None,
         })
         .collect();

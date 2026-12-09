@@ -41,7 +41,7 @@ use ta_core::vad::{Vad, VadEvent};
 use crate::clean::{CleanInput, CleanOutput, Cleaner};
 use crate::clock::Clock;
 use crate::config::{LiveConfig, SaturationPolicy};
-use crate::events::{EventStream, LiveEvent, LiveNotice, LiveWarning, Outbox, WorkQueue};
+use crate::events::{EventStream, LiveWarning, Outbox, WorkQueue};
 use crate::metrics::{LiveMetrics, MetricsRecorder};
 use crate::stabilize::Stabilizer;
 
@@ -166,19 +166,19 @@ impl Shared {
         e.seg.rev += 1;
         let seg = e.seg.clone();
         st.metrics.on_revision(&seg, t);
-        self.outbox.push(LiveEvent::Job(JobEvent::SegmentUpdated {
+        self.outbox.push(JobEvent::SegmentUpdated {
             job_id: self.cfg.job_id.clone(),
             segment: seg,
-        }));
+        });
     }
 
     fn warn(&self, st: &mut Store, warning: LiveWarning) {
         st.metrics.counters.warnings += 1;
-        self.outbox.push(LiveEvent::Notice(LiveNotice::Warning {
+        self.outbox.push(JobEvent::Warning {
             job_id: self.cfg.job_id.clone(),
             t_ms: self.t_ms(),
             warning,
-        }));
+        });
     }
 
     fn warn_now(&self, warning: LiveWarning) {
@@ -238,11 +238,10 @@ impl Shared {
         }
         self.emit(&mut st, id);
         if out.erase_previous && !end_pass {
-            self.outbox
-                .push(LiveEvent::Notice(LiveNotice::ErasePreviousInjection {
-                    job_id: self.cfg.job_id.clone(),
-                    segment_id: id,
-                }));
+            self.outbox.push(JobEvent::ErasePreviousInjection {
+                job_id: self.cfg.job_id.clone(),
+                segment_id: id,
+            });
         }
         if let Some(err) = out.llm_error {
             self.warn(

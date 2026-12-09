@@ -9,6 +9,7 @@
 
 pub mod asr;
 pub mod audio;
+pub mod cancel;
 pub mod diarize;
 pub mod edit;
 pub mod error;

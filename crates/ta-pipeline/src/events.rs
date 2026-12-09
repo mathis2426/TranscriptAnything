@@ -1,71 +1,19 @@
 //! Events produced by the live pipeline and the queues that carry them.
 //!
-//! `ta_core::job::JobEvent` has no warning variant: [`LiveNotice`] is a local
-//! extension (to move into `ta-core` if the orchestrator agrees).
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
 use ta_core::job::JobEvent;
-use ta_core::transcript::{Segment, SegmentState};
+use ta_core::transcript::SegmentState;
 
-/// Why the pipeline degraded its behaviour.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum LiveWarning {
-    /// The LLM cleaning queue is saturated: rules now, LLM at the end.
-    CleaningDeferred { queue_len: usize, threshold: usize },
-    /// The LLM cleaning queue is saturated: rules only.
-    CleaningDisabled { queue_len: usize, threshold: usize },
-    /// The queue went back under half the threshold: live LLM again.
-    CleaningResumed { queue_len: usize },
-    /// An engine failed; the pipeline fell back (pass-1 words, verbatim…).
-    EngineError { pass: u8, error: String },
-    /// Audio at an unexpected sample rate was dropped.
-    UnsupportedAudio { sample_rate: u32 },
-}
+/// Warnings are part of the core contract (`ta_core::job::JobWarning`).
+pub use ta_core::job::JobWarning as LiveWarning;
 
-/// Pipeline notices that are not `JobEvent`s.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum LiveNotice {
-    Warning {
-        job_id: String,
-        /// Milliseconds since the session start.
-        t_ms: f64,
-        warning: LiveWarning,
-    },
-    /// The segment starts with "efface ça / scratch that" aimed at the
-    /// previous injection (`CleanReport::erase_previous`, for `ta-dictate`).
-    ErasePreviousInjection { job_id: String, segment_id: u64 },
-}
-
-/// Everything the pipeline emits, in order.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum LiveEvent {
-    Job(JobEvent),
-    Notice(LiveNotice),
-}
-
-impl LiveEvent {
-    /// The segment carried by a `SegmentUpdated` event.
-    pub fn segment(&self) -> Option<&Segment> {
-        match self {
-            LiveEvent::Job(JobEvent::SegmentUpdated { segment, .. }) => Some(segment),
-            _ => None,
-        }
-    }
-
-    pub fn warning(&self) -> Option<&LiveWarning> {
-        match self {
-            LiveEvent::Notice(LiveNotice::Warning { warning, .. }) => Some(warning),
-            _ => None,
-        }
-    }
-}
+/// Everything the pipeline emits, in order: plain [`JobEvent`]s (segment
+/// revisions, warnings, the dictation erase signal…).
+pub type LiveEvent = JobEvent;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -225,11 +173,12 @@ impl EventStream {
 #[cfg(test)]
 mod tests {
     use ta_core::audio::Track;
+    use ta_core::transcript::Segment;
 
     use super::*;
 
     fn seg(id: u64, rev: u32, state: SegmentState) -> LiveEvent {
-        LiveEvent::Job(JobEvent::SegmentUpdated {
+        JobEvent::SegmentUpdated {
             job_id: "j".into(),
             segment: Segment {
                 id,
@@ -241,7 +190,7 @@ mod tests {
                 stable_len: 0,
                 edits: vec![],
             },
-        })
+        }
     }
 
     #[test]
@@ -266,14 +215,14 @@ mod tests {
 
     #[test]
     fn notices_serialize_with_a_type_tag() {
-        let ev = LiveEvent::Notice(LiveNotice::Warning {
+        let ev = JobEvent::Warning {
             job_id: "j".into(),
             t_ms: 12.0,
             warning: LiveWarning::CleaningDeferred {
                 queue_len: 4,
                 threshold: 3,
             },
-        });
+        };
         let json = serde_json::to_string(&ev).unwrap();
         assert!(json.starts_with(r#"{"type":"warning""#), "{json}");
         assert!(json.contains(r#""kind":"cleaning_deferred""#));

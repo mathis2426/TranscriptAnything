@@ -187,7 +187,17 @@ export type JobEvent =
   | { type: "segment_updated"; job_id: string; segment: Segment }
   | { type: "summary_ready"; job_id: string; summary: Summary }
   | { type: "completed"; job_id: string; transcript_id: string }
-  | { type: "failed"; job_id: string; error: string };
+  | { type: "failed"; job_id: string; error: string }
+  | { type: "warning"; job_id: string; t_ms: number; warning: JobWarning }
+  | { type: "erase_previous_injection"; job_id: string; segment_id: number };
+
+/** Mirror of `ta_core::job::JobWarning`. */
+export type JobWarning =
+  | { kind: "cleaning_deferred"; queue_len: number; threshold: number }
+  | { kind: "cleaning_disabled"; queue_len: number; threshold: number }
+  | { kind: "cleaning_resumed"; queue_len: number }
+  | { kind: "engine_error"; pass: number; error: string }
+  | { kind: "unsupported_audio"; sample_rate: number };
 
 // ------------------------------------------------------- runtime guards
 //
@@ -423,6 +433,10 @@ export function isJobEvent(v: unknown): v is JobEvent {
       return isStr(v.transcript_id);
     case "failed":
       return isStr(v.error);
+    case "warning":
+      return isNum(v.t_ms) && isObj(v.warning) && isStr(v.warning.kind);
+    case "erase_previous_injection":
+      return isUint(v.segment_id);
     default:
       return false;
   }

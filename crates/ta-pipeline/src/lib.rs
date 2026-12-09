@@ -29,7 +29,7 @@ pub mod view;
 pub use clean::{CleanInput, CleanOutput, Cleaner, LlmCleaner};
 pub use clock::{Clock, SimClock, SystemClock};
 pub use config::{LiveConfig, SaturationPolicy, SessionMode, StabilityPolicy, parse_preset};
-pub use events::{EventStream, LiveEvent, LiveNotice, LiveWarning};
+pub use events::{EventStream, LiveEvent, LiveWarning};
 pub use live::{AudioSink, LiveEngines, LivePipeline, LiveReport, Scheduling};
 pub use metrics::{LiveMetrics, Stats, UtteranceMetrics};
 pub use view::TranscriptView;

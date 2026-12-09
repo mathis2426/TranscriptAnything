@@ -187,25 +187,24 @@ fn main() -> ExitCode {
     let painter = Painter { color: args.color };
     let mut pipeline = LivePipeline::new(cfg, engines, Arc::new(clock.clone()), Scheduling::Manual);
     let events = pipeline.events();
-    let print = |ev: LiveEvent, clock: &SimClock| match &ev {
-        LiveEvent::Job(_) => {
-            if let Some(s) = ev.segment() {
-                let state = format!("{:?}", s.state).to_lowercase();
-                println!(
-                    "{:>7.2}s  #{} r{:<2} {:<11} {}",
-                    clock.secs(),
-                    s.id,
-                    s.rev,
-                    state,
-                    painter.segment(s)
-                );
-            }
+    let print = |ev: LiveEvent, clock: &SimClock| {
+        if let Some(s) = ev.segment() {
+            let state = format!("{:?}", s.state).to_lowercase();
+            println!(
+                "{:>7.2}s  #{} r{:<2} {:<11} {}",
+                clock.secs(),
+                s.id,
+                s.rev,
+                state,
+                painter.segment(s)
+            );
+        } else {
+            println!(
+                "{:>7.2}s  {}",
+                clock.secs(),
+                painter.paint("33", &serde_json::to_string(&ev).unwrap_or_default())
+            );
         }
-        LiveEvent::Notice(n) => println!(
-            "{:>7.2}s  {}",
-            clock.secs(),
-            painter.paint("33", &serde_json::to_string(n).unwrap_or_default())
-        ),
     };
     drive(
         &mut pipeline,
