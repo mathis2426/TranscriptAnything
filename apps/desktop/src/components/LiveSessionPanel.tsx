@@ -1,7 +1,7 @@
 // Real dictation controls: shortcut arming, in-app test session, engine
 // loading state, required models and notices (warnings, failures, erase).
 
-import { Check, Mic, Square, TriangleAlert, X } from "lucide-react";
+import { Check, Download, Mic, Square, TriangleAlert, X } from "lucide-react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, Label, Separator } from "@/components/ui/misc";
@@ -29,6 +29,8 @@ export interface LiveSessionPanelProps {
   onArm(armed: boolean): void;
   onStart(): void;
   onStop(): void;
+  /** Opens the « Modèles » screen (shown when a required model is missing). */
+  onOpenModels?(): void;
   className?: string;
 }
 
@@ -68,6 +70,7 @@ export function LiveSessionPanel({
   onArm,
   onStart,
   onStop,
+  onOpenModels,
   className,
 }: LiveSessionPanelProps) {
   const t = useT();
@@ -205,6 +208,12 @@ export function LiveSessionPanel({
               </li>
             ))}
           </ul>
+          {onOpenModels && models.some((m) => !m.present) && (
+            <Button variant="outline" size="sm" className="mt-1" onClick={onOpenModels}>
+              <Download aria-hidden />
+              {t("liveSession.model.download")}
+            </Button>
+          )}
         </div>
       )}
 

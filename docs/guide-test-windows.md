@@ -39,7 +39,7 @@ Les vrais moteurs (transcription, IA) arriveront au fil de la phase 1. Ce guide 
 Il faut un micro (écouteurs avec micro, casque ou webcam).
 
 1. **Modèles** → choisissez la langue **Français** → *Tester mon PC* → *Choisir cette configuration*.
-2. Téléchargez les 3 modèles demandés : **Silero VAD v6**, **Nemotron 3.5 streaming**, **Parakeet TDT v3** (environ 1,5 Go au total). L'application les décompresse toute seule.
+2. Téléchargez les 3 modèles demandés : **Silero VAD v6**, **Nemotron 3.5 streaming**, **Parakeet TDT v3** (environ 1,5 Go au total). L'application les décompresse toute seule. La liste de l'écran **Modèles** contient d'office tous les modèles dont la dictée a besoin, même ceux hors configuration (détection de la parole, remplaçant d'un modèle pas encore pris en charge en direct). S'il en manque un, l'écran **Dictée** l'indique « manquant » et propose le bouton **Télécharger les modèles manquants**, qui ouvre l'écran **Modèles**.
 3. **Dictée** → mode **Micro** → profil **Français** → activez **Dictée active**. Attendez « Prêts » (environ une minute la première fois).
 4. Cliquez **Tester**, parlez quelques phrases, puis **Arrêter** : le texte apparaît en gris, se corrige, puis se nettoie. Rien n'est tapé ailleurs.
 5. Ouvrez le **Bloc-notes**, cliquez dedans, **maintenez le raccourci** affiché à l'écran (Ctrl+Maj+Espace par défaut), parlez, relâchez : le texte s'écrit dans le Bloc-notes.

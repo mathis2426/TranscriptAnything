@@ -206,6 +206,9 @@ export function DictationScreen() {
               onArm={(v) => void live.configure(v, profile, slider)}
               onStart={() => void live.start()}
               onStop={() => void live.stop()}
+              onOpenModels={() => {
+                window.location.hash = "models";
+              }}
             />
           )}
           <LiveControls

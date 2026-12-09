@@ -30,6 +30,18 @@ export interface ModelsApi extends DownloadBackend {
   remove(modelId: string): Promise<ModelLocalStatus>;
   /** Opens a licence or model page in the default browser (user click). */
   openUrl(url: string): Promise<void>;
+  /**
+   * Ids of the models live dictation needs for `profile` (`live_models`):
+   * the VAD, plus stand-ins when a chosen model is not supported live yet.
+   */
+  liveModelIds(profile: LanguageProfile): Promise<string[]>;
+}
+
+function modelIds(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((m: unknown) => (typeof m === "object" && m !== null ? (m as { model_id?: unknown }).model_id : undefined))
+    .filter((id): id is string => typeof id === "string");
 }
 
 export const tauriApi: ModelsApi = {
@@ -52,6 +64,7 @@ export const tauriApi: ModelsApi = {
     const { openUrl } = await import("@tauri-apps/plugin-opener");
     await openUrl(url);
   },
+  liveModelIds: async (profile) => modelIds(await invoke<unknown>("live_models", { profile })),
 };
 
 /** Browser preview: the mock and its demo fixtures load on first use only. */
@@ -74,6 +87,7 @@ function lazyMockApi(): ModelsApi {
     onProgress: async (cb) => (await get()).onProgress(cb),
     onFinished: async (cb) => (await get()).onFinished(cb),
     openUrl: async (url) => (await get()).openUrl(url),
+    liveModelIds: async (profile) => (await get()).liveModelIds(profile),
   };
 }
 

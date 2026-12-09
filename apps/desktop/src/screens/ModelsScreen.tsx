@@ -49,6 +49,7 @@ export function ModelsScreen() {
   const [overview, setOverview] = useState<ModelsOverview | null>(null);
   const [overviewError, setOverviewError] = useState<ModelError | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [liveIds, setLiveIds] = useState<string[]>([]);
   const [busy, setBusy] = useState<Record<string, BusyKind>>({});
   const [errors, setErrors] = useState<Record<string, ModelError>>({});
   const downloads = useDownloads(downloadStore);
@@ -88,9 +89,32 @@ export function ModelsScreen() {
     if (ended) void refresh();
   }, [ended, refresh]);
 
+  // Live dictation may need models outside the configuration (speech
+  // detection, a stand-in for a model not supported live yet): list them too,
+  // so the user never has to search the whole catalogue for them.
+  const chosenProfile = lab.chosen?.profile;
+  const hasChoice = lab.chosen !== null;
+  useEffect(() => {
+    if (!hasChoice) {
+      setLiveIds([]);
+      return;
+    }
+    let cancelled = false;
+    modelsApi
+      .liveModelIds(chosenProfile ?? profile)
+      .then((ids) => !cancelled && setLiveIds(ids))
+      .catch(() => !cancelled && setLiveIds([]));
+    return () => {
+      cancelled = true;
+    };
+    // `profile` only matters when the saved choice has none.
+  }, [hasChoice, chosenProfile?.kind, lab.chosen?.tier]);
+
   const views = useMemo(() => configurationViews(lab.report?.configurations, t), [lab.report, t]);
   const highlighted = recommendedTier(views);
-  const chosenIds = lab.chosen?.models.map((m) => m.model_id) ?? [];
+  const configIds = lab.chosen?.models.map((m) => m.model_id) ?? [];
+  const liveExtra = liveIds.filter((m) => !configIds.includes(m));
+  const chosenIds = [...configIds, ...liveExtra];
   const rows = overview ? visibleRows(overview.models, chosenIds, showAll || chosenIds.length === 0) : [];
   const profileChanged = lab.report?.profile !== undefined && lab.report.profile.kind !== profile.kind;
 
@@ -312,6 +336,9 @@ export function ModelsScreen() {
         </div>
 
         {!lab.chosen && <p className="text-sm text-muted-foreground">{t("models.listNoChoice")}</p>}
+        {lab.chosen && liveExtra.length > 0 && (
+          <p className="text-sm text-muted-foreground">{t("models.liveExtra")}</p>
+        )}
 
         {overviewErr && (
           <Card role="alert" className="border-destructive/40 bg-destructive/5 p-4 text-sm">
