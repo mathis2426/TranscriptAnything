@@ -15,6 +15,14 @@
     "allow-set-dictation-settings",
     "allow-dictation-shortcut",
     "allow-set-dictation-shortcut",
-    "allow-dictation-preview"
+    "allow-dictation-preview",
+    "allow-lab-state",
+    "allow-lab-test-pc",
+    "allow-lab-choose-configuration",
+    "allow-models-overview",
+    "allow-models-download",
+    "allow-models-cancel",
+    "allow-models-verify",
+    "allow-models-delete"
   ]
 }

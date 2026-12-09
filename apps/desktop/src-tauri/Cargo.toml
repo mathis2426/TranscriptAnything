@@ -24,9 +24,16 @@ serde.workspace = true
 serde_json.workspace = true
 ta-core.workspace = true
 ta-dictate = { path = "../../../crates/ta-dictate" }
+# Model catalog, hardware detection, calibration and verified downloads
+# (workspace crate). Downloads only run when the user clicks « Télécharger ».
+ta-models = { path = "../../../crates/ta-models" }
 # Apache-2.0 OR MIT. Push-to-talk dictation shortcut (desktop only; the app
 # does not target mobile).
 tauri-plugin-global-shortcut = "2"
+
+[dev-dependencies]
+# Local HTTP file server (127.0.0.1 only) for the download command tests.
+ta-models = { path = "../../../crates/ta-models", features = ["testing"] }
 
 [target.'cfg(windows)'.dependencies]
 # MIT OR Apache-2.0, already used by Tauri (same version): show the preview

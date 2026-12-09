@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lab-choose-configuration"
+description = "Enables the lab_choose_configuration command without any pre-configured scope."
+commands.allow = ["lab_choose_configuration"]
+
+[[permission]]
+identifier = "deny-lab-choose-configuration"
+description = "Denies the lab_choose_configuration command without any pre-configured scope."
+commands.deny = ["lab_choose_configuration"]

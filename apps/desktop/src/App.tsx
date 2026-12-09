@@ -14,7 +14,8 @@ import type { MessageKey } from "@/i18n/messages";
 import { PreferencesProvider, usePreferences, useT } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import { DictationScreen } from "@/screens/DictationScreen";
-import { ImportScreen, LibraryScreen, MeetingScreen, ModelsScreen } from "@/screens/PlaceholderScreens";
+import { ModelsScreen } from "@/screens/ModelsScreen";
+import { ImportScreen, LibraryScreen, MeetingScreen } from "@/screens/PlaceholderScreens";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 
 type ScreenId = "library" | "meeting" | "dictation" | "import" | "models" | "settings";

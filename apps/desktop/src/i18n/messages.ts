@@ -1,6 +1,9 @@
 // Minimal i18n: flat dictionaries, French first. `{name}` placeholders.
 
+import { modelsEn, modelsFr } from "./models";
+
 const fr = {
+  ...modelsFr,
   "app.name": "Transcript Anything",
   "app.tagline": "Transcription 100 % locale",
   "app.local": "100 % local · hors ligne",
@@ -26,9 +29,6 @@ const fr = {
   "import.fileHint": "Glisser-déposer ou parcourir",
   "import.url": "URL YouTube",
   "import.urlHint": "Téléchargée uniquement à votre demande",
-  "models.title": "Modèles",
-  "models.empty":
-    "Catalogue des modèles locaux (reconnaissance vocale, diarisation, LLM) adaptés à votre matériel, avec téléchargement vérifié.",
 
   "settings.title": "Réglages",
   "settings.subtitle": "Préférences de l'interface. Les réglages des moteurs arrivent en phase 3.",
@@ -109,6 +109,7 @@ export type MessageKey = keyof typeof fr;
 export type Messages = Record<MessageKey, string>;
 
 const en: Messages = {
+  ...modelsEn,
   "app.name": "Transcript Anything",
   "app.tagline": "100% local transcription",
   "app.local": "100% local · offline",
@@ -134,9 +135,6 @@ const en: Messages = {
   "import.fileHint": "Drag and drop or browse",
   "import.url": "YouTube URL",
   "import.urlHint": "Downloaded only when you ask",
-  "models.title": "Models",
-  "models.empty":
-    "Catalogue of local models (speech recognition, diarization, LLM) suited to your hardware, with verified downloads.",
 
   "settings.title": "Settings",
   "settings.subtitle": "Interface preferences. Engine settings arrive in phase 3.",
