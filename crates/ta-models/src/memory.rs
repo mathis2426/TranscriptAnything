@@ -6,8 +6,11 @@
 //!
 //! Rules:
 //! - **Budget**: free VRAM minus a safety margin of 10 % of the total, at least
-//!   500 MB (Windows desktop, display); available RAM minus 10 % of the total,
-//!   at least 1 GB.
+//!   500 MB (Windows desktop, display); **total** RAM minus a system reserve of
+//!   25 % of the total, at least 3 GB ([`ram_reserve_mb`]). The RAM budget does
+//!   not follow the instantaneous free RAM (unstable, and pessimistic on 8 GB
+//!   machines); when the free RAM is short for a configuration, the
+//!   calibration warns instead ([`MemoryBudget::ram_shortfall_mb`]).
 //! - **Priorities**: live STT > LLM cleaning > final-pass STT > LLM summary.
 //!   Higher priorities are placed first and get the VRAM.
 //! - **Phases**: during the meeting ([`Phase::Live`]) only the live models are
@@ -23,16 +26,25 @@
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::Role;
-use crate::hardware::{Backend, HardwareInfo};
+use crate::hardware::{Backend, ComputeCapability, HardwareInfo};
 
 /// Minimum VRAM kept free for the OS and the display.
 pub const VRAM_MARGIN_MIN_MB: u64 = 500;
 /// VRAM kept free, in percent of the total.
 pub const VRAM_MARGIN_PERCENT: u64 = 10;
-/// Minimum RAM kept free for the OS and the application.
-pub const RAM_MARGIN_MIN_MB: u64 = 1024;
-/// RAM kept free, in percent of the total.
-pub const RAM_MARGIN_PERCENT: u64 = 10;
+/// Minimum RAM reserved for the system and the other applications.
+///
+/// Windows 10/11 alone commits ≈ 2-3 GB at idle; the app itself (WebView2,
+/// audio buffers) takes a few hundred MB; and the meeting runs alongside a
+/// browser or a video-call client (≈ 1 GB). 3 GB is the floor that keeps an
+/// 8 GB PC usable (5 GB left for the models).
+pub const RAM_RESERVE_MIN_MB: u64 = 3 * 1024;
+/// RAM reserved for the system, in percent of the total: the other
+/// applications grow with the machine (16 GB → 4 GB, 32 GB → 8 GB reserved).
+pub const RAM_RESERVE_PERCENT: u64 = 25;
+/// Free RAM kept on top of the models' needs before warning that the
+/// configuration may push the system into swapping.
+pub const RAM_FREE_HEADROOM_MB: u64 = 512;
 /// Share of a MoE model's weights held by the experts (indicative: ≈ 90-95 %
 /// for Qwen3 30B/35B-A3B; the lower bound keeps the GPU estimate safe).
 pub const MOE_EXPERT_SHARE_PERCENT: u64 = 90;
@@ -42,29 +54,39 @@ pub fn vram_margin_mb(total_mb: u64) -> u64 {
     (total_mb * VRAM_MARGIN_PERCENT / 100).max(VRAM_MARGIN_MIN_MB)
 }
 
-/// RAM safety margin for a machine with `total_mb` of RAM.
-pub fn ram_margin_mb(total_mb: u64) -> u64 {
-    (total_mb * RAM_MARGIN_PERCENT / 100).max(RAM_MARGIN_MIN_MB)
+/// RAM reserved for the system on a machine with `total_mb` of RAM.
+pub fn ram_reserve_mb(total_mb: u64) -> u64 {
+    (total_mb * RAM_RESERVE_PERCENT / 100).max(RAM_RESERVE_MIN_MB)
 }
 
 /// Memory usable by the models, margins already deducted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryBudget {
     pub vram_mb: u64,
+    /// Total RAM minus the system reserve.
     pub ram_mb: u64,
     /// GPU backends available (empty without usable GPU).
     pub gpu_backends: Vec<Backend>,
     /// GPU memory is carved out of system RAM (Apple Silicon).
     pub unified_memory: bool,
+    /// RAM free when the hardware was probed (`null` for explicit budgets):
+    /// only used to warn, never to shrink the budget.
+    #[serde(default)]
+    pub ram_available_mb: Option<u64>,
+    /// CUDA compute capability of the GPU, when known (NVML).
+    #[serde(default)]
+    pub gpu_compute_capability: Option<ComputeCapability>,
 }
 
 impl MemoryBudget {
-    /// Budget of the primary GPU and of the available RAM.
+    /// Budget of the primary GPU and of the total RAM minus the reserve.
     pub fn from_hardware(hw: &HardwareInfo) -> Self {
         let ram_mb = hw
-            .ram_available_mb
-            .saturating_sub(ram_margin_mb(hw.ram_total_mb));
-        match hw.primary_gpu() {
+            .ram_total_mb
+            .saturating_sub(ram_reserve_mb(hw.ram_total_mb));
+        // Detection failure reports 0 MB of RAM: nothing to compare against.
+        let ram_available_mb = (hw.ram_total_mb > 0).then_some(hw.ram_available_mb);
+        let budget = match hw.primary_gpu() {
             Some(gpu) => {
                 let free = gpu
                     .vram_free_mb
@@ -75,9 +97,15 @@ impl MemoryBudget {
                     ram_mb,
                     gpu_backends: gpu.backends.clone(),
                     unified_memory: gpu.unified_memory,
+                    ram_available_mb: None,
+                    gpu_compute_capability: gpu.compute_capability,
                 }
             }
             None => MemoryBudget::cpu_only(ram_mb),
+        };
+        MemoryBudget {
+            ram_available_mb,
+            ..budget
         }
     }
 
@@ -88,6 +116,8 @@ impl MemoryBudget {
             ram_mb,
             gpu_backends: Vec::new(),
             unified_memory: false,
+            ram_available_mb: None,
+            gpu_compute_capability: None,
         }
     }
 
@@ -98,12 +128,30 @@ impl MemoryBudget {
             ram_mb,
             gpu_backends,
             unified_memory: false,
+            ram_available_mb: None,
+            gpu_compute_capability: None,
         }
     }
 
     /// Whether anything can be offloaded to a GPU.
     pub fn has_gpu(&self) -> bool {
         self.vram_mb > 0 && !self.gpu_backends.is_empty()
+    }
+
+    /// Whether the GPU runs bf16 natively; `false` only when the compute
+    /// capability is known to be too old (unknown = assume yes).
+    pub fn gpu_supports_bf16(&self) -> bool {
+        self.gpu_compute_capability
+            .is_none_or(ComputeCapability::supports_bf16)
+    }
+
+    /// Free RAM missing right now to load `needed_mb` of models while
+    /// keeping [`RAM_FREE_HEADROOM_MB`] free; `None` when enough is free or
+    /// the free RAM is unknown.
+    pub fn ram_shortfall_mb(&self, needed_mb: u64) -> Option<u64> {
+        let available = self.ram_available_mb?;
+        let wanted = needed_mb + RAM_FREE_HEADROOM_MB;
+        (needed_mb > 0 && wanted > available).then(|| wanted - available)
     }
 }
 
@@ -585,7 +633,9 @@ fn warnings_for(
             ));
         }
         PlannedPlacement::Cpu => {
-            if budget.has_gpu() {
+            // A model whose runtime has no GPU build (empty `gpu_backends`,
+            // e.g. sherpa-onnx today) runs on the CPU by design: no warning.
+            if budget.has_gpu() && !request.gpu_backends.is_empty() {
                 if gpu_compatible {
                     out.push(format!(
                         "{name} ne tient pas dans la VRAM restante ({}) : utilisera la RAM, plus lent.",
@@ -657,21 +707,37 @@ mod tests {
         assert_eq!(vram_margin_mb(6144), 614);
         assert_eq!(vram_margin_mb(4096), 500);
         assert_eq!(vram_margin_mb(0), 500);
-        assert_eq!(ram_margin_mb(16384), 1638);
-        assert_eq!(ram_margin_mb(8192), 1024);
+        // max(3 GB, 25 %): the floor rules up to 12 GB.
+        assert_eq!(ram_reserve_mb(8192), 3072);
+        assert_eq!(ram_reserve_mb(12288), 3072);
+        assert_eq!(ram_reserve_mb(16384), 4096);
+        assert_eq!(ram_reserve_mb(32768), 8192);
+        assert_eq!(ram_reserve_mb(2048), 3072);
     }
 
     #[test]
     fn budget_from_hardware() {
+        // RAM budget = total minus reserve, whatever is free right now.
         let b = MemoryBudget::from_hardware(&HardwareInfo::synthetic(Some(8192), 16384));
         assert_eq!(b.vram_mb, 7792 - 819);
-        assert_eq!(b.ram_mb, 12288 - 1638);
+        assert_eq!(b.ram_mb, 16384 - 4096);
+        assert_eq!(b.ram_available_mb, Some(12288));
         assert!(b.has_gpu());
+        assert!(b.gpu_supports_bf16());
 
         let b = MemoryBudget::from_hardware(&HardwareInfo::synthetic(None, 8192));
         assert_eq!(b.vram_mb, 0);
-        assert_eq!(b.ram_mb, 6144 - 1024);
+        assert_eq!(b.ram_mb, 8192 - 3072);
+        assert_eq!(b.ram_available_mb, Some(6144));
         assert!(!b.has_gpu());
+
+        // Tiny machine: the reserve eats everything, never underflows.
+        let b = MemoryBudget::from_hardware(&HardwareInfo::synthetic(None, 2048));
+        assert_eq!(b.ram_mb, 0);
+
+        // RAM detection failure: no free RAM to compare against.
+        let b = MemoryBudget::from_hardware(&HardwareInfo::synthetic(None, 0));
+        assert_eq!(b.ram_available_mb, None);
 
         // Unknown free VRAM: total minus margin.
         let mut hw = HardwareInfo::synthetic(Some(6144), 16384);
@@ -682,6 +748,34 @@ mod tests {
         let mut hw = HardwareInfo::synthetic(Some(2048), 4096);
         hw.gpus[0].vram_free_mb = Some(300);
         assert_eq!(MemoryBudget::from_hardware(&hw).vram_mb, 0);
+    }
+
+    #[test]
+    fn budget_does_not_follow_the_free_ram() {
+        // Old PC of the first field test: 8 GB, only 1.3 GB free.
+        let mut hw = HardwareInfo::synthetic(Some(8192), 8192);
+        hw.ram_available_mb = 1331;
+        hw.gpus[0].compute_capability = Some(ComputeCapability::new(6, 1));
+        let b = MemoryBudget::from_hardware(&hw);
+        assert_eq!(b.ram_mb, 5120, "not a degenerate 0.3 GB budget");
+        assert!(!b.gpu_supports_bf16());
+        assert_eq!(b.ram_shortfall_mb(0), None);
+        assert_eq!(b.ram_shortfall_mb(800), None);
+        assert_eq!(b.ram_shortfall_mb(2000), Some(2000 + 512 - 1331));
+        // Explicit budgets know nothing about the free RAM.
+        assert_eq!(MemoryBudget::cpu_only(4000).ram_shortfall_mb(4000), None);
+    }
+
+    #[test]
+    fn cpu_only_runtime_on_a_gpu_machine_is_not_a_warning() {
+        // sherpa-onnx model (no GPU build): CPU by design, quietly.
+        let mut req = stt("nemotron", PlanRole::LiveStt, 700, true);
+        req.gpu_backends.clear();
+        let m = &plan_phase(&cuda(7000, 10000), &[req], Phase::Live).models[0];
+        assert_eq!(m.placement, PlannedPlacement::Cpu);
+        assert_eq!(m.vram_mb, 0);
+        assert!(!m.gpu_compatible);
+        assert!(m.warnings.is_empty(), "{:?}", m.warnings);
     }
 
     #[test]
@@ -854,10 +948,8 @@ mod tests {
     #[test]
     fn unified_memory_counts_gpu_allocations_in_ram() {
         let budget = MemoryBudget {
-            vram_mb: 10000,
-            ram_mb: 12000,
-            gpu_backends: vec![Backend::Metal],
             unified_memory: true,
+            ..MemoryBudget::with_gpu(10000, 12000, vec![Backend::Metal])
         };
         let mut a = llm("a", PlanRole::Cleaning, 2700, 32, false);
         a.gpu_backends = vec![Backend::Metal];

@@ -56,6 +56,42 @@ pub enum Runtime {
     LlamaCpp,
 }
 
+/// GPU backends each runtime can use **in the builds shipped today** — the
+/// single place to update when a GPU build lands (e.g. a sherpa-onnx CUDA
+/// build). A runtime absent from this table, or listed with no backend,
+/// runs on the CPU only, whatever the catalog's `recommended_accel` says.
+///
+/// - `llama_cpp`, `whisper_cpp`, `transcribe_cpp` (ggml): CUDA, Vulkan, Metal.
+/// - `candle` (Kyutai): CUDA and Metal; no Vulkan backend in candle.
+/// - `sherpa_onnx`: CPU only — `ta-asr` (feature `sherpa`) links the
+///   CPU-only sherpa-onnx library.
+pub const RUNTIME_GPU_BACKENDS: [(Runtime, &[Accel]); 5] = [
+    (
+        Runtime::LlamaCpp,
+        &[Accel::Cuda, Accel::Vulkan, Accel::Metal],
+    ),
+    (
+        Runtime::WhisperCpp,
+        &[Accel::Cuda, Accel::Vulkan, Accel::Metal],
+    ),
+    (
+        Runtime::TranscribeCpp,
+        &[Accel::Cuda, Accel::Vulkan, Accel::Metal],
+    ),
+    (Runtime::Candle, &[Accel::Cuda, Accel::Metal]),
+    (Runtime::SherpaOnnx, &[]),
+];
+
+impl Runtime {
+    /// GPU backends this runtime can use today (see [`RUNTIME_GPU_BACKENDS`]).
+    pub fn gpu_backends(self) -> &'static [Accel] {
+        RUNTIME_GPU_BACKENDS
+            .iter()
+            .find(|(r, _)| *r == self)
+            .map_or(&[], |(_, backends)| backends)
+    }
+}
+
 /// Hardware acceleration backend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -156,6 +192,10 @@ pub struct Requirements {
     /// Mixture-of-experts model: experts can stay in RAM (`--n-cpu-moe`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub moe: bool,
+    /// Weights in bf16: on a GPU without bf16 support (NVIDIA compute
+    /// capability < 8.0) the runtime upcasts them to f32, ≈ 2× the memory.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bf16: bool,
 }
 
 /// One catalog entry.
@@ -219,6 +259,19 @@ impl ModelEntry {
         exact
             .map(|bytes| bytes.div_ceil(1024 * 1024))
             .or(self.requirements.est_size_mb)
+    }
+
+    /// GPU backends the model can actually use: those recommended by the
+    /// catalog **and** supported by the shipped build of its runtime
+    /// ([`RUNTIME_GPU_BACKENDS`]). Empty = CPU only.
+    pub fn gpu_backends(&self) -> Vec<Accel> {
+        let supported = self.runtime.map_or(&[][..], Runtime::gpu_backends);
+        self.requirements
+            .recommended_accel
+            .iter()
+            .copied()
+            .filter(|a| *a != Accel::Cpu && supported.contains(a))
+            .collect()
     }
 
     fn is_fully_pinned(&self) -> bool {
@@ -525,6 +578,49 @@ mod tests {
         assert_eq!(
             serde_json::from_value::<Requirements>(serde_json::to_value(&full).unwrap()).unwrap(),
             full
+        );
+    }
+
+    #[test]
+    fn runtime_gpu_table_covers_every_runtime() {
+        use Runtime::*;
+        for runtime in [SherpaOnnx, WhisperCpp, TranscribeCpp, Candle, LlamaCpp] {
+            assert!(
+                RUNTIME_GPU_BACKENDS.iter().any(|(r, _)| *r == runtime),
+                "{runtime:?} missing from RUNTIME_GPU_BACKENDS"
+            );
+            assert!(!runtime.gpu_backends().contains(&Accel::Cpu));
+        }
+        // CPU-only sherpa-onnx build today.
+        assert!(SherpaOnnx.gpu_backends().is_empty());
+        assert!(LlamaCpp.gpu_backends().contains(&Accel::Cuda));
+        assert!(Candle.gpu_backends().contains(&Accel::Cuda));
+        assert!(!Candle.gpu_backends().contains(&Accel::Vulkan));
+    }
+
+    #[test]
+    fn entry_gpu_backends_follow_the_runtime_build() {
+        let catalog = real_catalog();
+        for m in &catalog.models {
+            if m.runtime == Some(Runtime::SherpaOnnx) || m.runtime.is_none() {
+                assert!(m.gpu_backends().is_empty(), "{} has GPU backends", m.id);
+            }
+        }
+        let kyutai = catalog.get("kyutai-stt-1b-en_fr").unwrap();
+        assert_eq!(kyutai.gpu_backends(), [Accel::Metal, Accel::Cuda]);
+        assert!(kyutai.requirements.bf16);
+        let llm = catalog.get("qwen3.5-4b-q4_k_m").unwrap();
+        assert_eq!(
+            llm.gpu_backends(),
+            [Accel::Metal, Accel::Cuda, Accel::Vulkan]
+        );
+        assert!(!llm.requirements.bf16);
+        assert!(
+            catalog
+                .get("qwen3-asr-1.7b")
+                .unwrap()
+                .gpu_backends()
+                .contains(&Accel::Cuda)
         );
     }
 
