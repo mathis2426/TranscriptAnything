@@ -51,6 +51,8 @@ pub struct SherpaOfflineAsr {
     info: EngineInfo,
     family: EngineFamily,
     language: Option<Lang>,
+    /// Qwen3-ASR prompt language when `language` is `None`.
+    language_hint: Option<Lang>,
 }
 
 impl SherpaOfflineAsr {
@@ -113,6 +115,7 @@ impl SherpaOfflineAsr {
             },
             family: spec.family,
             language: req.options.language.clone(),
+            language_hint: req.options.language_hint.clone(),
         })
     }
 
@@ -133,7 +136,11 @@ impl SherpaOfflineAsr {
         let mut cs = CStrings::default();
         let result = (|| {
             if self.family == EngineFamily::Qwen3Asr {
-                let lang = self.language.as_ref().and_then(qwen3_language);
+                let lang = self
+                    .language
+                    .as_ref()
+                    .or(self.language_hint.as_ref())
+                    .and_then(qwen3_language);
                 if let Some(l) = lang {
                     set_option(stream, &mut cs, "language", l)?;
                 }

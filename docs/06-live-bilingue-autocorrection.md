@@ -44,6 +44,13 @@ L'utilisateur choisit un profil, par défaut ou par session. Le profil détermin
 | Anglais seul | Nemotron Streaming `en` | Parakeet v3 | |
 | Multilingue (autre) | — (pas de live) | Whisper large-v3-turbo, langue choisie | Vidéos YouTube étrangères |
 
+**Qwen3-ASR en profil mélangé : indice « français »** (essai du 9 décembre 2026, Qwen3-ASR 0.6B int8, son imitant un micro Bluetooth : bande 300-3 400 Hz, bruit) :
+
+- en mode automatique, Qwen3-ASR écrit du chinois (« 提案 ») ou traduit le français en anglais ;
+- avec l'indice « French » dans son invite, il transcrit juste et garde les passages anglais en anglais, y compris un extrait 100 % anglais.
+
+Le profil mélangé passe donc cet indice à Qwen3-ASR (`EngineOptions::language_hint`). C'est un indice et non un verrouillage : le garde-fou et Nemotron (resté en auto) ne changent pas. Sur ce même son, Nemotron reste approximatif avec ou sans `fr` : la qualité du direct dépend surtout du micro.
+
 **Garde-fou anti-dérive** (si Parakeet est utilisé) : quand la confiance moyenne d'un segment est inférieure à environ 0,93, ou qu'une détection de langue (LID) le classe en anglais alors que le profil est FR, on **re-décode** le segment avec un moteur verrouillé ou bilingue.
 
 ### 2.2 Pipeline live en 3 passes

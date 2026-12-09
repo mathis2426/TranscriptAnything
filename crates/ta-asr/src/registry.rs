@@ -276,6 +276,14 @@ pub struct EngineOptions {
     pub num_threads: Option<u32>,
     /// Lock the decoding language (`None`: automatic / bilingual).
     pub language: Option<Lang>,
+    /// Soft hint for engines whose language prompt still lets other
+    /// languages through verbatim (Qwen3-ASR): used when `language` is
+    /// `None`. The mixed profile hints French: in automatic mode Qwen3-ASR
+    /// 0.6B drifts to Chinese or translates into English on noisy,
+    /// narrow-band audio (Bluetooth headset), while with the French prompt
+    /// it keeps the English parts in English (doc 06 §2.1).
+    #[serde(default)]
+    pub language_hint: Option<Lang>,
     /// Kyutai weight dtype on GPU: `bf16` (default), `f16` or `f32`.
     pub dtype: Option<String>,
 }
@@ -285,6 +293,10 @@ impl EngineOptions {
     pub fn for_profile(profile: &LanguageProfile) -> Self {
         Self {
             language: crate::guard::profile_lock(profile),
+            language_hint: match profile {
+                LanguageProfile::FrEnMixed => Some(Lang::Fr),
+                _ => None,
+            },
             ..Self::default()
         }
     }
@@ -591,6 +603,14 @@ mod tests {
         );
         assert_eq!(
             EngineOptions::for_profile(&LanguageProfile::FrEnMixed).language,
+            None
+        );
+        assert_eq!(
+            EngineOptions::for_profile(&LanguageProfile::FrEnMixed).language_hint,
+            Some(Lang::Fr)
+        );
+        assert_eq!(
+            EngineOptions::for_profile(&LanguageProfile::English).language_hint,
             None
         );
     }

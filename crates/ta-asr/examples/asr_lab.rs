@@ -275,7 +275,10 @@ impl Run {
         });
         let mut options = EngineOptions::for_profile(&self.args.profile);
         match self.args.lang.as_deref() {
-            Some("auto") => options.language = None,
+            Some("auto") => {
+                options.language = None;
+                options.language_hint = None;
+            }
             Some(code) => options.language = Some(lang_from_code(code)),
             None => {}
         }
