@@ -13,7 +13,11 @@ Le tout se connecte à vos outils via **MCP** (Claude Desktop, Cursor…), une *
 
 > Statut : 🟡 phase 0 terminée (fondations). Prochaine étape : phase 1, spikes techniques.
 
-![Écran Dictée : démo simulée de la transcription live auto-corrective](docs/img/ui-dictee.png)
+![Écran d'accueil : « Que voulez-vous transcrire ? » et trois grands choix](docs/img/ui-v2-accueil-clair-1280.png)
+
+![Écran Dictée : démo simulée de la transcription live auto-corrective](docs/img/ui-v2-dictee-demo-clair-1280.png)
+
+L'interface (v2 « épurée », maquette dans [`docs/design/maquette-v2/`](docs/design/maquette-v2/)) existe en thème clair et sombre ; toutes les captures sont dans [`docs/img/`](docs/img/).
 
 ## Documentation
 
