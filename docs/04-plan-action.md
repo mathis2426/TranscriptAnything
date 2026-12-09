@@ -107,6 +107,12 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | 2.8 `ta-export` | Markdown, TXT, SRT, VTT, JSON, DOCX | Agent Intégrations |
 | 2.9 QA | Tests du pipeline sur le corpus (seuils WER/DER), snapshots des exports, test « réseau coupé » | Agent QA |
 
+> **Avancement au 2026-12-09 (bibliothèque et exports)**
+> - ✅ 2.6 `ta-store` : SQLite embarqué (rusqlite `bundled`), migrations versionnées (`PRAGMA user_version`), WAL, recherche plein texte FTS5 sur le texte des segments et les titres (tokenizer `unicode61 remove_diacritics 2` : « reunion » trouve « Réunion »), extraits avec positions de surlignage, liste paginée et triée, filtres par origine (dictée / import / réunion), renommage, suppression « sûre » (`secure_delete`, option FTS5 `secure-delete`, purge du WAL ; l'audio n'est effacé que s'il est dans le dossier audio de l'application). Colonne de conservation de l'audio prête, **sans enregistrement de l'audio** pour l'instant.
+> - 🟡 2.7 UI : écran **Bibliothèque** (recherche, filtres, tri, renommer, supprimer), **Récemment** sur l'Accueil, vue **Compte rendu** (onglets Résumé / Transcription, locuteurs colorés, export). Restent : **lecteur audio synchronisé** et **édition** du texte et des noms de locuteurs.
+> - 🟡 2.8 `ta-export` : Markdown, TXT, SRT, VTT, JSON, testés par snapshots ; export par une boîte « Enregistrer sous » native (`tauri-plugin-dialog`). Reste : **DOCX** (piste : `docx-rs`, MIT, à évaluer).
+> - Point d'entrée pour les autres lots : `library::save_transcript(app, &Transcript, Origin)` (application desktop) ; l'import (2.2/2.3) doit l'appeler avec `Origin::Import` en fin de job.
+
 **Jalon J2 — Démo** : glisser une vidéo ou coller une URL YouTube → transcription avec locuteurs → résumé et chapitres → export Markdown. Tout se fait hors ligne, sauf le téléchargement YouTube.
 
 ---
@@ -122,6 +128,8 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | 3.4 Commandes vocales | « nouvelle ligne », « point », « supprime ça »… traitées de façon **déterministe** | Agent LLM |
 | 3.5 Onboarding | Permissions (Micro, Accessibilité macOS), test du raccourci, choix du modèle selon le matériel | Agent Frontend |
 | 3.6 Historique | Les dictées sont enregistrées dans la bibliothèque (désactivable) | Agent Core |
+
+> **Avancement au 2026-12-09** : ✅ 3.6 — chaque session de dictée (ou « Tester ici ») terminée avec du texte est enregistrée dans la bibliothèque (origine « Dictée », titre tiré des premiers mots), via un crochet `LiveOutput::session_finished` en fin de session. Réglage **« Enregistrer mes dictées dans la bibliothèque »** (activé par défaut) dans **Réglages**.
 
 **Jalon J3** : dictée en français dans n'importe quelle application, latence < 1 s, corrections pertinentes, sur les 3 OS.
 
