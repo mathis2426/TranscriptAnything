@@ -10,7 +10,7 @@
 //!   llama-server from, on demand.
 //! - [`clean`]: cleaning by edits (deterministic rules, then LLM span
 //!   deletions validated by [`ta_core::edit::validate_edits`]).
-//! - [`summary`]: map-reduce meeting summary into a
+//! - [`summary`]: map-reduce summary (meeting, video...) into a
 //!   [`ta_core::transcript::Summary`].
 //!
 //! No network call leaves the machine: requests only go to the validated
@@ -31,4 +31,7 @@ pub use endpoint::{EndpointPolicy, check_endpoint};
 pub use server::{
     LlamaServer, LlamaServerConfig, LoadMode, MoeOffload, Placement, ServerCli, build_args,
 };
-pub use summary::{SummaryOptions, SummaryOutcome, summarize_segments, summarize_transcript};
+pub use summary::{
+    SummaryOptions, SummaryOutcome, SummaryProgress, summarize_segments, summarize_segments_with,
+    summarize_transcript,
+};

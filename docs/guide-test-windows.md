@@ -133,15 +133,31 @@ Rien à brancher : il suffit d'un fichier audio ou vidéo (MP3, WAV, M4A, MP4, M
    - **glissez un fichier** depuis l'Explorateur Windows sur la fenêtre, ou cliquez **Choisir un fichier** ;
    - **ou collez un lien YouTube** dans le champ « Lien d'une vidéo YouTube » (par exemple la vidéo de 13 minutes déjà essayée avec le kit de test).
 4. Choisissez la **langue parlée** (par défaut, celle de votre configuration), puis cliquez **Transcrire**.
+
+   **Lien YouTube : les sous-titres d'abord (nouveau).** La case « Utiliser les sous-titres de YouTube quand ils existent (beaucoup plus rapide) » est cochée par défaut. Si la vidéo a des sous-titres, l'application télécharge **seulement le fichier de sous-titres** (quelques secondes) : pas de vidéo, pas de transcription, et **pas besoin des modèles de transcription** (le bouton **Transcrire** reste actif même s'ils manquent). Ordre de préférence : les sous-titres écrits par l'auteur dans votre langue, puis les sous-titres automatiques de YouTube dans votre langue (jamais une traduction automatique), puis les sous-titres de l'auteur dans la langue de la vidéo. Sans sous-titres (ou si vous décochez la case), la vidéo est téléchargée et transcrite sur votre PC comme avant, avec un message qui le dit.
 5. Suivez les étapes : *Téléchargement des outils* (la première fois), *Téléchargement de la vidéo* (YouTube), *Extraction du son*, *Chargement des modèles* (environ une minute la première fois), puis *Transcription* avec le pourcentage et le temps restant estimé. Les premiers passages s'affichent pendant la transcription. Essayez aussi **Annuler** en cours de route : l'écran doit dire « Transcription annulée ».
-6. À la fin : le titre, la durée, les chapitres (vidéos YouTube qui en ont), puis le texte, passage par passage, avec l'heure de début (0:00, 1:15…). **Tout copier** met le texte dans le presse-papier (collez-le dans le Bloc-notes pour vérifier). **Exporter** est grisé : il arrive bientôt, comme l'enregistrement dans la **Bibliothèque**.
+6. Avec les sous-titres, les étapes sont *Téléchargement des outils* (la première fois) puis *Sous-titres de YouTube* (le détail dit lesquels : « Sous-titres automatiques de YouTube (fr) » par exemple), et l'application ouvre directement le **compte rendu** de la vidéo (§ 4.7).
+7. Sans sous-titres, à la fin : le titre, la durée, les chapitres (vidéos YouTube qui en ont), puis le texte, passage par passage, avec l'heure de début (0:00, 1:15…). La ligne **Source du texte** dit d'où vient le texte : « Sous-titres de l'auteur », « Sous-titres automatiques de YouTube » ou « Transcription locale ». **Tout copier** met le texte dans le presse-papier (collez-le dans le Bloc-notes pour vérifier). **Voir le compte rendu** ouvre la transcription enregistrée dans la **Bibliothèque**.
 
 Ordre de grandeur mesuré sur un processeur à 4 cœurs : en **Français + anglais mélangés**, une vidéo de 10 minutes demande environ 5 minutes ; en **Français** sur un son propre, environ 1 minute (plus si le son est bruité, car les passages douteux sont vérifiés une seconde fois). La version carte graphique (§ 4.2) n'accélère pas encore cet écran.
 
 À me renvoyer :
 - pour un fichier et pour une vidéo YouTube : la durée de la vidéo, le temps total affiché à la fin (« Transcrit en … »), et une capture du résultat ;
 - les passages mal transcrits (heure + ce qui a été dit réellement) ;
-- tout message d'erreur (capture), en particulier si une étape reste bloquée.
+- tout message d'erreur (capture), en particulier si une étape reste bloquée ;
+- pour une vidéo avec sous-titres : le temps total, la source affichée, et si le texte répète des phrases ou contient des balises bizarres (`<c>`, `&amp;`…).
+
+### 4.7 Le résumé par IA locale (nouveau)
+Le résumé est écrit **sur votre PC**, sans Internet, par le même moteur d'IA locale que le nettoyage de la dictée (§ 4.4).
+
+1. **Ce qu'il faut** : dans **Réglages → Gérer les modèles**, le **Moteur d'IA locale (llama.cpp)** et un modèle de langue. Le plus léger, **Qwen3.5 2B** (1,3 Go), tient sur une carte graphique de 6 Go ; si votre configuration prévoit un modèle de résumé plus gros et qu'il est téléchargé, c'est lui qui est utilisé. S'il manque quelque chose, l'onglet **Résumé** le dit et propose **Télécharger le modèle** (qui ouvre l'écran « Modèles »).
+2. Ouvrez une transcription (**Bibliothèque** → cliquez dessus), onglet **Résumé**, puis **Générer le résumé**. Après un import YouTube par sous-titres, le résumé démarre tout seul.
+3. Suivez la progression : *Démarrage de l'IA locale*, *Lecture de la partie 1 sur 6*… (une partie = environ 10 minutes de vidéo), *Rédaction du résumé*. **Annuler** arrête tout de suite.
+4. À la fin : la vue d'ensemble, les points clés, les actions et décisions s'il y en a, et le **Déroulé** (une ligne par partie). Cliquez sur une heure (par exemple `10:30`) pour voir ce passage dans l'onglet **Transcription**. **Régénérer** refait le résumé. Le résumé est enregistré : il est aussi dans l'export Markdown.
+
+Le résumé est en français ; si la langue choisie est l'anglais, il est en anglais. Ordre de grandeur : quelques minutes pour une vidéo d'une heure sur carte graphique, nettement plus sur processeur seul.
+
+À me renvoyer : la durée de la vidéo, le temps du résumé, le modèle affiché pendant le calcul, une capture du résumé, et ce qui est faux ou manquant.
 
 ## 5. En cas de problème
 Faites une capture d'écran du message et envoyez-la dans la conversation.

@@ -11,6 +11,7 @@ mod live;
 mod llm;
 mod models;
 mod overlay;
+mod summary;
 
 /// Live parameters for a position of the latency slider (`0` = Instant,
 /// `0.5` = Balanced, `1` = Accurate). The UI shows them next to the slider.
@@ -30,6 +31,7 @@ pub fn run() {
             dictation::setup(app.handle())?;
             live::setup(app.handle());
             import::setup(app.handle());
+            summary::setup(app.handle());
             if gpu::BuildGpu::current().cuda
                 && let Some(window) = app.get_webview_window("main")
             {
@@ -80,6 +82,10 @@ pub fn run() {
             import::import_cancel,
             import::import_result,
             import::import_pick_file,
+            summary::summary_availability,
+            summary::library_summarize,
+            summary::summary_status,
+            summary::summary_cancel,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

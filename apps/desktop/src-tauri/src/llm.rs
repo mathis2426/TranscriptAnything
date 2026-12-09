@@ -197,20 +197,30 @@ pub fn planned_placement(
     configuration: &serde_json::Value,
     model_id: &str,
 ) -> Result<Option<LaunchPlacement>, String> {
+    planned_placement_for(configuration, model_id, ta_models::PlanRole::Cleaning)
+}
+
+/// [`planned_placement`] for any role of the plan (`Summary`: the
+/// post-meeting phase, when the speech models are unloaded).
+pub fn planned_placement_for(
+    configuration: &serde_json::Value,
+    model_id: &str,
+    role: ta_models::PlanRole,
+) -> Result<Option<LaunchPlacement>, String> {
     let Ok(config) = serde_json::from_value::<ta_models::Configuration>(configuration.clone())
     else {
         return Ok(None);
     };
-    let Some(planned) = config
-        .plan
-        .get(ta_models::PlanRole::Cleaning)
-        .filter(|p| p.id == model_id)
-    else {
+    let Some(planned) = config.plan.get(role).filter(|p| p.id == model_id) else {
         return Ok(None);
     };
     planned.placement.to_launch().map(Some).ok_or_else(|| {
+        let when = match role {
+            ta_models::PlanRole::Summary => "pour un résumé",
+            _ => "pendant la dictée",
+        };
         format!(
-            "le calibrage indique que « {} » ne tient pas en mémoire pendant la dictée",
+            "le calibrage indique que « {} » ne tient pas en mémoire {when}",
             planned.name
         )
     })
@@ -390,6 +400,70 @@ pub fn start_cleaning(launch: &CleaningLaunch) -> Result<CleaningEngine, String>
             placement: placement_label(&launch.placement, launch.variant),
         },
         server: Some(Mutex::new(server)),
+    })
+}
+
+/// Context of the summary server, in tokens. One map-reduce block is at
+/// most 12 000 characters (≈ 3 500 tokens of French, see
+/// [`crate::summary::summary_options`]), plus ≈ 500 tokens of instructions
+/// and a 1 024-token answer; a corrective retry adds the bad answer. 8 k
+/// leaves room for that, and its KV cache stays small next to a 2B-9B
+/// model on a 6 GB GPU.
+pub const SUMMARY_CTX: u32 = 8192;
+/// Budget of one summary request (a block of 10 minutes on a CPU).
+const SUMMARY_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// Server configuration of the summary model (pure).
+pub fn summary_server_config(launch: &CleaningLaunch) -> LlamaServerConfig {
+    let mut cfg = server_config(launch);
+    cfg.ctx_size = SUMMARY_CTX;
+    cfg.alias = "summary".into();
+    cfg
+}
+
+/// llama-server running the summary model, for one summary. Dropping it,
+/// or [`SummaryEngine::stop`], stops the server.
+pub struct SummaryEngine {
+    llm: Arc<dyn LlmClient>,
+    server: Mutex<Option<LlamaServer>>,
+}
+
+impl SummaryEngine {
+    pub fn client(&self) -> Arc<dyn LlmClient> {
+        Arc::clone(&self.llm)
+    }
+
+    /// Stops the server now (a request in flight then fails at once).
+    pub fn stop(&self) {
+        let server = self.server.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(mut server) = server {
+            server.shutdown(Duration::from_secs(2));
+        }
+    }
+}
+
+/// Starts llama-server with the summary model. Blocking (the model is read
+/// from disk: seconds to a minute).
+pub fn start_summary(launch: &CleaningLaunch) -> Result<SummaryEngine, String> {
+    make_executable(&launch.server)
+        .map_err(|e| format!("Moteur d'IA locale non exécutable ({e})."))?;
+    let server = LlamaServer::start(&summary_server_config(launch)).map_err(|e| {
+        let detail = e.to_string();
+        let first = detail.lines().next().unwrap_or_default().to_owned();
+        eprintln!("llm: summary llama-server failed to start: {detail}");
+        format!("le moteur d'IA locale n'a pas démarré ({first})")
+    })?;
+    let mut config = server.client_config();
+    config.request_timeout = SUMMARY_TIMEOUT;
+    let client = OpenAiCompatClient::new(config).map_err(|e| e.to_string())?;
+    eprintln!(
+        "llm: summary model ready on port {} in {:.1} s",
+        server.port(),
+        server.startup_time().as_secs_f64()
+    );
+    Ok(SummaryEngine {
+        llm: Arc::new(client),
+        server: Mutex::new(Some(server)),
     })
 }
 

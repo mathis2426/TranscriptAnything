@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
-use ta_core::transcript::{SourceKind, Transcript};
+use ta_core::transcript::{SourceKind, Summary, Transcript};
 use ta_export::{ExportOptions, Format};
 use ta_store::{
     DeleteOutcome, LibraryItem, ListQuery, Origin, Page, SearchQuery, SearchResult, Store,
@@ -163,6 +163,37 @@ pub fn save_transcript<R: Runtime>(
     Ok(item)
 }
 
+/// Stores the summary of a library transcript (local AI summary) and tells
+/// the screens.
+pub fn save_summary<R: Runtime>(
+    app: &AppHandle<R>,
+    id: &str,
+    summary: &Summary,
+) -> Result<LibraryItem, String> {
+    let library = app
+        .try_state::<Library>()
+        .ok_or("Bibliothèque non initialisée")?;
+    let item = library
+        .store()?
+        .set_summary(id, Some(summary))
+        .map_err(|e| e.to_string())?;
+    emit(app, "saved", &item.id);
+    Ok(item)
+}
+
+/// A library transcript, read on the calling thread.
+pub fn load_transcript<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<Transcript, String> {
+    let library = app
+        .try_state::<Library>()
+        .ok_or("Bibliothèque non initialisée")?;
+    library
+        .store()?
+        .get(id)
+        .map_err(|e| e.to_string())?
+        .map(|stored| stored.transcript)
+        .ok_or_else(|| "Cette transcription n'est plus dans la bibliothèque.".to_owned())
+}
+
 /// Words of a title made from the text of a dictation.
 const TITLE_WORDS: usize = 8;
 const TITLE_CHARS: usize = 60;
@@ -234,6 +265,7 @@ pub fn dictation_transcript(record: &SessionRecord) -> Option<Transcript> {
         segments,
         chapters: Vec::new(),
         summary: None,
+        provenance: None,
     })
 }
 

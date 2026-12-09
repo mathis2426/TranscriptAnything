@@ -15,8 +15,9 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use ta_core::cancel::CancelToken;
 use ta_core::llm::{LlmClient, LlmRequest, Message, Role};
-use ta_core::transcript::{ActionItem, Segment, Speaker, Summary, Transcript};
+use ta_core::transcript::{ActionItem, Segment, Speaker, Summary, SummarySection, Transcript};
 use ta_core::{Error, Result};
 
 use crate::client::extract_json;
@@ -27,6 +28,13 @@ pub struct SummaryOptions {
     pub chunk_target_s: f64,
     /// A block never exceeds this duration unless one segment does.
     pub chunk_max_s: f64,
+    /// A block never holds more characters of text than this unless one
+    /// segment does (fast speech: the prompt must fit the context).
+    pub chunk_max_chars: usize,
+    /// Largest reduce input (the block analyses as JSON). Past it, a
+    /// compact form is sent; still too long (many hours), the analyses are
+    /// merged without the LLM ([`ReduceOutcome::Fallback`]).
+    pub reduce_max_chars: usize,
     /// Output language code ("fr", "en"); `None` = majority language.
     pub language: Option<String>,
     pub map_max_tokens: u32,
@@ -40,6 +48,8 @@ impl Default for SummaryOptions {
         Self {
             chunk_target_s: 12.0 * 60.0,
             chunk_max_s: 15.0 * 60.0,
+            chunk_max_chars: usize::MAX,
+            reduce_max_chars: usize::MAX,
             language: Some("fr".into()),
             map_max_tokens: 1024,
             reduce_max_tokens: 1536,
@@ -66,41 +76,64 @@ impl Chunk {
 /// a segment. A short trailing block (< 1/4 of the target) is merged into
 /// the previous one.
 pub fn chunk_segments(segments: &[Segment], target_s: f64, max_s: f64) -> Vec<Chunk> {
-    let mut chunks: Vec<Chunk> = Vec::new();
-    let mut cur: Option<Chunk> = None;
+    chunk_segments_capped(segments, target_s, max_s, usize::MAX)
+}
+
+/// Characters a segment adds to a rendered block (text + `[mm:ss] `).
+fn rendered_chars(seg: &Segment) -> usize {
+    seg.clean().chars().count() + 9
+}
+
+/// [`chunk_segments`], also closing a block before it would hold more than
+/// `max_chars` characters of text.
+pub fn chunk_segments_capped(
+    segments: &[Segment],
+    target_s: f64,
+    max_s: f64,
+    max_chars: usize,
+) -> Vec<Chunk> {
+    let mut chunks: Vec<(Chunk, usize)> = Vec::new();
+    let mut cur: Option<(Chunk, usize)> = None;
     for (i, seg) in segments.iter().enumerate() {
+        let chars = rendered_chars(seg);
         let (Some(t0), Some(t1)) = (seg.t0(), seg.t1()) else {
-            if let Some(c) = cur.as_mut() {
+            if let Some((c, n)) = cur.as_mut() {
                 c.segments.end = i + 1;
+                *n += chars;
             }
             continue;
         };
-        if let Some(c) = cur.as_ref()
-            && t1 - c.t0 > max_s
+        if let Some((c, n)) = cur.as_ref()
+            && (t1 - c.t0 > max_s || n + chars > max_chars)
         {
             chunks.push(cur.take().expect("checked above"));
         }
-        let c = cur.get_or_insert(Chunk {
-            segments: i..i,
-            t0,
-            t1,
-        });
+        let (c, n) = cur.get_or_insert((
+            Chunk {
+                segments: i..i,
+                t0,
+                t1,
+            },
+            0,
+        ));
         c.segments.end = i + 1;
         c.t1 = c.t1.max(t1);
+        *n += chars;
         if c.duration() >= target_s {
             chunks.push(cur.take().expect("just inserted"));
         }
     }
-    if let Some(c) = cur {
+    if let Some((c, n)) = cur {
         match chunks.last_mut() {
-            Some(prev) if c.duration() < target_s / 4.0 => {
+            Some((prev, prev_n)) if c.duration() < target_s / 4.0 && *prev_n + n <= max_chars => {
                 prev.segments.end = c.segments.end;
                 prev.t1 = c.t1;
+                *prev_n += n;
             }
-            _ => chunks.push(c),
+            _ => chunks.push((c, n)),
         }
     }
-    chunks
+    chunks.into_iter().map(|(c, _)| c).collect()
 }
 
 /// `mm:ss` or `h:mm:ss`.
@@ -161,7 +194,7 @@ fn language_instruction(lang: Option<&str>) -> &'static str {
     }
 }
 
-pub const MAP_SYSTEM_PROMPT: &str = "Tu analyses un extrait d'une transcription de réunion. Le français et l'anglais peuvent y être mélangés. Chaque ligne commence par son horodatage [mm:ss].
+pub const MAP_SYSTEM_PROMPT: &str = "Tu analyses un extrait d'une transcription (réunion, vidéo, cours, entretien…). Le français et l'anglais peuvent y être mélangés. Chaque ligne commence par son horodatage [mm:ss].
 N'extrais que ce qui est dit explicitement : n'invente rien, ne devine pas les noms.
 Champs :
 - topics : sujets abordés, quelques mots chacun ;
@@ -171,8 +204,8 @@ Champs :
 - partial_summary : résumé de l'extrait en 2 à 4 phrases.
 Listes vides si rien ne correspond. Réponds uniquement en JSON.";
 
-pub const REDUCE_SYSTEM_PROMPT: &str = "Tu reçois, dans l'ordre chronologique, les analyses partielles (JSON) des blocs successifs d'une même réunion. Fusionne-les en un compte rendu unique.
-- overview : vue d'ensemble de la réunion en 3 à 6 phrases ;
+pub const REDUCE_SYSTEM_PROMPT: &str = "Tu reçois, dans l'ordre chronologique, les analyses partielles (JSON) des blocs successifs d'un même enregistrement (réunion, vidéo, cours, entretien…). Fusionne-les en un compte rendu unique.
+- overview : vue d'ensemble du contenu en 3 à 6 phrases ;
 - key_points : points clés, sans doublon ;
 - decisions : toutes les décisions, sans doublon ;
 - actions : toutes les actions (what, owner, due), sans doublon ; garde owner et due tels quels (\"\" si inconnus) ;
@@ -359,7 +392,14 @@ fn validate_reduce(answer: &str) -> std::result::Result<Summary, String> {
         decisions: clean_list(raw.decisions, 20),
         actions,
         open_questions: clean_list(raw.open_questions, 12),
+        sections: Vec::new(),
     })
+}
+
+/// Why [`call_validated`] gave up.
+enum CallError {
+    Cancelled,
+    Invalid(String),
 }
 
 /// Calls the LLM, validating the answer, with `retries` corrective retries.
@@ -367,11 +407,19 @@ fn call_validated<T>(
     llm: &dyn LlmClient,
     mut req: LlmRequest,
     retries: u32,
+    cancel: &CancelToken,
     validate: impl Fn(&str) -> std::result::Result<T, String>,
-) -> std::result::Result<(T, u32), String> {
+) -> std::result::Result<(T, u32), CallError> {
     let mut last = String::new();
     for attempt in 1..=1 + retries {
+        if cancel.is_cancelled() {
+            return Err(CallError::Cancelled);
+        }
         let answer = llm.complete(&req);
+        // An answer cut by the cancellation (server stopped) is not an error.
+        if cancel.is_cancelled() {
+            return Err(CallError::Cancelled);
+        }
         let result = answer
             .as_ref()
             .map_err(ToString::to_string)
@@ -392,7 +440,17 @@ fn call_validated<T>(
             }
         }
     }
-    Err(last)
+    Err(CallError::Invalid(last))
+}
+
+/// Where a running summary is, reported before each LLM call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "step", rename_all = "snake_case")]
+pub enum SummaryProgress {
+    /// Analysing block `index` (from 0) of `count`.
+    Chunk { index: usize, count: usize },
+    /// Merging the `count` block analyses.
+    Reduce { count: usize },
 }
 
 /// How the reduce step ended.
@@ -435,7 +493,33 @@ pub fn summarize_segments(
     speakers: &[Speaker],
     opts: &SummaryOptions,
 ) -> Result<SummaryOutcome> {
-    let chunks = chunk_segments(segments, opts.chunk_target_s, opts.chunk_max_s);
+    summarize_segments_with(
+        llm,
+        segments,
+        speakers,
+        opts,
+        &mut |_| {},
+        &CancelToken::new(),
+    )
+}
+
+/// [`summarize_segments`] with progress (before each LLM call) and
+/// cancellation (checked before and after each call):
+/// `Err(Error::Cancelled)` once `cancel` is set.
+pub fn summarize_segments_with(
+    llm: &dyn LlmClient,
+    segments: &[Segment],
+    speakers: &[Speaker],
+    opts: &SummaryOptions,
+    on_progress: &mut dyn FnMut(SummaryProgress),
+    cancel: &CancelToken,
+) -> Result<SummaryOutcome> {
+    let chunks = chunk_segments_capped(
+        segments,
+        opts.chunk_target_s,
+        opts.chunk_max_s,
+        opts.chunk_max_chars,
+    );
     let mut outcome = SummaryOutcome {
         summary: Summary::default(),
         chunks: chunks.clone(),
@@ -466,12 +550,17 @@ pub fn summarize_segments(
             temperature: 0.1,
             max_tokens: opts.map_max_tokens,
         };
-        match call_validated(llm, req, opts.retries, validate_map) {
+        on_progress(SummaryProgress::Chunk {
+            index: i,
+            count: chunks.len(),
+        });
+        match call_validated(llm, req, opts.retries, cancel, validate_map) {
             Ok((map, attempts)) => {
                 outcome.llm_calls += attempts;
                 outcome.maps.push(Some(map));
             }
-            Err(e) => {
+            Err(CallError::Cancelled) => return Err(Error::Cancelled),
+            Err(CallError::Invalid(e)) => {
                 outcome.llm_calls += 1 + opts.retries;
                 outcome.failed_chunks.push(i);
                 outcome.maps.push(None);
@@ -503,31 +592,76 @@ pub fn summarize_segments(
                 })
             })
             .collect();
-        let req = LlmRequest {
-            messages: vec![
-                Message::system(format!("{REDUCE_SYSTEM_PROMPT}\n{lang}")),
-                Message::user(serde_json::to_string_pretty(&partials)?),
-            ],
-            json_schema: Some(reduce_schema()),
-            temperature: 0.1,
-            max_tokens: opts.reduce_max_tokens,
-        };
-        match call_validated(llm, req, opts.retries, validate_reduce) {
-            Ok((summary, attempts)) => {
-                outcome.llm_calls += attempts;
-                outcome.reduce = ReduceOutcome::Llm;
-                summary
-            }
-            Err(error) => {
-                outcome.llm_calls += 1 + opts.retries;
-                outcome.reduce = ReduceOutcome::Fallback { error };
-                merge_maps(&maps)
+        let mut input = serde_json::to_string_pretty(&partials)?;
+        if input.chars().count() > opts.reduce_max_chars {
+            input = serde_json::to_string(&partials)?;
+        }
+        on_progress(SummaryProgress::Reduce { count: maps.len() });
+        if input.chars().count() > opts.reduce_max_chars {
+            // Too long for the model context: merge without the LLM.
+            outcome.reduce = ReduceOutcome::Fallback {
+                error: format!(
+                    "reduce input too long ({} chars > {})",
+                    input.chars().count(),
+                    opts.reduce_max_chars
+                ),
+            };
+            merge_maps(&maps)
+        } else {
+            let req = LlmRequest {
+                messages: vec![
+                    Message::system(format!("{REDUCE_SYSTEM_PROMPT}\n{lang}")),
+                    Message::user(input),
+                ],
+                json_schema: Some(reduce_schema()),
+                temperature: 0.1,
+                max_tokens: opts.reduce_max_tokens,
+            };
+            match call_validated(llm, req, opts.retries, cancel, validate_reduce) {
+                Ok((summary, attempts)) => {
+                    outcome.llm_calls += attempts;
+                    outcome.reduce = ReduceOutcome::Llm;
+                    summary
+                }
+                Err(CallError::Cancelled) => return Err(Error::Cancelled),
+                Err(CallError::Invalid(error)) => {
+                    outcome.llm_calls += 1 + opts.retries;
+                    outcome.reduce = ReduceOutcome::Fallback { error };
+                    merge_maps(&maps)
+                }
             }
         }
     };
     attach_action_times(&mut summary, &maps);
+    summary.sections = sections_of(&maps);
     outcome.summary = summary;
     Ok(outcome)
+}
+
+/// Topics shown as the title of a section.
+const SECTION_TOPICS: usize = 3;
+
+/// The timed outline: one section per analysed block, when there are
+/// several (a single block is the overview itself).
+fn sections_of(maps: &[(&Chunk, &MapOutput)]) -> Vec<SummarySection> {
+    if maps.len() < 2 {
+        return Vec::new();
+    }
+    maps.iter()
+        .filter(|(_, m)| !m.partial_summary.is_empty())
+        .map(|(c, m)| SummarySection {
+            t0: c.t0,
+            t1: c.t1,
+            title: m
+                .topics
+                .iter()
+                .take(SECTION_TOPICS)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" · "),
+            text: m.partial_summary.clone(),
+        })
+        .collect()
 }
 
 /// Deterministic merge of map outputs (single block or reduce fallback).
@@ -559,6 +693,7 @@ fn merge_maps(maps: &[(&Chunk, &MapOutput)]) -> Summary {
         decisions: collect(|m| &m.decisions, 20),
         actions,
         open_questions: collect(|m| &m.open_questions, 12),
+        sections: Vec::new(),
     }
 }
 
@@ -752,6 +887,94 @@ mod tests {
         let out = summarize_segments(&llm, &[], &[], &SummaryOptions::default()).unwrap();
         assert_eq!(out.summary, Summary::default());
         assert!(llm.requests.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn progress_sections_and_cancellation() {
+        let llm = FakeLlm::with_answers([MAP_A, MAP_B, REDUCE]);
+        let mut seen = Vec::new();
+        let out = summarize_segments_with(
+            &llm,
+            &meeting(26),
+            &[],
+            &SummaryOptions::default(),
+            &mut |p| seen.push(p),
+            &CancelToken::new(),
+        )
+        .unwrap();
+        assert_eq!(
+            seen,
+            [
+                SummaryProgress::Chunk { index: 0, count: 2 },
+                SummaryProgress::Chunk { index: 1, count: 2 },
+                SummaryProgress::Reduce { count: 2 },
+            ]
+        );
+        // One timed section per block, titled by its topics.
+        let sections = &out.summary.sections;
+        assert_eq!(sections.len(), 2);
+        assert_eq!(sections[0].title, "Budget Q3");
+        assert_eq!(sections[0].text, "Discussion du budget.");
+        assert_eq!(
+            (sections[1].t0, sections[1].title.as_str()),
+            (780.0, "Recrutement · budget q3")
+        );
+
+        // Cancelled during the first block: no further call.
+        let llm = FakeLlm::with_answers([MAP_A, MAP_B, REDUCE]);
+        let cancel = CancelToken::new();
+        let err = summarize_segments_with(
+            &llm,
+            &meeting(26),
+            &[],
+            &SummaryOptions::default(),
+            &mut |p| {
+                if p == (SummaryProgress::Chunk { index: 1, count: 2 }) {
+                    cancel.cancel();
+                }
+            },
+            &cancel,
+        )
+        .unwrap_err();
+        assert!(matches!(err, Error::Cancelled), "{err}");
+        assert_eq!(llm.requests.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn an_oversized_reduce_is_merged_without_the_llm() {
+        let llm = FakeLlm::with_answers([MAP_A, MAP_B]);
+        let opts = SummaryOptions {
+            reduce_max_chars: 50,
+            ..SummaryOptions::default()
+        };
+        let out = summarize_segments(&llm, &meeting(26), &[], &opts).unwrap();
+        assert!(
+            matches!(&out.reduce, ReduceOutcome::Fallback { error } if error.contains("too long")),
+            "{:?}",
+            out.reduce
+        );
+        assert_eq!(llm.requests.lock().unwrap().len(), 2);
+        assert!(out.summary.overview.contains("budget"));
+        assert_eq!(out.summary.sections.len(), 2);
+    }
+
+    #[test]
+    fn blocks_are_capped_in_characters() {
+        // 26 one-minute segments of ~20 rendered characters each: at most 5
+        // per block with a 100-character cap.
+        let segs = meeting(26);
+        let chunks = chunk_segments_capped(&segs, 12.0 * 60.0, 15.0 * 60.0, 100);
+        assert!(chunks.len() >= 6, "{}", chunks.len());
+        for c in &chunks {
+            let chars: usize = segs[c.segments.clone()].iter().map(rendered_chars).sum();
+            assert!(chars <= 100, "{chars}");
+        }
+        assert_eq!(chunks.last().unwrap().segments.end, segs.len());
+        // Uncapped: the time rule alone, as before.
+        assert_eq!(
+            chunk_segments_capped(&segs, 720.0, 900.0, usize::MAX).len(),
+            2
+        );
     }
 
     #[test]

@@ -4,7 +4,9 @@
 
 import type { JobEvent, LanguageProfile, Segment, Transcript } from "@/types/core";
 import {
+  DEFAULT_IMPORT_OPTIONS,
   type ImportModel,
+  type ImportOptions,
   type ImportSource,
   type ImportStatus,
   type ImportStep,
@@ -53,7 +55,10 @@ function exampleSegments(): Segment[] {
 const TICK_MS = 150;
 
 /** Step lengths of the simulation, in ticks. */
-const TICKS: Record<ImportStep, number> = { tools: 10, video: 10, extract: 5, models: 5, transcribe: 40 };
+const TICKS: Record<ImportStep, number> = {
+  tools: 10,
+  subtitles: 6,
+  video: 10, extract: 5, models: 5, transcribe: 40 };
 
 export function createMockImportBackend(): ImportBackend {
   let status: ImportStatus = idleStatus({ kind: "fr_en_mixed" });
@@ -74,7 +79,7 @@ export function createMockImportBackend(): ImportBackend {
     timer = null;
   };
 
-  const run = (jobId: string, steps: ImportStep[], title: string, source: ImportSource) => {
+  const run = (jobId: string, steps: ImportStep[], title: string, source: ImportSource, subtitles: boolean) => {
     const segments = exampleSegments();
     let index = 0;
     let tick = 0;
@@ -87,6 +92,10 @@ export function createMockImportBackend(): ImportBackend {
       const next: ImportStatus = { ...status, step, fraction, detail: null };
       if (step === "tools") next.detail = fraction < 0.5 ? "ffmpeg" : "yt-dlp";
       if (step === "models") next.detail = "Qwen3-ASR 0.6B";
+      if (step === "subtitles") {
+        next.title = title;
+        next.detail = fraction < 0.3 ? null : "Sous-titres automatiques de YouTube (fr)";
+      }
       if (step === "video" || step === "extract") next.title = title;
       if (step === "transcribe") {
         next.duration_s = DURATION;
@@ -124,6 +133,9 @@ export function createMockImportBackend(): ImportBackend {
               ]
             : [],
         summary: null,
+        provenance: subtitles
+          ? { kind: "subtitles", engine: "youtube-subtitles", automatic: true, lang: "fr" }
+          : { kind: "asr", model: "qwen3-asr-0.6b" },
       };
       const done = transcript;
       listeners.forEach((h) => h.finished(done));
@@ -135,7 +147,10 @@ export function createMockImportBackend(): ImportBackend {
         eta_s: null,
         detail: null,
         segments: segments.length,
-        report: {
+        provenance: done.provenance ?? null,
+        report: subtitles
+          ? null
+          : {
           audio_s: DURATION,
           elapsed_s: 9.4,
           rtf: 9.4 / DURATION,
@@ -144,7 +159,7 @@ export function createMockImportBackend(): ImportBackend {
           failed: 0,
           engine: "qwen3-asr-0.6b",
           fallback: null,
-        },
+            },
       });
     }, TICK_MS);
   };
@@ -153,12 +168,16 @@ export function createMockImportBackend(): ImportBackend {
     demo: true,
     status: () => Promise.resolve(status),
     result: () => Promise.resolve(transcript),
-    start: (source, profile: LanguageProfile) => {
+    start: (source, profile: LanguageProfile, options: ImportOptions = DEFAULT_IMPORT_OPTIONS) => {
       if (status.phase === "running") return Promise.reject(new Error("Une transcription est déjà en cours."));
       jobCount += 1;
       const jobId = `demo-${jobCount}`;
       const url = source.kind === "url";
-      const steps: ImportStep[] = [
+      // The demo video has automatic captions.
+      const subtitles = url && options.use_subtitles;
+      const steps: ImportStep[] = subtitles
+        ? [...(toolsInstalled ? [] : (["tools"] as ImportStep[])), "subtitles"]
+        : [
         ...(toolsInstalled ? [] : (["tools"] as ImportStep[])),
         ...(url ? (["video"] as ImportStep[]) : []),
         "extract",
@@ -177,7 +196,7 @@ export function createMockImportBackend(): ImportBackend {
         fraction: 0,
         title: url ? null : title,
       });
-      run(jobId, steps, title, source);
+      run(jobId, steps, title, source, subtitles);
       return Promise.resolve(status);
     },
     cancel: () => {

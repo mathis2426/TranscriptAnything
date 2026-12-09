@@ -8,7 +8,9 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useReducer } from "react";
 import { type JobEvent, type LanguageProfile, type Transcript, isJobEvent } from "@/types/core";
 import {
+  DEFAULT_IMPORT_OPTIONS,
   FINISHED_EVENT,
+  type ImportOptions,
   type ImportModel,
   type ImportSource,
   type ImportState,
@@ -35,7 +37,7 @@ export interface ImportBackend {
   demo: boolean;
   status(): Promise<ImportStatus>;
   result(): Promise<Transcript | null>;
-  start(source: ImportSource, profile: LanguageProfile): Promise<ImportStatus>;
+  start(source: ImportSource, profile: LanguageProfile, options: ImportOptions): Promise<ImportStatus>;
   cancel(): Promise<ImportStatus>;
   models(profile: LanguageProfile): Promise<ImportModel[]>;
   pickFile(): Promise<string | null>;
@@ -59,7 +61,8 @@ export const tauriImportBackend: ImportBackend = {
     const t = await invoke<unknown>("import_result");
     return isTranscript(t) ? t : null;
   },
-  start: async (source, profile) => asStatus(await invoke<unknown>("import_start", { source, profile })),
+  start: async (source, profile, options) =>
+    asStatus(await invoke<unknown>("import_start", { source, profile, options })),
   cancel: async () => asStatus(await invoke<unknown>("import_cancel")),
   models: async (profile) => {
     const list = await invoke<unknown>("import_models", { profile });
@@ -116,7 +119,7 @@ function lazyMockBackend(): ImportBackend {
     demo: true,
     status: async () => (await get()).status(),
     result: async () => (await get()).result(),
-    start: async (s, p) => (await get()).start(s, p),
+    start: async (s, p, o) => (await get()).start(s, p, o),
     cancel: async () => (await get()).cancel(),
     models: async (p) => (await get()).models(p),
     pickFile: async () => (await get()).pickFile(),
@@ -139,7 +142,7 @@ export const importBackend: ImportBackend = isTauri() ? tauriImportBackend : laz
 export interface ImportJobApi {
   state: ImportState;
   demo: boolean;
-  start(source: ImportSource, profile: LanguageProfile): Promise<boolean>;
+  start(source: ImportSource, profile: LanguageProfile, options?: ImportOptions): Promise<boolean>;
   cancel(): Promise<void>;
   /** Back to the form after a finished, failed or cancelled job. */
   reset(): void;
@@ -182,9 +185,9 @@ export function useImportJob(
   }, [backend]);
 
   const start = useCallback(
-    async (source: ImportSource, profile: LanguageProfile) => {
+    async (source: ImportSource, profile: LanguageProfile, options: ImportOptions = DEFAULT_IMPORT_OPTIONS) => {
       try {
-        dispatch({ type: "status", status: await backend.start(source, profile) });
+        dispatch({ type: "status", status: await backend.start(source, profile, options) });
         return true;
       } catch (e) {
         onError(String(e));
