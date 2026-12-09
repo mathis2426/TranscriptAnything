@@ -24,6 +24,8 @@ pub enum EngineRuntime {
     SherpaOnnx,
     /// moshi on candle, feature `kyutai`.
     Candle,
+    /// whisper.cpp (ggml), feature `whisper`.
+    WhisperCpp,
 }
 
 impl EngineRuntime {
@@ -32,6 +34,7 @@ impl EngineRuntime {
         match self {
             EngineRuntime::SherpaOnnx => "sherpa",
             EngineRuntime::Candle => "kyutai",
+            EngineRuntime::WhisperCpp => "whisper",
         }
     }
 
@@ -40,6 +43,7 @@ impl EngineRuntime {
         match self {
             EngineRuntime::SherpaOnnx => cfg!(feature = "sherpa"),
             EngineRuntime::Candle => cfg!(feature = "kyutai"),
+            EngineRuntime::WhisperCpp => cfg!(feature = "whisper"),
         }
     }
 }
@@ -50,13 +54,19 @@ impl EngineRuntime {
 /// live dictation, doc 06 §4).
 pub const KYUTAI_CUDA: bool = cfg!(all(feature = "kyutai", ta_cuda));
 
+/// Whether this build runs Whisper (whisper.cpp) on NVIDIA GPUs: feature
+/// `whisper` and `--cfg ta_cuda`. Without it a GPU placement of Whisper is
+/// refused and the final pass stays on a CPU engine (doc 06 §2.7).
+pub const WHISPER_CUDA: bool = cfg!(all(feature = "whisper", ta_cuda));
+
 /// CUDA compute capability the GPU kernels of this build were compiled for
 /// (`CUDA_COMPUTE_CAP` at build time, e.g. `86` → `(8, 6)`), when the build
 /// has CUDA and the variable was set. candle compiles PTX for that single
 /// architecture: it runs on GPUs of this capability or newer only, and its
-/// bf16 kernels exist only when it is at least 8.0.
+/// bf16 kernels exist only when it is at least 8.0. The CI compiles the
+/// whisper.cpp kernels for the same architecture (`CMAKE_CUDA_ARCHITECTURES`).
 pub fn cuda_compute_cap() -> Option<(u32, u32)> {
-    if !KYUTAI_CUDA {
+    if !KYUTAI_CUDA && !WHISPER_CUDA {
         return None;
     }
     parse_compute_cap(option_env!("CUDA_COMPUTE_CAP")?)
@@ -88,6 +98,8 @@ pub enum EngineFamily {
     NemoTransducer,
     /// Qwen3-ASR (sherpa-onnx export: conv frontend + encoder + LLM decoder).
     Qwen3Asr,
+    /// OpenAI Whisper, ggml file of whisper.cpp.
+    Whisper,
 }
 
 /// One file (or folder) an engine needs, with accepted names in order of
@@ -137,7 +149,7 @@ const TRANSDUCER_FILES: &[FileSpec] = &[
 ///
 /// Not here (Dec 2026): `qwen3-asr-1.7b` (no sherpa-onnx export published;
 /// an export with the same layout as the 0.6B would work with the
-/// `Qwen3Asr` family), Canary, Whisper (whisper.cpp / transcribe.cpp, planned).
+/// `Qwen3Asr` family), Canary (benchmarked, doc 06 §2.7).
 pub const ENGINES: &[EngineSpec] = &[
     EngineSpec {
         id: "silero-vad-v6",
@@ -201,6 +213,25 @@ pub const ENGINES: &[EngineSpec] = &[
         vad: false,
         files: QWEN3_FILES,
         download_hint: "sherpa-onnx release asr-models: sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2",
+    },
+    EngineSpec {
+        id: "whisper-large-v3-turbo",
+        runtime: EngineRuntime::WhisperCpp,
+        family: EngineFamily::Whisper,
+        batch: true,
+        streaming: false,
+        vad: false,
+        // Quantised q5_0 first (what the catalog downloads: ~0.55 GB, about
+        // 0.9 GB of VRAM with the CUDA buffers), then q8_0 and f16.
+        files: &[file(
+            "model",
+            &[
+                "ggml-large-v3-turbo-q5_0.bin",
+                "ggml-large-v3-turbo-q8_0.bin",
+                "ggml-large-v3-turbo.bin",
+            ],
+        )],
+        download_hint: "https://huggingface.co/ggerganov/whisper.cpp (ggml-large-v3-turbo-q5_0.bin)",
     },
 ];
 
@@ -438,6 +469,10 @@ fn build_batch(
         )),
         #[cfg(feature = "kyutai")]
         EngineFamily::Kyutai => Ok(Box::new(crate::kyutai::KyutaiBatch::new(spec, files, req)?)),
+        #[cfg(feature = "whisper")]
+        EngineFamily::Whisper => Ok(Box::new(crate::whisper::WhisperBatch::new(
+            spec, files, req,
+        )?)),
         _ => Err(not_compiled(spec)),
     }
 }
@@ -520,6 +555,7 @@ mod tests {
             let expected = match e.runtime {
                 EngineRuntime::SherpaOnnx => "sherpa_onnx",
                 EngineRuntime::Candle => "candle",
+                EngineRuntime::WhisperCpp => "whisper_cpp",
             };
             assert_eq!(runtime, expected, "runtime of {} in the catalog", e.id);
             // Plain files downloaded one by one (Hugging Face repos, e.g.
@@ -556,7 +592,7 @@ mod tests {
     fn unknown_engine_and_wrong_mode() {
         let reg = EngineRegistry;
         let err = reg
-            .create_batch(&EngineRequest::new("whisper-large-v3-turbo", "/nowhere"))
+            .create_batch(&EngineRequest::new("whisper-large-v3", "/nowhere"))
             .err()
             .unwrap();
         assert!(
@@ -610,6 +646,41 @@ mod tests {
                 "{err}"
             );
         }
+        let err = reg
+            .create_batch(&EngineRequest::new("whisper-large-v3-turbo", &dir))
+            .err()
+            .unwrap();
+        if cfg!(feature = "whisper") {
+            assert!(
+                matches!(err, Error::ModelUnavailable(ref m) if m.contains("ggml-large-v3-turbo-q5_0.bin")),
+                "{err}"
+            );
+        } else {
+            assert!(
+                matches!(err, Error::Unsupported(ref m) if m.contains("`whisper`")),
+                "{err}"
+            );
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn whisper_prefers_the_quantised_model() {
+        let dir = tmp_dir("whisper");
+        let spec = spec("whisper-large-v3-turbo").unwrap();
+        assert!(spec.batch && !spec.streaming);
+        fs::write(dir.join("ggml-large-v3-turbo.bin"), b"x").unwrap();
+        let files = resolve_files(spec, &dir).unwrap();
+        assert_eq!(
+            files.get("model").unwrap(),
+            dir.join("ggml-large-v3-turbo.bin")
+        );
+        fs::write(dir.join("ggml-large-v3-turbo-q5_0.bin"), b"x").unwrap();
+        let files = resolve_files(spec, &dir).unwrap();
+        assert_eq!(
+            files.get("model").unwrap(),
+            dir.join("ggml-large-v3-turbo-q5_0.bin")
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -661,7 +732,7 @@ mod tests {
         assert_eq!(parse_compute_cap("8.9"), Some((8, 9)));
         assert_eq!(parse_compute_cap("8"), None);
         assert_eq!(parse_compute_cap("sm_86"), None);
-        if !KYUTAI_CUDA {
+        if !KYUTAI_CUDA && !WHISPER_CUDA {
             assert_eq!(cuda_compute_cap(), None);
         }
     }

@@ -1,6 +1,6 @@
 [package]
 name = "ta-asr"
-description = "Speech-to-text engines (Kyutai, Nemotron, Qwen3-ASR, Parakeet) and Silero VAD"
+description = "Speech-to-text engines (Kyutai, Nemotron, Qwen3-ASR, Parakeet, Whisper) and Silero VAD"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -24,6 +24,10 @@ sherpa = ["dep:sherpa-onnx", "dep:sherpa-onnx-sys"]
 # CUDA with `--cfg ta_cuda`). Metal (macOS, later) would follow the same cfg
 # pattern: a `metal` feature would break `--all-features` on Linux/Windows.
 kyutai = ["dep:moshi", "dep:candle", "dep:candle-nn", "dep:candle-transformers"]
+# whisper.cpp (MIT) through `whisper-rs` (Unlicense): Whisper large-v3-turbo
+# for the final pass. Built from source with CMake (C/C++ compiler needed);
+# CPU here, CUDA kernels with `--cfg ta_cuda` (GPU installer).
+whisper = ["dep:whisper-rs"]
 
 [dependencies]
 serde.workspace = true
@@ -43,6 +47,11 @@ candle = { package = "candle-core", version = "0.9.1", optional = true }
 candle-nn = { version = "0.9.1", optional = true }
 candle-transformers = { version = "0.9.1", optional = true }
 
+# whisper.cpp bindings (Unlicense; whisper.cpp itself is MIT, vendored and
+# compiled by `whisper-rs-sys`). Pinned: the vendored whisper.cpp version
+# follows the crate version.
+whisper-rs = { version = "=0.16.0", optional = true, features = ["raw-api"] }
+
 # CUDA build of Kyutai: `RUSTFLAGS="--cfg ta_cuda" cargo build --features kyutai`.
 # Needs the CUDA toolkit (nvcc + cuBLAS/cuRAND/NVRTC import libraries) and
 # `CUDA_COMPUTE_CAP` when no GPU is present on the build machine.
@@ -50,6 +59,9 @@ candle-transformers = { version = "0.9.1", optional = true }
 moshi = { version = "0.6.4", optional = true, features = ["cuda"] }
 candle = { package = "candle-core", version = "0.9.1", optional = true, features = ["cuda"] }
 candle-nn = { version = "0.9.1", optional = true, features = ["cuda"] }
+# CUDA build of Whisper (ggml CUDA kernels): `--features whisper` with the
+# same cfg; `CMAKE_CUDA_ARCHITECTURES` picks the GPU generation (86 in CI).
+whisper-rs = { version = "=0.16.0", optional = true, features = ["cuda", "raw-api"] }
 
 [dev-dependencies]
 # WAV reading in the `asr_lab` example (Apache-2.0, already used by ta-audio).
