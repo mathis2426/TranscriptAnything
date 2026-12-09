@@ -137,13 +137,13 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
         .map(|d| d.injection_sink());
     let output = Arc::new(TauriOutput(app.clone()));
     let gpu = Arc::new(LiveGpu::system());
-    if gpu.build().cuda {
+    if gpu.build().cuda || gpu.build().whisper_cuda {
         // GPU build: detect the card now (DXGI + NVML, a fraction of a
         // second) rather than in the first command that needs it.
         let gpu = Arc::clone(&gpu);
         let _ = std::thread::Builder::new()
             .name("ta-gpu-probe".into())
-            .spawn(move || gpu.status());
+            .spawn(move || gpu.verdicts());
     }
     let manager = LiveManager::new(LiveDeps {
         loader: Arc::new(DiskLoader::new(
@@ -252,7 +252,7 @@ pub async fn live_models(
     let gpu = Arc::clone(&state.gpu);
     tauri::async_runtime::spawn_blocking(move || {
         let chosen = crate::engines::read_chosen(config_dir.as_deref());
-        crate::engines::presence(root.as_deref(), &profile, chosen.as_ref(), &gpu.status())
+        crate::engines::presence(root.as_deref(), &profile, chosen.as_ref(), &gpu.verdicts())
     })
     .await
     .map_err(|e| e.to_string())?

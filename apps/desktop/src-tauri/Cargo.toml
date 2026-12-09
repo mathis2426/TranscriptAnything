@@ -26,6 +26,11 @@ asr-sherpa = ["ta-asr/sherpa"]
 # installer of the CI, see `.github/workflows/ci.yml`). Without CUDA the app
 # keeps Nemotron (CPU) and says why (`src/gpu.rs`).
 asr-kyutai = ["ta-asr/kyutai"]
+# Whisper large-v3-turbo (whisper.cpp, MIT, through whisper-rs, Unlicense)
+# for the final pass of the dictation. Not default: the live dictation only
+# uses it on an NVIDIA GPU (`--cfg ta_cuda` + CUDA toolkit, GPU installer);
+# elsewhere the final pass stays Qwen3-ASR 0.6B / Parakeet (CPU).
+asr-whisper = ["ta-asr/whisper"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
