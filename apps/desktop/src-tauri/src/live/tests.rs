@@ -457,7 +457,11 @@ fn start_while_loading_waits_and_stop_cancels_it() {
 fn a_new_chosen_configuration_reloads_the_engines() {
     let sc = Scenario::new().say(0.4, "bonjour");
     let loader = Arc::new(SimLoader::new(sc));
-    let first = crate::engines::pick_models(&LanguageProfile::French).unwrap();
+    let first = crate::engines::pick_models(
+        &LanguageProfile::French,
+        &crate::gpu::GpuLive::Unusable(crate::gpu::NO_GPU_BUILD.into()),
+    )
+    .unwrap();
     *loader.plan.lock().unwrap() = Some(first.clone());
     let out = Arc::new(Recorder::default());
     let manager = LiveManager::new(LiveDeps {
@@ -657,10 +661,11 @@ mod real_models {
         let sources = Arc::new(Sources::default());
         sources.0.lock().unwrap().push_back(chunks);
         let manager = LiveManager::new(LiveDeps {
-            loader: Arc::new(DiskLoader {
-                root: Some(root),
-                config_dir: None,
-            }),
+            loader: Arc::new(DiskLoader::new(
+                Some(root),
+                None,
+                Arc::new(crate::gpu::LiveGpu::system()),
+            )),
             sources,
             output: out.clone(),
             status: out.clone(),
@@ -732,7 +737,7 @@ mod real_models {
     }
 
     #[test]
-    #[ignore = "needs TA_MODELS_DIR with silero-vad-v6, nemotron-3.5-asr-streaming-0.6b, qwen3-asr-0.6b"]
+    #[ignore = "needs TA_MODELS_DIR with silero-vad-v6, nemotron-3.5-asr-streaming-0.6b (kyutai-stt-1b-en_fr instead in the GPU build on an NVIDIA GPU), qwen3-asr-0.6b"]
     fn wav_through_real_engines_mixed() {
         check(LanguageProfile::FrEnMixed);
     }

@@ -173,6 +173,17 @@ describe("guards", () => {
     };
     expect(isModelPresence({ ...substitute, replaces: "Qwen3-ASR 1.7B" })).toBe(true);
     expect(isModelPresence({ ...substitute, replaces: 17 })).toBe(false);
+    expect(
+      isModelPresence({
+        ...substitute,
+        role: "live_pass1",
+        replaces: "Kyutai STT 1B (en_fr)",
+        reason: "version sans carte graphique",
+      }),
+    ).toBe(true);
+    expect(isModelPresence({ ...substitute, gpu: "NVIDIA GeForce RTX 3060 · bf16" })).toBe(true);
+    expect(isModelPresence({ ...substitute, reason: 1 })).toBe(false);
+    expect(isModelPresence({ ...substitute, gpu: false })).toBe(false);
     expect(jobSeq("live-12")).toBe(12);
     expect(jobSeq(null)).toBe(-1);
     expect(sessionActive(status({ state: "idle" }, { start_pending: true }))).toBe(true);

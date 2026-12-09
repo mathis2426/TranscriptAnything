@@ -7,6 +7,11 @@
 //! profile, else from the catalog defaults ([`pick_models`]). They live in
 //! [`crate::models::models_dir`]`/<catalog id>/`. Nothing is ever
 //! downloaded here: a missing model is a clear error that names it.
+//!
+//! Every model runs on the CPU (sherpa-onnx), except Kyutai stt-1b-en_fr for
+//! live pass 1 of the mixed profile in the GPU build of the app, on an NVIDIA
+//! GPU that passes [`crate::gpu`]'s checks. Otherwise Nemotron (CPU) stands in
+//! for it and [`ModelPick::reason`] says why.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -14,11 +19,14 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use serde::Serialize;
 use ta_asr::registry::{self, EngineOptions, EngineRegistry, EngineRequest};
 use ta_core::asr::{AsrEngine, EngineInfo, Hypothesis, StreamingAsr};
+use ta_core::audio::ENGINE_SAMPLE_RATE;
 use ta_core::lang::LanguageProfile;
+use ta_core::placement::{LaunchPlacement, Placement};
 use ta_core::vad::{Vad, VadConfig};
 use ta_models::{Catalog, ModelEntry, Role, Runtime};
 use ta_pipeline::{Cleaner, LiveEngines};
 
+use crate::gpu::{self, GpuLive, LiveGpu};
 use crate::lab::{ChosenConfiguration, MODEL_CONFIG_FILE};
 
 /// Role of a model in the live pipeline.
@@ -61,11 +69,17 @@ impl ModelRole {
 
     /// Whether the live dictation of this build can load `entry` for this
     /// role under `profile`: a sherpa-onnx model (the CPU runtime compiled
-    /// into the app; Kyutai needs the `kyutai` feature and a GPU to be
-    /// real-time, doc 06; transcribe.cpp is not integrated yet) that
-    /// `ta-asr` can build for the role.
-    fn can_load(self, entry: &ModelEntry, profile: &LanguageProfile) -> bool {
-        entry.runtime == Some(Runtime::SherpaOnnx)
+    /// into the app), or a candle model (Kyutai) for live pass 1 when `gpu`
+    /// is usable (Kyutai is only real-time on a GPU, doc 06; the final pass
+    /// stays on the CPU), that `ta-asr` can build for the role.
+    /// transcribe.cpp is not integrated yet.
+    fn can_load(self, entry: &ModelEntry, profile: &LanguageProfile, gpu: &GpuLive) -> bool {
+        let runtime = match entry.runtime {
+            Some(Runtime::SherpaOnnx) => true,
+            Some(Runtime::Candle) => self == ModelRole::LivePass1 && gpu.is_usable(),
+            _ => false,
+        };
+        runtime
             && entry.roles.contains(&self.catalog_role())
             && entry.serves_profile(profile)
             && registry::spec(&entry.id).is_some_and(|s| self.fits(s))
@@ -85,6 +99,33 @@ pub struct ModelPick {
     /// Qwen3-ASR 1.7B); `None` when the chosen model is used as is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replaces: Option<String>,
+    /// Why [`ModelPick::replaces`] could not be used, in French, when this
+    /// build knows a specific reason (no GPU build, unusable GPU…).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// GPU the model runs on and its weight type (« NVIDIA GeForce RTX 3060
+    /// · bf16 »); `None`: the processor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gpu: Option<String>,
+}
+
+impl ModelPick {
+    fn of(role: ModelRole, entry: &ModelEntry, gpu: &GpuLive) -> Self {
+        let on_gpu = match gpu {
+            GpuLive::Usable { gpu, dtype } if entry.runtime == Some(Runtime::Candle) => {
+                Some(format!("{gpu} · {dtype}"))
+            }
+            _ => None,
+        };
+        ModelPick {
+            role,
+            model_id: entry.id.clone(),
+            name: entry.name.clone(),
+            replaces: None,
+            reason: None,
+            gpu: on_gpu,
+        }
+    }
 }
 
 /// The three models of a live session.
@@ -132,24 +173,20 @@ fn live_check(profile: &LanguageProfile) -> Result<(), String> {
 /// list the role and the profile and that this build can load
 /// ([`ModelRole::can_load`]); `default` entries win over `candidate` ones.
 /// With the current catalog: Silero VAD + Nemotron 3.5 Streaming for every
-/// live profile, then Parakeet TDT v3 for French and English, and
-/// Qwen3-ASR 0.6B for the mixed profile (Parakeet translates mixed
-/// French/English into English, doc 06 §1.1, so the catalog does not list
-/// it for `fr_en_mixed`; Kyutai and Qwen3-ASR 1.7B are not sherpa-onnx).
-pub fn pick_models(profile: &LanguageProfile) -> Result<LiveModels, String> {
+/// live profile (Kyutai for the mixed profile when `gpu` is usable), then
+/// Parakeet TDT v3 for French and English, and Qwen3-ASR 0.6B for the mixed
+/// profile (Parakeet translates mixed French/English into English, doc 06
+/// §1.1, so the catalog does not list it for `fr_en_mixed`; Qwen3-ASR 1.7B
+/// is not sherpa-onnx).
+pub fn pick_models(profile: &LanguageProfile, gpu: &GpuLive) -> Result<LiveModels, String> {
     live_check(profile)?;
     let catalog = catalog()?;
     let pick = |role: ModelRole| -> Result<ModelPick, String> {
         catalog
             .for_profile(profile, role.catalog_role())
             .into_iter()
-            .find(|m| role.can_load(m, profile))
-            .map(|m| ModelPick {
-                role,
-                model_id: m.id.clone(),
-                name: m.name.clone(),
-                replaces: None,
-            })
+            .find(|m| role.can_load(m, profile, gpu))
+            .map(|m| ModelPick::of(role, m, gpu))
             .ok_or_else(|| {
                 format!(
                     "Aucun modèle du catalogue ne peut tenir le rôle « {:?} » pour le profil « {} ».",
@@ -172,13 +209,15 @@ pub fn pick_models(profile: &LanguageProfile) -> Result<LiveModels, String> {
 /// are calibrated per profile). Its `live_stt` and `final_stt` models are
 /// used when this build can load them; otherwise the catalog default of the
 /// role is used and [`ModelPick::replaces`] names the chosen model, so the
-/// UI can say so. The VAD is always the catalog default. The `cleaning`
-/// model is not used yet: the live cleaner runs its rules only.
+/// UI can say so (with [`ModelPick::reason`] when the GPU is the cause).
+/// The VAD is always the catalog default. The `cleaning` model is not used
+/// yet: the live cleaner runs its rules only.
 pub fn plan_models(
     profile: &LanguageProfile,
     chosen: Option<&ChosenConfiguration>,
+    gpu: &GpuLive,
 ) -> Result<LiveModels, String> {
-    let defaults = pick_models(profile)?;
+    let defaults = pick_models(profile, gpu)?;
     let Some(chosen) = chosen.filter(|c| &c.profile == profile) else {
         return Ok(defaults);
     };
@@ -192,19 +231,26 @@ pub fn plan_models(
             return default;
         };
         match catalog.get(&wanted.model_id) {
-            Some(entry) if default.role.can_load(entry, profile) => ModelPick {
-                role: default.role,
-                model_id: entry.id.clone(),
-                name: entry.name.clone(),
-                replaces: None,
-            },
+            Some(entry) if default.role.can_load(entry, profile, gpu) => {
+                ModelPick::of(default.role, entry, gpu)
+            }
             entry => {
+                let reason = match (entry, gpu) {
+                    (Some(e), GpuLive::Unusable(reason))
+                        if e.runtime == Some(Runtime::Candle)
+                            && default.role == ModelRole::LivePass1 =>
+                    {
+                        Some(reason.clone())
+                    }
+                    _ => None,
+                };
                 let name = entry
                     .map(|e| e.name.clone())
                     .or_else(|| (!wanted.model_name.is_empty()).then(|| wanted.model_name.clone()))
                     .unwrap_or_else(|| wanted.model_id.clone());
                 ModelPick {
                     replaces: Some(name),
+                    reason,
                     ..default
                 }
             }
@@ -307,8 +353,9 @@ pub fn presence(
     root: Option<&Path>,
     profile: &LanguageProfile,
     chosen: Option<&ChosenConfiguration>,
+    gpu: &GpuLive,
 ) -> Result<Vec<ModelPresence>, String> {
-    let models = plan_models(profile, chosen)?;
+    let models = plan_models(profile, chosen, gpu)?;
     Ok(models
         .all()
         .into_iter()
@@ -445,38 +492,69 @@ pub fn french_engine_error(name: &str, e: &ta_core::Error) -> String {
     }
 }
 
-/// Loads the real engines (sherpa-onnx, CPU) from the models folder.
+/// Loads the real engines from the models folder: sherpa-onnx on the CPU,
+/// and Kyutai on the GPU when [`LiveGpu`] allows it.
 pub struct DiskLoader {
     /// Models directory ([`crate::models::models_dir`]).
     pub root: Option<PathBuf>,
     /// Application config directory, holding `model-config.json`.
     pub config_dir: Option<PathBuf>,
+    /// GPU state, shared with the `live_models` command.
+    pub gpu: Arc<LiveGpu>,
+}
+
+/// Why a load failed.
+enum LoadFailure {
+    /// Kyutai could not run on the GPU (French reason): retry on the CPU.
+    Gpu(String),
+    /// Anything else (French message).
+    Other(String),
+}
+
+impl From<String> for LoadFailure {
+    fn from(message: String) -> Self {
+        LoadFailure::Other(message)
+    }
+}
+
+/// Runs a GPU engine once on silence: CUDA kernels are compiled for the GPU
+/// (PTX JIT, slow the first time) and GPU errors (memory, driver) surface
+/// during the load rather than in the first dictation.
+fn warm_up(engine: &mut dyn StreamingAsr) -> ta_core::Result<()> {
+    engine.push_audio(&vec![0.0; ENGINE_SAMPLE_RATE as usize])?;
+    engine.finish_utterance()?;
+    engine.reset();
+    Ok(())
 }
 
 impl DiskLoader {
+    pub fn new(root: Option<PathBuf>, config_dir: Option<PathBuf>, gpu: Arc<LiveGpu>) -> Self {
+        Self {
+            root,
+            config_dir,
+            gpu,
+        }
+    }
+
     fn chosen(&self) -> Option<ChosenConfiguration> {
         read_chosen(self.config_dir.as_deref())
     }
-}
 
-impl EngineLoader for DiskLoader {
-    fn plan(&self, profile: &LanguageProfile) -> Option<LiveModels> {
-        plan_models(profile, self.chosen().as_ref()).ok()
-    }
-
-    fn load(
+    fn load_with(
         &self,
         profile: &LanguageProfile,
+        gpu: &GpuLive,
         progress: &dyn Fn(LoadProgress),
-    ) -> Result<LoadedEngines, String> {
-        let models = plan_models(profile, self.chosen().as_ref())?;
+    ) -> Result<LoadedEngines, LoadFailure> {
+        let models = plan_models(profile, self.chosen().as_ref(), gpu)?;
         let root = self.root.as_deref().ok_or_else(no_root_message)?;
         // Every missing model is reported at once.
         let located: Vec<Result<PathBuf, String>> =
             models.all().iter().map(|p| locate(root, p)).collect();
         let problems: Vec<&String> = located.iter().filter_map(|r| r.as_ref().err()).collect();
         if !problems.is_empty() {
-            return Err(problems.into_iter().cloned().collect::<Vec<_>>().join("\n"));
+            let message = problems.into_iter().cloned().collect::<Vec<_>>().join("\n");
+            return Err(message.into());
         }
         let dirs: Vec<PathBuf> = located.into_iter().flatten().collect();
         let request = |pick: &ModelPick, dir: &Path| EngineRequest {
@@ -498,14 +576,35 @@ impl EngineLoader for DiskLoader {
         let vad: VadFactory =
             Arc::new(move |config| EngineRegistry.create_vad(&vad_request, config));
 
+        let on_gpu = models.streaming.gpu.is_some();
         progress(LoadProgress {
             step: 2,
             total,
-            name: models.streaming.name.clone(),
+            name: if on_gpu {
+                format!("{} (carte graphique)", models.streaming.name)
+            } else {
+                models.streaming.name.clone()
+            },
         });
-        let streaming = reg
-            .create_streaming(&request(&models.streaming, &dirs[1]))
-            .map_err(|e| french_engine_error(&models.streaming.name, &e))?;
+        let mut streaming_request = request(&models.streaming, &dirs[1]);
+        let streaming = match gpu {
+            GpuLive::Usable { dtype, .. } if on_gpu => {
+                streaming_request.placement = LaunchPlacement {
+                    placement: Placement::Gpu,
+                    ..LaunchPlacement::default()
+                };
+                streaming_request.options.dtype = Some((*dtype).to_owned());
+                let gpu_failure = |e: ta_core::Error| LoadFailure::Gpu(gpu::failure_reason(&e));
+                let mut engine = reg
+                    .create_streaming(&streaming_request)
+                    .map_err(gpu_failure)?;
+                warm_up(engine.as_mut()).map_err(gpu_failure)?;
+                engine
+            }
+            _ => reg
+                .create_streaming(&streaming_request)
+                .map_err(|e| french_engine_error(&models.streaming.name, &e))?,
+        };
 
         progress(LoadProgress {
             step: 3,
@@ -520,9 +619,52 @@ impl EngineLoader for DiskLoader {
     }
 }
 
+impl EngineLoader for DiskLoader {
+    fn plan(&self, profile: &LanguageProfile) -> Option<LiveModels> {
+        plan_models(profile, self.chosen().as_ref(), &self.gpu.status()).ok()
+    }
+
+    fn load(
+        &self,
+        profile: &LanguageProfile,
+        progress: &dyn Fn(LoadProgress),
+    ) -> Result<LoadedEngines, String> {
+        match self.load_with(profile, &self.gpu.status(), progress) {
+            Ok(engines) => Ok(engines),
+            Err(LoadFailure::Other(message)) => Err(message),
+            // Kyutai failed on the GPU: remembered (the plan now names the
+            // CPU stand-in, with the reason) and the CPU models are loaded.
+            Err(LoadFailure::Gpu(reason)) => {
+                eprintln!("live: Kyutai on the GPU failed, CPU fallback: {reason}");
+                self.gpu.record_failure(reason);
+                match self.load_with(profile, &self.gpu.status(), progress) {
+                    Ok(engines) => Ok(engines),
+                    Err(LoadFailure::Other(m) | LoadFailure::Gpu(m)) => Err(m),
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gpu::tests::{GPU_BUILD, fake, rtx};
+
+    /// Builds without CUDA.
+    fn cpu() -> GpuLive {
+        GpuLive::Unusable(gpu::NO_GPU_BUILD.into())
+    }
+
+    fn cpu_gpu() -> LiveGpu {
+        fake(
+            gpu::BuildGpu {
+                cuda: false,
+                compute_cap: None,
+            },
+            None,
+        )
+    }
 
     fn ids(m: &LiveModels) -> [&str; 3] {
         [&m.vad.model_id, &m.streaming.model_id, &m.batch.model_id]
@@ -530,7 +672,7 @@ mod tests {
 
     #[test]
     fn models_per_profile() {
-        let mixed = pick_models(&LanguageProfile::FrEnMixed).unwrap();
+        let mixed = pick_models(&LanguageProfile::FrEnMixed, &cpu()).unwrap();
         assert_eq!(
             ids(&mixed),
             [
@@ -540,7 +682,7 @@ mod tests {
             ]
         );
         for p in [LanguageProfile::French, LanguageProfile::English] {
-            let m = pick_models(&p).unwrap();
+            let m = pick_models(&p, &cpu()).unwrap();
             assert_eq!(
                 ids(&m),
                 [
@@ -550,7 +692,7 @@ mod tests {
                 ]
             );
         }
-        let err = pick_models(&LanguageProfile::Other { lang: None }).unwrap_err();
+        let err = pick_models(&LanguageProfile::Other { lang: None }, &cpu()).unwrap_err();
         assert!(err.contains("pas de dictée en direct"), "{err}");
     }
 
@@ -564,7 +706,7 @@ mod tests {
     #[test]
     fn locate_accepts_a_nested_archive_folder() {
         let root = tmp("nested");
-        let pick = pick_models(&LanguageProfile::French).unwrap().batch;
+        let pick = pick_models(&LanguageProfile::French, &cpu()).unwrap().batch;
         let err = locate(&root, &pick).unwrap_err();
         assert!(
             err.contains("Parakeet") && err.contains("« Modèles »"),
@@ -614,16 +756,16 @@ mod tests {
         let mixed = LanguageProfile::FrEnMixed;
         // No file, or a file for another profile: catalog defaults.
         assert_eq!(
-            plan_models(&mixed, None).unwrap(),
-            pick_models(&mixed).unwrap()
+            plan_models(&mixed, None, &cpu()).unwrap(),
+            pick_models(&mixed, &cpu()).unwrap()
         );
         let french = chosen(
             LanguageProfile::French,
             &[("final_stt", "parakeet-tdt-0.6b-v3")],
         );
         assert_eq!(
-            plan_models(&mixed, Some(&french)).unwrap(),
-            pick_models(&mixed).unwrap()
+            plan_models(&mixed, Some(&french), &cpu()).unwrap(),
+            pick_models(&mixed, &cpu()).unwrap()
         );
 
         // Models this build cannot load (Kyutai: candle; Qwen3-ASR 1.7B:
@@ -636,7 +778,7 @@ mod tests {
                 ("final_stt", "qwen3-asr-1.7b"),
             ],
         );
-        let m = plan_models(&mixed, Some(&quality)).unwrap();
+        let m = plan_models(&mixed, Some(&quality), &cpu()).unwrap();
         assert_eq!(
             ids(&m),
             [
@@ -657,7 +799,7 @@ mod tests {
                 ("final_stt", "qwen3-asr-0.6b"),
             ],
         );
-        let m = plan_models(&mixed, Some(&light)).unwrap();
+        let m = plan_models(&mixed, Some(&light), &cpu()).unwrap();
         assert!(m.all().iter().all(|p| p.replaces.is_none()));
         assert_eq!(m.batch.model_id, "qwen3-asr-0.6b");
     }
@@ -665,7 +807,7 @@ mod tests {
     #[test]
     fn locate_finds_files_kept_at_their_upstream_path() {
         let root = tmp("silero");
-        let pick = pick_models(&LanguageProfile::French).unwrap().vad;
+        let pick = pick_models(&LanguageProfile::French, &cpu()).unwrap().vad;
         let data = root.join(&pick.model_id).join("src/silero_vad/data");
         std::fs::create_dir_all(&data).unwrap();
         std::fs::write(data.join("silero_vad.onnx"), b"x").unwrap();
@@ -676,10 +818,7 @@ mod tests {
     #[test]
     fn disk_loader_names_every_missing_model() {
         let root = tmp("missing");
-        let loader = DiskLoader {
-            root: Some(root.clone()),
-            config_dir: None,
-        };
+        let loader = DiskLoader::new(Some(root.clone()), None, Arc::new(cpu_gpu()));
         let err = loader
             .load(&LanguageProfile::FrEnMixed, &|_| {})
             .err()
@@ -687,8 +826,162 @@ mod tests {
         assert_eq!(err.lines().count(), 3, "{err}");
         assert!(err.contains("Qwen3-ASR 0.6B"), "{err}");
         assert!(err.contains("Téléchargez-le depuis l'écran « Modèles »"));
-        let presence = presence(Some(&root), &LanguageProfile::French, None).unwrap();
+        let presence = presence(Some(&root), &LanguageProfile::French, None, &cpu()).unwrap();
         assert!(presence.iter().all(|p| !p.present && p.problem.is_some()));
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    fn usable() -> GpuLive {
+        gpu::verdict(&GPU_BUILD, Some(&rtx((8, 6), 6144)))
+    }
+
+    fn quality_mixed() -> ChosenConfiguration {
+        chosen(
+            LanguageProfile::FrEnMixed,
+            &[
+                ("live_stt", "kyutai-stt-1b-en_fr"),
+                ("cleaning", "qwen3.5-2b-q4_k_m"),
+                ("final_stt", "qwen3-asr-0.6b"),
+            ],
+        )
+    }
+
+    #[test]
+    fn gpu_build_runs_kyutai_live_and_keeps_the_cpu_final_pass() {
+        let gpu = usable();
+        let mixed = LanguageProfile::FrEnMixed;
+        let m = pick_models(&mixed, &gpu).unwrap();
+        assert_eq!(
+            ids(&m),
+            ["silero-vad-v6", "kyutai-stt-1b-en_fr", "qwen3-asr-0.6b"]
+        );
+        assert_eq!(
+            m.streaming.gpu.as_deref(),
+            Some("NVIDIA GeForce RTX test · bf16")
+        );
+        assert!(m.batch.gpu.is_none() && m.vad.gpu.is_none());
+
+        // The chosen configuration: Kyutai as is, nothing replaced.
+        let m = plan_models(&mixed, Some(&quality_mixed()), &gpu).unwrap();
+        assert_eq!(
+            ids(&m),
+            ["silero-vad-v6", "kyutai-stt-1b-en_fr", "qwen3-asr-0.6b"]
+        );
+        assert!(m.all().iter().all(|p| p.replaces.is_none()));
+        // Kyutai is never the final pass of the live dictation, even when
+        // chosen for it: it stays on the CPU (Qwen3-ASR 0.6B).
+        let kyutai_final = chosen(
+            mixed.clone(),
+            &[
+                ("live_stt", "kyutai-stt-1b-en_fr"),
+                ("final_stt", "kyutai-stt-1b-en_fr"),
+            ],
+        );
+        let m = plan_models(&mixed, Some(&kyutai_final), &gpu).unwrap();
+        assert_eq!(m.batch.model_id, "qwen3-asr-0.6b");
+        assert!(m.batch.reason.is_none());
+
+        // A configuration with Nemotron live is honoured.
+        let light = chosen(
+            mixed.clone(),
+            &[("live_stt", "nemotron-3.5-asr-streaming-0.6b")],
+        );
+        let m = plan_models(&mixed, Some(&light), &gpu).unwrap();
+        assert_eq!(m.streaming.model_id, "nemotron-3.5-asr-streaming-0.6b");
+        assert!(m.streaming.gpu.is_none());
+
+        // Monolingual profiles do not change.
+        let m = pick_models(&LanguageProfile::French, &gpu).unwrap();
+        assert_eq!(
+            ids(&m),
+            [
+                "silero-vad-v6",
+                "nemotron-3.5-asr-streaming-0.6b",
+                "parakeet-tdt-0.6b-v3"
+            ]
+        );
+    }
+
+    #[test]
+    fn unusable_gpu_falls_back_to_nemotron_and_says_why() {
+        let mixed = LanguageProfile::FrEnMixed;
+        for (gpu, start) in [
+            (cpu(), "version sans carte graphique"),
+            (
+                gpu::verdict(&GPU_BUILD, Some(&rtx((7, 5), 6144))),
+                "carte graphique non utilisable : ",
+            ),
+        ] {
+            let m = plan_models(&mixed, Some(&quality_mixed()), &gpu).unwrap();
+            assert_eq!(m.streaming.model_id, "nemotron-3.5-asr-streaming-0.6b");
+            assert!(m.streaming.replaces.as_deref().unwrap().contains("Kyutai"));
+            let reason = m.streaming.reason.as_deref().unwrap();
+            assert!(reason.starts_with(start), "{reason}");
+            assert!(m.streaming.gpu.is_none());
+        }
+        // Not a GPU matter (transcribe.cpp): no specific reason.
+        let big = chosen(mixed.clone(), &[("final_stt", "qwen3-asr-1.7b")]);
+        let m = plan_models(&mixed, Some(&big), &usable()).unwrap();
+        assert!(m.batch.replaces.is_some() && m.batch.reason.is_none());
+    }
+
+    #[test]
+    fn required_models_follow_the_gpu() {
+        let root = tmp("gpu-presence");
+        let mixed = LanguageProfile::FrEnMixed;
+        let config = quality_mixed();
+        let listed = |gpu: &GpuLive| -> Vec<String> {
+            presence(Some(&root), &mixed, Some(&config), gpu)
+                .unwrap()
+                .into_iter()
+                .map(|p| p.pick.model_id)
+                .collect()
+        };
+        // GPU build: Kyutai is required (to download), Nemotron is not.
+        let with_gpu = listed(&usable());
+        assert!(with_gpu.contains(&"kyutai-stt-1b-en_fr".to_owned()));
+        assert!(!with_gpu.contains(&"nemotron-3.5-asr-streaming-0.6b".to_owned()));
+        // Fallback: Nemotron instead.
+        let without = listed(&cpu());
+        assert!(!without.contains(&"kyutai-stt-1b-en_fr".to_owned()));
+        assert!(without.contains(&"nemotron-3.5-asr-streaming-0.6b".to_owned()));
+
+        // The loader lists a missing Kyutai like any other model.
+        let gpu = Arc::new(fake(GPU_BUILD, Some(rtx((8, 6), 6144))));
+        let loader = DiskLoader::new(Some(root.clone()), None, Arc::clone(&gpu));
+        let err = loader.load(&mixed, &|_| {}).err().unwrap();
+        assert!(err.contains("Kyutai"), "{err}");
+        assert!(
+            gpu.status().is_usable(),
+            "a missing file is not a GPU failure"
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_gpu_failure_switches_the_plan_to_the_cpu() {
+        let config_dir = tmp("gpu-failure");
+        crate::lab::write_json(&config_dir.join(MODEL_CONFIG_FILE), &quality_mixed()).unwrap();
+        let gpu = Arc::new(fake(GPU_BUILD, Some(rtx((8, 6), 6144))));
+        let loader = DiskLoader::new(None, Some(config_dir.clone()), Arc::clone(&gpu));
+        let mixed = LanguageProfile::FrEnMixed;
+        let before = loader.plan(&mixed).unwrap();
+        assert_eq!(before.streaming.model_id, "kyutai-stt-1b-en_fr");
+
+        gpu.record_failure(gpu::failure_reason(&ta_core::Error::Inference(
+            "CUDA_ERROR_OUT_OF_MEMORY".into(),
+        )));
+        let after = loader.plan(&mixed).unwrap();
+        assert_eq!(after.streaming.model_id, "nemotron-3.5-asr-streaming-0.6b");
+        assert!(
+            after
+                .streaming
+                .reason
+                .as_deref()
+                .unwrap()
+                .contains("mémoire de la carte graphique")
+        );
+        assert_eq!(after.batch, before.batch);
+        std::fs::remove_dir_all(config_dir).unwrap();
     }
 }

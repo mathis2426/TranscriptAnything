@@ -199,9 +199,16 @@ export function LiveSessionPanel({
                     · {t(`liveSession.role.${m.role}`)} ·{" "}
                     {m.present ? t("liveSession.model.present") : t("liveSession.model.missing")}
                   </span>
+                  {m.gpu !== undefined && (
+                    <span className="block text-muted-foreground">
+                      {t("liveSession.model.onGpu", { gpu: m.gpu })}
+                    </span>
+                  )}
                   {m.replaces !== undefined && (
                     <span className="block text-muted-foreground">
-                      {t("liveSession.model.replaces", { name: m.replaces })}
+                      {m.reason !== undefined
+                        ? t("liveSession.model.replacesBecause", { name: m.replaces, reason: m.reason })
+                        : t("liveSession.model.replaces", { name: m.replaces })}
                     </span>
                   )}
                 </span>

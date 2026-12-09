@@ -30,6 +30,10 @@ export interface ModelPick {
    * one replaces because the live dictation cannot load it yet.
    */
   replaces?: string;
+  /** Why `replaces` could not be used (French, from Rust), when known. */
+  reason?: string;
+  /** GPU the model runs on and its weight type; absent: the processor. */
+  gpu?: string;
 }
 
 /** Result of `live_models`. */
@@ -85,7 +89,9 @@ function isModelPick(v: unknown): v is ModelPick {
     (v.role === "vad" || v.role === "live_pass1" || v.role === "final_pass2") &&
     isStr(v.model_id) &&
     isStr(v.name) &&
-    (v.replaces === undefined || isStr(v.replaces))
+    (v.replaces === undefined || isStr(v.replaces)) &&
+    (v.reason === undefined || isStr(v.reason)) &&
+    (v.gpu === undefined || isStr(v.gpu))
   );
 }
 

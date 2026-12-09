@@ -20,6 +20,12 @@ default = ["asr-sherpa"]
 # with its prebuilt static ONNX Runtime (MIT), CPU only. Without it the app
 # builds and runs, and a live session reports that no engine is compiled in.
 asr-sherpa = ["ta-asr/sherpa"]
+# Kyutai stt-1b-en_fr (moshi on candle, MIT OR Apache-2.0) for live pass 1
+# of the mixed profile. Not default: it only runs on an NVIDIA GPU, i.e. when
+# also built with `RUSTFLAGS="--cfg ta_cuda"` and the CUDA toolkit (the GPU
+# installer of the CI, see `.github/workflows/ci.yml`). Without CUDA the app
+# keeps Nemotron (CPU) and says why (`src/gpu.rs`).
+asr-kyutai = ["ta-asr/kyutai"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

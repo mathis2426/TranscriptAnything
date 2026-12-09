@@ -1,5 +1,6 @@
 //! Real live dictation: push-to-talk shortcut → microphone (`ta-audio`) →
-//! `LivePipeline` with the CPU engines (`ta-asr`, sherpa-onnx) → segment
+//! `LivePipeline` with the engines (`ta-asr`: sherpa-onnx on the CPU, Kyutai
+//! on the NVIDIA GPU in the GPU build, see [`crate::gpu`]) → segment
 //! revisions in the Dictation screen → text injected into the focused
 //! application (`ta-dictate`).
 //!
@@ -32,6 +33,7 @@ use ta_dictate::DictationTrigger;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::engines::{DiskLoader, ModelPresence};
+use crate::gpu::LiveGpu;
 pub use manager::{LiveDeps, LiveManager, LiveStatus, SourceFactory, StatusOutput};
 pub use session::{InjectionReport, InjectionSink, LiveOutput};
 
@@ -45,6 +47,7 @@ pub struct LiveState {
     manager: LiveManager,
     models_root: Option<PathBuf>,
     config_dir: Option<PathBuf>,
+    gpu: Arc<LiveGpu>,
 }
 
 struct TauriOutput<R: Runtime>(AppHandle<R>);
@@ -103,11 +106,21 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
         .try_state::<crate::dictation::Dictation>()
         .map(|d| d.injection_sink());
     let output = Arc::new(TauriOutput(app.clone()));
+    let gpu = Arc::new(LiveGpu::system());
+    if gpu.build().cuda {
+        // GPU build: detect the card now (DXGI + NVML, a fraction of a
+        // second) rather than in the first command that needs it.
+        let gpu = Arc::clone(&gpu);
+        let _ = std::thread::Builder::new()
+            .name("ta-gpu-probe".into())
+            .spawn(move || gpu.status());
+    }
     let manager = LiveManager::new(LiveDeps {
-        loader: Arc::new(DiskLoader {
-            root: models_root.clone(),
-            config_dir: config_dir.clone(),
-        }),
+        loader: Arc::new(DiskLoader::new(
+            models_root.clone(),
+            config_dir.clone(),
+            Arc::clone(&gpu),
+        )),
         sources: Arc::new(DefaultMic),
         output: output.clone(),
         status: output,
@@ -125,6 +138,7 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
         manager,
         models_root,
         config_dir,
+        gpu,
     });
 }
 
@@ -187,9 +201,10 @@ pub async fn live_models(
 ) -> Result<Vec<ModelPresence>, String> {
     let root = state.models_root.clone();
     let config_dir = state.config_dir.clone();
+    let gpu = Arc::clone(&state.gpu);
     tauri::async_runtime::spawn_blocking(move || {
         let chosen = crate::engines::read_chosen(config_dir.as_deref());
-        crate::engines::presence(root.as_deref(), &profile, chosen.as_ref())
+        crate::engines::presence(root.as_deref(), &profile, chosen.as_ref(), &gpu.status())
     })
     .await
     .map_err(|e| e.to_string())?

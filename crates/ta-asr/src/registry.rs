@@ -44,6 +44,37 @@ impl EngineRuntime {
     }
 }
 
+/// Whether this build runs Kyutai on NVIDIA GPUs: feature `kyutai` and
+/// `RUSTFLAGS="--cfg ta_cuda"` (CUDA toolkit at build time). Without it a
+/// GPU placement of Kyutai is refused (a CPU-only Kyutai is too slow for the
+/// live dictation, doc 06 §4).
+pub const KYUTAI_CUDA: bool = cfg!(all(feature = "kyutai", ta_cuda));
+
+/// CUDA compute capability the GPU kernels of this build were compiled for
+/// (`CUDA_COMPUTE_CAP` at build time, e.g. `86` → `(8, 6)`), when the build
+/// has CUDA and the variable was set. candle compiles PTX for that single
+/// architecture: it runs on GPUs of this capability or newer only, and its
+/// bf16 kernels exist only when it is at least 8.0.
+pub fn cuda_compute_cap() -> Option<(u32, u32)> {
+    if !KYUTAI_CUDA {
+        return None;
+    }
+    parse_compute_cap(option_env!("CUDA_COMPUTE_CAP")?)
+}
+
+/// Parses `CUDA_COMPUTE_CAP` (`86`, `8.6`, `120`).
+pub fn parse_compute_cap(s: &str) -> Option<(u32, u32)> {
+    let s = s.trim();
+    if let Some((major, minor)) = s.split_once('.') {
+        return Some((major.parse().ok()?, minor.parse().ok()?));
+    }
+    if s.len() < 2 || !s.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let (major, minor) = s.split_at(s.len() - 1);
+    Some((major.parse().ok()?, minor.parse().ok()?))
+}
+
 /// Implementation family inside a runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -491,6 +522,33 @@ mod tests {
                 EngineRuntime::Candle => "candle",
             };
             assert_eq!(runtime, expected, "runtime of {} in the catalog", e.id);
+            // Plain files downloaded one by one (Hugging Face repos, e.g.
+            // Kyutai): the catalog must fetch every file the engine needs,
+            // under a name it looks for, and nothing else.
+            if entry["source"]["hf_repo"].is_string() {
+                let paths: Vec<&str> = entry["source"]["files"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|f| f["path"].as_str().unwrap())
+                    .collect();
+                for f in e.files.iter().filter(|f| !f.optional) {
+                    assert!(
+                        f.candidates.iter().any(|c| paths.contains(c)),
+                        "{}: catalog lacks the `{}` file ({:?})",
+                        e.id,
+                        f.role,
+                        f.candidates
+                    );
+                }
+                for p in &paths {
+                    assert!(
+                        e.files.iter().any(|f| f.candidates.contains(p)),
+                        "{}: catalog file {p} is not used by the engine",
+                        e.id
+                    );
+                }
+            }
         }
     }
 
@@ -593,6 +651,19 @@ mod tests {
             .filter(|f| !f.optional)
             .map(|f| f.role)
             .collect()
+    }
+
+    #[test]
+    fn compute_capability_of_the_build() {
+        assert_eq!(parse_compute_cap("86"), Some((8, 6)));
+        assert_eq!(parse_compute_cap("75"), Some((7, 5)));
+        assert_eq!(parse_compute_cap("120"), Some((12, 0)));
+        assert_eq!(parse_compute_cap("8.9"), Some((8, 9)));
+        assert_eq!(parse_compute_cap("8"), None);
+        assert_eq!(parse_compute_cap("sm_86"), None);
+        if !KYUTAI_CUDA {
+            assert_eq!(cuda_compute_cap(), None);
+        }
     }
 
     #[test]

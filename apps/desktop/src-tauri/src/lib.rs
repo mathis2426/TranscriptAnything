@@ -1,7 +1,9 @@
 use ta_core::latency::LiveParams;
+use tauri::Manager;
 
 mod dictation;
 mod engines;
+mod gpu;
 mod lab;
 mod live;
 mod models;
@@ -22,6 +24,13 @@ pub fn run() {
         .setup(|app| {
             dictation::setup(app.handle())?;
             live::setup(app.handle());
+            if gpu::BuildGpu::current().cuda
+                && let Some(window) = app.get_webview_window("main")
+            {
+                // The GPU build installs next to the regular one: say which
+                // one is running.
+                let _ = window.set_title("Transcript Anything — version carte graphique (NVIDIA)");
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

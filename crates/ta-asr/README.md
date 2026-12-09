@@ -42,6 +42,14 @@ Prérequis : CUDA Toolkit 12.x (nvcc et bibliothèques d'import au build).
 `nvrtc64_120_0.dll` (+ `nvrtc-builtins`). Sur les cartes de compute capability
 < 8.0, passer `--dtype f16` ou `f32` (bf16 non supporté).
 
+`registry::KYUTAI_CUDA` dit si la build courante a Kyutai sur CUDA, et
+`registry::cuda_compute_cap()` la compute capability visée par
+`CUDA_COMPUTE_CAP` au build : candle ne compile le PTX que pour celle-ci, il ne
+tourne donc que sur les cartes de cette génération ou plus récentes, et ses
+noyaux bf16 n'existent que si elle vaut au moins 8.0. L'application de bureau
+s'en sert pour choisir Kyutai (GPU) ou Nemotron (CPU) au live
+(`apps/desktop/src-tauri/src/gpu.rs`).
+
 ## Fichiers de modèles
 
 Disposition attendue : `$TA_MODELS_DIR/<id du catalogue>/…`.
