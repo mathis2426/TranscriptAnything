@@ -75,9 +75,11 @@ allow = [
 ]
 confidence-threshold = 0.8
 exceptions = [
-    # Build-time only (sherpa-onnx-sys build script downloads/extracts the
-    # prebuilt sherpa-onnx library); nothing of these crates ships in the app.
+    # libbz2-rs-sys: pure-Rust bzip2 (permissive bzip2-1.0.6 licence). Used by
+    # the sherpa-onnx-sys build script AND shipped in the app (ta-models
+    # extracts the .tar.bz2 model archives): attribution in docs/licences.md.
     { allow = ["bzip2-1.0.6"], crate = "libbz2-rs-sys" },
+    # webpki-roots: build-time only (sherpa-onnx-sys build script).
     { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
 ]
 

@@ -101,7 +101,7 @@ Modèles (téléchargés à la demande ; certains sont convertis au format GGUF 
 ce qui constitue une modification de l'œuvre d'origine) :
 - Kyutai stt-1b-en_fr © Kyutai — CC BY 4.0 — https://huggingface.co/kyutai/stt-1b-en_fr
 - NVIDIA Nemotron 3.5 ASR Streaming 0.6B © NVIDIA Corporation — OpenMDW License 1.1
-- NVIDIA Parakeet TDT 0.6B v3 © NVIDIA Corporation — CC BY 4.0 — converti au format GGUF
+- NVIDIA Parakeet TDT 0.6B v3 © NVIDIA Corporation — CC BY 4.0 — converti en ONNX int8 (export sherpa-onnx)
 - NVIDIA Canary-1B-v2 © NVIDIA Corporation — CC BY 4.0 — converti au format GGUF
 - Qwen3-ASR (0.6B, 1.7B) © Alibaba Cloud (Qwen Team) — Apache License 2.0
 - Whisper large-v3 / large-v3-turbo © OpenAI — MIT License
@@ -203,7 +203,8 @@ Règles :
 | webpki-root-certs | CDLA-Permissive-2.0 | Présente dans `Cargo.lock` mais compilée pour Android seulement : jamais livrée |
 | sherpa-onnx, sherpa-onnx-sys (+ ONNX Runtime précompilé) | Apache-2.0 (ONNX Runtime : MIT) | Moteurs ASR Silero VAD, Parakeet, Nemotron, Qwen3-ASR (`ta-asr`, feature `sherpa`) |
 | moshi, candle-core, candle-nn, candle-transformers | MIT OR Apache-2.0 | Kyutai stt-1b-en_fr (`ta-asr`, feature `kyutai`). candle 0.9 tire `zip` 7.4 (avis RUSTSEC ignorés dans `deny.toml` : aucune extraction d'archive) |
-| libbz2-rs-sys, webpki-roots | bzip2-1.0.6 / CDLA-Permissive-2.0 | Outils de build seulement (script de `sherpa-onnx-sys`) : jamais livrés |
+| webpki-roots | CDLA-Permissive-2.0 | Outil de build seulement (script de `sherpa-onnx-sys`) : jamais livré |
+| tar (+ filetime), bzip2, libbz2-rs-sys | MIT OR Apache-2.0 / bzip2-1.0.6 (libbz2-rs-sys) | Extraction des archives `.tar.bz2` / `.tar.gz` des modèles après téléchargement (`ta-models`). libbz2-rs-sys est **livré** : mention « bzip2 © Julian Seward » dans l'écran « À propos » |
 
 ### Sources des sidecars téléchargés à la demande (Windows x64)
 | Sidecar | Origine | Vérification | Remarque |

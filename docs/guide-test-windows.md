@@ -35,5 +35,17 @@ Dans la même page **Artifacts**, téléchargez aussi **transcript-anything-wind
 
 Les vrais moteurs (transcription, IA) arriveront au fil de la phase 1. Ce guide sera complété à chaque nouvel essai : capture du son d'une visio, raccourci de dictée, calibrage « Tester mon PC ».
 
+### 4.1 La vraie dictée (nouveau)
+Il faut un micro (écouteurs avec micro, casque ou webcam).
+
+1. **Modèles** → choisissez la langue **Français** → *Tester mon PC* → *Choisir cette configuration*.
+2. Téléchargez les 3 modèles demandés : **Silero VAD v6**, **Nemotron 3.5 streaming**, **Parakeet TDT v3** (environ 1,5 Go au total). L'application les décompresse toute seule.
+3. **Dictée** → mode **Micro** → profil **Français** → activez **Dictée active**. Attendez « Prêts » (environ une minute la première fois).
+4. Cliquez **Tester**, parlez quelques phrases, puis **Arrêter** : le texte apparaît en gris, se corrige, puis se nettoie. Rien n'est tapé ailleurs.
+5. Ouvrez le **Bloc-notes**, cliquez dedans, **maintenez le raccourci** affiché à l'écran (Ctrl+Maj+Espace par défaut), parlez, relâchez : le texte s'écrit dans le Bloc-notes.
+6. Essayez une correction (« rendez-vous lundi non pardon mardi ») et « efface ça » au début d'une dictée (efface la dictée précédente).
+
+À me renvoyer : ce qui marche ou non à chaque étape, et une phrase dictée telle qu'elle apparaît. Pour l'instant, le mélange français/anglais est moins bon (le petit modèle peut traduire au lieu de transcrire) : testez d'abord en français.
+
 ## 5. En cas de problème
 Faites une capture d'écran du message et envoyez-la dans la conversation.

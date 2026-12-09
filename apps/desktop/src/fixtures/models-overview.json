@@ -136,7 +136,7 @@
       "license_url": "https://spdx.org/licenses/CC-BY-4.0.html",
       "license_verified": false,
       "commercial_use": true,
-      "attribution": "NVIDIA Parakeet TDT 0.6B v3 © NVIDIA Corporation — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) ; converti au format GGUF",
+      "attribution": "NVIDIA Parakeet TDT 0.6B v3 © NVIDIA Corporation — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) ; converti en ONNX int8 (export sherpa-onnx)",
       "gated": false,
       "page_url": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models",
       "size_bytes": 734003200,
