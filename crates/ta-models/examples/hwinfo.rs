@@ -6,6 +6,7 @@
 //! cargo run -p ta-models --example hwinfo -- --models-dir D:\Modeles
 //! cargo run -p ta-models --example hwinfo -- --simulate 6144 16384   # GPU 6 Go, 16 Go RAM
 //! cargo run -p ta-models --example hwinfo -- --simulate 0 8192       # sans GPU
+//! cargo run -p ta-models --example hwinfo -- --simulate 8192 8192 --ram-free 1331 --cc 6.1  # vieux PC
 //! cargo run -p ta-models --example hwinfo -- --profile french --json
 //! ```
 
@@ -16,17 +17,22 @@ use ta_core::lang::LanguageProfile;
 use ta_models::calibration::{self, Configuration, Speed};
 use ta_models::hardware::{DiskKind, HardwareInfo};
 use ta_models::memory::{MemoryBudget, PlacementPlan, format_gb};
-use ta_models::{Backend, Catalog};
+use ta_models::{Backend, Catalog, ComputeCapability};
 
 /// The catalog is embedded so that the binary also works when copied alone.
 const EMBEDDED_CATALOG: &str = include_str!("../../../models/catalog.json");
 
-const USAGE: &str = "usage : hwinfo [--models-dir <dossier>] [--simulate <vram_mo> <ram_mo>] \
+const USAGE: &str = "usage : hwinfo [--models-dir <dossier>] [--simulate <vram_mo> <ram_mo> \
+                     [--ram-free <mo>] [--cc <majeur.mineur>]] \
                      [--profile fr_en_mixed|french|english|other] [--catalog <fichier>] [--json]";
 
 struct Args {
     models_dir: Option<PathBuf>,
     simulate: Option<(u64, u64)>,
+    /// Simulated free RAM (MB), with `--simulate`.
+    ram_free: Option<u64>,
+    /// Simulated CUDA compute capability, with `--simulate`.
+    cc: Option<ComputeCapability>,
     profile: LanguageProfile,
     catalog: Option<PathBuf>,
     json: bool,
@@ -36,6 +42,8 @@ fn parse_args() -> Result<Args, String> {
     let mut args = Args {
         models_dir: None,
         simulate: None,
+        ram_free: None,
+        cc: None,
         profile: LanguageProfile::FrEnMixed,
         catalog: None,
         json: false,
@@ -51,6 +59,18 @@ fn parse_args() -> Result<Args, String> {
                 let ram = value("--simulate")?;
                 let parse = |s: &str| s.parse::<u64>().map_err(|e| format!("{s} : {e}"));
                 args.simulate = Some((parse(&vram)?, parse(&ram)?));
+            }
+            "--ram-free" => {
+                let v = value("--ram-free")?;
+                args.ram_free = Some(v.parse().map_err(|e| format!("{v} : {e}"))?);
+            }
+            "--cc" => {
+                let v = value("--cc")?;
+                let (major, minor) = v
+                    .split_once('.')
+                    .and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))
+                    .ok_or(format!("--cc attend majeur.mineur, par exemple 6.1 : {v}"))?;
+                args.cc = Some(ComputeCapability::new(major, minor));
             }
             "--profile" => {
                 args.profile = match value("--profile")?.as_str() {
@@ -93,7 +113,18 @@ fn main() -> ExitCode {
         .clone()
         .or_else(|| std::env::current_dir().ok());
     let hw = match args.simulate {
-        Some((vram, ram)) => HardwareInfo::synthetic(Some(vram), ram),
+        Some((vram, ram)) => {
+            let mut hw = HardwareInfo::synthetic(Some(vram), ram);
+            if let Some(free) = args.ram_free {
+                hw.ram_available_mb = free.min(ram);
+            }
+            if let Some(cc) = args.cc {
+                for gpu in &mut hw.gpus {
+                    gpu.compute_capability = Some(cc);
+                }
+            }
+            hw
+        }
         None => HardwareInfo::detect(models_dir.as_deref()),
     };
     let budget = MemoryBudget::from_hardware(&hw);
@@ -172,13 +203,17 @@ fn print_hardware(hw: &HardwareInfo, budget: &MemoryBudget) {
             .vram_free_mb
             .map(|f| format!(", libre {}", format_gb(f)))
             .unwrap_or_default();
+        let cc = gpu
+            .compute_capability
+            .map(|cc| format!(" — compute capability {}", cc.label()))
+            .unwrap_or_default();
         let usable = if gpu.is_usable() {
             ""
         } else {
             " — non utilisé"
         };
         println!(
-            "GPU        : {} [{}] — VRAM {}{free}{} — backends : {} — source : {:?}{usable}",
+            "GPU        : {} [{}] — VRAM {}{free}{} — backends : {}{cc} — source : {:?}{usable}",
             gpu.name,
             gpu.vendor.label(),
             format_gb(gpu.vram_total_mb),
@@ -212,7 +247,7 @@ fn print_hardware(hw: &HardwareInfo, budget: &MemoryBudget) {
         println!("Note       : {note}");
     }
     println!(
-        "Budget     : VRAM {} et RAM {} utilisables (marges de sécurité déduites)",
+        "Budget     : VRAM {} et RAM {} utilisables (marges de sécurité et réserve système déduites)",
         format_gb(budget.vram_mb),
         format_gb(budget.ram_mb)
     );
@@ -243,6 +278,10 @@ fn print_phase(plan: &PlacementPlan) {
 }
 
 fn print_config(config: &Configuration) {
+    if let Some(reason) = &config.unavailable_reason {
+        println!("[{}] — {reason}", config.tier.label());
+        return;
+    }
     let e = &config.estimate;
     println!(
         "[{}]{} — qualité {} ({}/5), direct {}, résumé {}",
@@ -261,6 +300,9 @@ fn print_config(config: &Configuration) {
     print_phase(&config.plan.post_meeting);
     for d in &config.downgrades {
         println!("  ↓ {d}");
+    }
+    for w in &config.warnings {
+        println!("  ! {w}");
     }
     for w in config.plan.warnings() {
         println!("  ! {w}");

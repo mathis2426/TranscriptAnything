@@ -230,6 +230,10 @@
         "moe": {
           "description": "Mixture-of-experts model: in hybrid mode the experts stay in RAM (llama.cpp --n-cpu-moe). Defaults to false.",
           "type": "boolean"
+        },
+        "bf16": {
+          "description": "Weights in bf16: on a GPU without bf16 support (NVIDIA compute capability < 8.0) the runtime upcasts them to f32, about twice the memory. Defaults to false.",
+          "type": "boolean"
         }
       }
     }
