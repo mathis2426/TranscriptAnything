@@ -8,6 +8,8 @@
 //! - [`youtube`]: URL validation, metadata (`yt-dlp -J`), existing subtitles,
 //!   audio download then conversion; [`youtube::YOUTUBE_TOS_WARNING_FR`] for
 //!   the UI.
+//! - [`prepare`]: « Un fichier ou une vidéo » — a file or a URL → the 16 kHz
+//!   WAV of the batch transcription, missing sidecars installed first.
 //!
 //! Sidecars run without a shell, without a console window on Windows, and
 //! are killed with their whole process tree on cancellation. Network access
@@ -15,12 +17,14 @@
 
 pub mod error;
 pub mod ffmpeg;
+pub mod prepare;
 mod process;
 pub mod sidecar;
 pub mod youtube;
 
 pub use error::MediaError;
 pub use ffmpeg::{ExtractedAudio, Ffmpeg, FfmpegProgress, TARGET_SAMPLE_RATE};
+pub use prepare::{MediaInput, PrepareEvent, PreparedAudio, missing_sidecars, prepare_audio};
 pub use process::Stream;
 pub use sidecar::{
     Packaging, SidecarKind, SidecarManager, SidecarRecord, SidecarSource, SidecarStatus,
