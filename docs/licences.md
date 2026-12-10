@@ -72,8 +72,6 @@ Légende des colonnes :
 | **candle** (Hugging Face) | MIT OU Apache-2.0 | Oui | Oui | Oui (lié) | **Retenu** (Kyutai, version carte graphique) | ✅ README amont (LICENSE-MIT + LICENSE-APACHE) | [GitHub](https://github.com/huggingface/candle) |
 | **Bibliothèques d'exécution CUDA 12.6** (NVIDIA) : `cublas64_12.dll`, `cublasLt64_12.dll`, `curand64_10.dll`, `nvrtc64_120_0.dll`, `nvrtc-builtins64_126.dll`, `cudart64_12.dll` | **NVIDIA CUDA Toolkit EULA** (propriétaire, non OSI) | Oui (redistribution autorisée) | Oui : avis NVIDIA, et licence de l'application au moins aussi protectrice pour NVIDIA que l'EULA | **Oui, installeur « carte graphique » seulement** (à côté de l'exe ; aussi dans le kit `asr-cuda`) | **Retenu** pour la version de test GPU | ⚠️ Ces fichiers figurent dans la liste des fichiers redistribuables (EULA, *Attachment A* : cuBLAS, cuBLASLt, cuRAND, NVRTC, CUDA Runtime). Conditions (§ 1.2 de l'EULA) : forme objet seulement, livrés avec une application qui apporte une fonction propre, sans modification ni retrait des avis, pas de distribution séparée. Le pilote (`nvcuda.dll`, NVML) n'est **pas** livré : c'est celui du PC. À relire par le porteur avant toute version publique (et décision « bibliothèques téléchargées à la demande », doc 07 §6) | [EULA](https://docs.nvidia.com/cuda/eula/index.html) |
 | **ffmpeg** (build LGPL) | LGPL-2.1-or-later (sans `--enable-gpl` ni `--enable-nonfree`) | Oui sous conditions LGPL | Oui (mention + texte LGPL + offre de sources) | Sidecar téléchargé à la demande (ADR-010) | **Retenu** | ✅ (licence connue ; build à auditer) | [ffmpeg legal](https://www.ffmpeg.org/legal.html) |
-| **yt-dlp** | Unlicense (domaine public) | Oui | Non requise (courtoisie) | Sidecar téléchargé à la demande | **Retenu** (fonction optionnelle) | ✅ PyPI / dépôt. Le binaire autonome embarque Python et des dépendances aux licences propres : à inventorier | [GitHub](https://github.com/yt-dlp/yt-dlp) |
-| **Deno** (runtime JS requis par yt-dlp pour YouTube) | MIT | Oui | Oui (© the Deno authors) + avis tiers (V8 : BSD-3-Clause…) | Sidecar téléchargé à la demande | **Retenu** (avec yt-dlp) | ✅ LICENSE.md amont lu | [GitHub](https://github.com/denoland/deno) · [yt-dlp #15012](https://github.com/yt-dlp/yt-dlp/issues/15012) |
 
 ---
 
@@ -126,8 +124,6 @@ Logiciels :
   NVIDIA CUDA Toolkit End User License Agreement
 - FFmpeg — LGPL v2.1 ou ultérieure — https://ffmpeg.org (sources de la version
   distribuée disponibles sur demande / à l'adresse indiquée)
-- yt-dlp — The Unlicense
-- Deno © the Deno authors — MIT License
 - Police Nunito © 2014 The Nunito Project Authors — SIL Open Font License 1.1
 
 Licence CC BY 4.0 : https://creativecommons.org/licenses/by/4.0/
@@ -147,10 +143,9 @@ Règles :
 2. **CC-BY-4.0 et quantification** : la conversion GGUF/ONNX est-elle bien une « adaptation » ? Forme acceptable de l'attribution dans l'application (écran *À propos* + fichier livré) et pour les fichiers téléchargés.
 3. **Modèles « gated »** (pyannote community-1, segmentation-3.0 amont) : peut-on servir ces poids depuis un miroir propre au projet (la licence le permet) sans enfreindre les conditions d'accès Hugging Face acceptées ? Sinon : téléchargement par l'utilisateur avec son propre token.
 4. **ffmpeg LGPL** : build sans composants GPL / non libres, liaison dynamique ou sidecar, publication des sources et options de configuration de la version distribuée, texte LGPL fourni. **Brevets** sur certains codecs (AAC, H.264/HEVC) selon les pays de distribution.
-5. **yt-dlp + Deno** : risque vis-à-vis des **CGU de YouTube** (fonction optionnelle, déclenchée par l'utilisateur, avertissement) ; inventaire des licences embarquées dans le binaire autonome yt-dlp.
-6. **Embeddings de locuteurs et enrôlement de voix (V2)** : une empreinte vocale peut constituer une **donnée biométrique** (RGPD art. 9) ; consentement explicite et stockage local à cadrer. Les poids sont entraînés sur VoxCeleb (contenus YouTube) : vérifier qu'aucune condition du jeu de données ne s'étend aux modèles.
-7. **Licence du projet Transcript Anything** (lot 0.1) : compatibilité de la licence retenue avec Apache-2.0, MIT, CC-BY et LGPL (sidecar) — aucune dépendance copyleft forte (GPL/AGPL) n'est retenue à ce jour.
-8. **Marques** : usage des noms « Whisper », « Gemma », « Qwen », « NVIDIA », etc. dans l'interface (sélecteur de modèles) — usage nominatif uniquement, sans logo.
+5. **Embeddings de locuteurs et enrôlement de voix (V2)** : une empreinte vocale peut constituer une **donnée biométrique** (RGPD art. 9) ; consentement explicite et stockage local à cadrer. Les poids sont entraînés sur VoxCeleb (contenus YouTube) : vérifier qu'aucune condition du jeu de données ne s'étend aux modèles.
+6. **Licence du projet Transcript Anything** (lot 0.1) : compatibilité de la licence retenue avec Apache-2.0, MIT, CC-BY et LGPL (sidecar) — aucune dépendance copyleft forte (GPL/AGPL) n'est retenue à ce jour.
+7. **Marques** : usage des noms « Whisper », « Gemma », « Qwen », « NVIDIA », etc. dans l'interface (sélecteur de modèles) — usage nominatif uniquement, sans logo.
 
 ---
 
@@ -168,7 +163,7 @@ Règles :
 - Gemma 4 : https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/ · https://ai.google.dev/gemma/docs/core/model_card_4
 - Ministral 3 : https://mistral.ai/news/mistral-3 · https://arxiv.org/abs/2601.08584
 - Runtimes : https://github.com/k2-fsa/sherpa-onnx · https://github.com/ggml-org/whisper.cpp · https://github.com/ggml-org/llama.cpp · https://github.com/handy-computer/transcribe.cpp · https://github.com/microsoft/onnxruntime · https://github.com/huggingface/candle
-- ffmpeg : https://www.ffmpeg.org/legal.html · yt-dlp : https://github.com/yt-dlp/yt-dlp · Deno : https://github.com/denoland/deno
+- ffmpeg : https://www.ffmpeg.org/legal.html
 
 ## Dépendances de l'interface (ajout phase 0)
 | Composant | Licence | Usage |
@@ -205,7 +200,7 @@ Règles :
 | rustls, rustls-platform-verifier, rustls-native-certs (hors Windows) | Apache-2.0 OR ISC OR MIT / MIT OR Apache-2.0 | HTTPS des téléchargements sous Linux / macOS |
 | ring, rustls-webpki, untrusted | Apache-2.0 AND ISC / ISC / ISC | Cryptographie TLS (hors Windows) |
 | subtle, zeroize | BSD-3-Clause / Apache-2.0 OR MIT | Transitives de rustls |
-| zip (lecture seule), flate2, zlib-rs, typed-path | MIT / MIT OR Apache-2.0 / Zlib / MIT OR Apache-2.0 | Décompression des sidecars ffmpeg et Deno (`ta-media`) |
+| zip (lecture seule), flate2, zlib-rs, typed-path | MIT / MIT OR Apache-2.0 / Zlib / MIT OR Apache-2.0 | Décompression de l'archive du sidecar ffmpeg (`ta-media`) |
 | webpki-root-certs | CDLA-Permissive-2.0 | Présente dans `Cargo.lock` mais compilée pour Android seulement : jamais livrée |
 | sherpa-onnx, sherpa-onnx-sys (+ ONNX Runtime précompilé) | Apache-2.0 (ONNX Runtime : MIT) | Moteurs ASR Silero VAD, Parakeet, Nemotron, Qwen3-ASR (`ta-asr`, feature `sherpa`) |
 | moshi, candle-core, candle-nn, candle-transformers | MIT OR Apache-2.0 | Kyutai stt-1b-en_fr (`ta-asr`, feature `kyutai`). candle 0.9 tire `zip` 7.4 (avis RUSTSEC ignorés dans `deny.toml` : aucune extraction d'archive) |
@@ -226,9 +221,7 @@ Règles :
 ### Sources des sidecars téléchargés à la demande (Windows x64)
 | Sidecar | Origine | Vérification | Remarque |
 |---|---|---|---|
-| yt-dlp | release `latest` du dépôt GitHub yt-dlp/yt-dlp (`yt-dlp.exe`) | `SHA2-256SUMS` de la release | Binaire PyInstaller : licences embarquées dans `THIRD_PARTY_LICENSES.txt` de la release, à reprendre dans « À propos » |
 | ffmpeg | builds automatiques FFmpeg-Builds (BtbN), variante `win64-lgpl-shared` | `checksums.sha256` de la release | LGPL sans GPL ni non-free ; seuls `bin/` (sans ffplay) et `LICENSE.txt` sont extraits. Les builds `latest` changent chaque jour : figer une somme avant la version publique |
-| Deno | release `latest` du dépôt GitHub denoland/deno | `<fichier>.sha256sum` | Placé en tête du `PATH` de yt-dlp uniquement |
 | llama-server (llama.cpp, MIT) | release **`b13115`** (épinglée) du dépôt GitHub ggml-org/llama.cpp : `llama-b13115-bin-win-cuda-12.4-x64.zip` (version carte graphique NVIDIA), `llama-b13115-bin-win-vulkan-x64.zip` (version normale : Vulkan ou processeur) ; pour le développement `…-bin-ubuntu-x64.tar.gz`, `…-bin-macos-arm64.tar.gz`, `…-bin-macos-x64.tar.gz`. Si le dossier de l'application ne contient pas les DLL CUDA 12, `cudart-llama-bin-win-cuda-12.4-x64.zip` de la même release (bibliothèques NVIDIA redistribuables, EULA CUDA, voir § 4) | **Aucune somme figée** : l'API et les pages de release GitHub n'étaient pas joignables depuis l'environnement de développement (noms des fichiers lus dans `.github/workflows/release.yml` du tag). Taille estimée, fichier marqué « non épinglé » dans l'écran Modèles | Téléchargé et décompressé comme un modèle (`crates/ta-llm/src/runtime.rs`, `apps/desktop/src-tauri/src/llm.rs`), hôtes autorisés par `HostPolicy::official` (test `runtime_urls_are_allowed_by_the_download_policy`). Lancé en local seulement (`127.0.0.1`, port aléatoire, clé d'API aléatoire), arrêté avec les moteurs de dictée. **Avant la version publique : figer les sha256** (`RuntimeAsset::sha256`) |
 
 La somme est publiée dans la même release que le fichier : elle détecte une corruption, pas une release compromise. Pour la version publique, figer les sommes dans l'application (`SidecarSource::with_sha256`).
@@ -268,19 +261,6 @@ L'application de bureau dépend désormais aussi de `ta-llm` (crate interne : cl
 | Cohere Transcribe (14 langues, int8) | Non vérifiée | Non retenu ; à vérifier avant toute intégration |
 | Meta Omnilingual ASR 1B CTC v2 (int8) | Apache-2.0 (LICENSE de l'archive lu) | Non retenu |
 | Voix Piper fr_FR (siwis, upmc, tom) et en_US (lessac), via `piper-tts` 1.9.0 (GPL-3.0, espeak-ng) | Voix : CC-BY-4.0 / CC-BY-SA / MIT selon la voix (non vérifiées une à une) ; `piper-tts` : GPL-3.0 | Synthèse du petit corpus de dictée du banc d'essai uniquement, dans un environnement jetable : **ni code ni voix dans l'application ni dans le dépôt** |
-
-## Dépendances ajoutées pour les « Projets » (documents, pages web)
-| Composant | Licence | Usage |
-|---|---|---|
-| **lopdf** 0.42 (`default-features = false`) | MIT | Lecture du texte des PDF, page par page (`ta-docs`). Choisi plutôt que `pdf-extract` (paniques connues sur des PDF mal formés) |
-| encoding_rs | (Apache-2.0 OR MIT) AND BSD-3-Clause | Décodage des encodages des PDF (dépendance de lopdf). **Livré** : la partie BSD-3-Clause (données WHATWG) demande l'avis de copyright dans « À propos » |
-| aes, cbc, ecb, cipher, inout, block-padding, md-5, sha2, digest, block-buffer, crypto-common, generic-array, cpufeatures, chacha20, rand, rand_core | MIT OR Apache-2.0 (ecb, generic-array : MIT) | Déchiffrement des PDF protégés par un mot de passe vide (dépendances de lopdf) |
-| stringprep, unicode-bidi, unicode-normalization, unicode-properties | MIT OR Apache-2.0 (+ Unicode-3.0 pour les tables) | Mots de passe PDF (dépendances de lopdf). Tables Unicode : avis Unicode dans « À propos » |
-| rangemap, ttf-parser, core_detect, multiversion_no_op | MIT OR Apache-2.0 | Dépendances de lopdf. ttf-parser est signalé « non maintenu » (RUSTSEC-2026-0192, aucune faille) : ignoré dans `deny.toml` tant que lopdf en dépend |
-| quick-xml 0.42 | MIT | Lecture du XML des fichiers DOCX (`ta-docs`) ; `zip` (déjà listé) ouvre l'archive |
-| ureq (déjà listé) | MIT OR Apache-2.0 | Désormais aussi dans l'application de bureau : téléchargement d'une page web **seulement quand l'utilisateur l'ajoute à un projet** (8 Mo max., adresses locales/privées refusées) |
-
-L'extraction du texte lisible des pages HTML est écrite à la main dans `ta-docs` (aucune dépendance).
 
 ## Dépendances ajoutées pour l'export Notion
 | Composant | Licence | Usage |
