@@ -162,6 +162,13 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | 4.5 Détection de réunion | Option : suggestion d'enregistrer quand Zoom, Teams ou Meet utilisent le micro | Agent Desktop |
 | 4.6 Conformité | Rappel de consentement à l'enregistrement, politique de rétention, suppression sécurisée | Agent Docs + Frontend |
 
+**État de la phase 4 (décembre 2026) — « Une réunion » v1**
+- ✅ Enregistrement (4.1, Windows) : écran « Une réunion » branché sur `ta_audio::DualTrackRecorder` (micro + son du PC en WASAPI loopback), pause / reprise (le son est remplacé par du silence pour garder la chronologie), temps écoulé, barres de niveau des deux pistes, choix du micro (liste de la dictée) avec alerte casque Bluetooth « mains libres ». Dossiers `<données de l'app>/meetings/reunion-<date>/` jamais écrasés. Hors Windows (ou sans sortie audio) : micro seul, avec message.
+- ❌ Pas de texte en direct (4.2) en v1, choix assumé : le pipeline live ouvre son propre micro et garde un moteur streaming chargé pendant tout l'appel, en concurrence avec Teams/Zoom pour le processeur et la carte graphique (RTX 3060 6 Go, 16 Go de RAM), pour un brouillon que la passe finale remplace de toute façon. L'écran montre l'état d'enregistrement et les niveaux.
+- 🟡 Post-traitement (4.3) : à « Terminer », chaque piste passe dans le pipeline batch de l'import (mêmes modèles, un seul moteur ASR, un second VAD), locuteurs par piste (micro → « Moi », système → « Participants »), fusion horodatée, écho (même phrase sur les deux pistes) gardé une seule fois par une heuristique texte + chevauchement, progression, annulation, « Relancer la transcription ». Enregistré en bibliothèque (`Origin::Meeting`), puis le compte rendu s'ouvre et le résumé local démarre tout seul si un modèle est installé (les prompts existants extraient déjà décisions, actions avec responsable et échéance, questions ouvertes : pas de changement de `ta-llm`). Diarisation de la piste « Participants » : point d'accroche prêt (`meeting::merge::merge_tracks` accepte les tours d'un `Diarizer`), `ta-diarize` encore vide.
+- Testé avec de fausses sources audio et de faux moteurs (aucun périphérique, aucun réseau). **Non vérifié** : la capture loopback réelle sous Windows et un vrai appel Teams/Meet/Zoom (guide de test § 4.8).
+- Reste : texte en direct, AEC, diarisation fine, chapitres, gabarits de CR (4.4), détection de réunion (4.5), rétention / suppression des enregistrements depuis l'app (4.6), reprise d'un enregistrement interrompu par un plantage.
+
 **Jalon J4** : une visio d'1 h sur Teams, Meet ou Zoom est enregistrée sans bot, avec compte rendu structuré disponible en moins de 5 min après la fin (machine 16 Go).
 
 ---

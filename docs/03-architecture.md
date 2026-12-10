@@ -60,6 +60,7 @@ Variantes GPU : build par défaut CPU + Vulkan (Windows/Linux) et Metal (macOS) 
 - **Windows** : WASAPI loopback ; *process loopback* pour cibler Teams ou Zoom.
 - **Linux** : moniteur PipeWire (`pipewire-rs`), repli sur PulseAudio.
 - Deux pistes séparées (« moi » / « les autres ») : diarisation gratuite moi/eux et annulation d'écho (AEC).
+- **État (v1, décembre 2026)** : Windows seulement pour le son du PC. Le module `apps/desktop/src-tauri/src/meeting/` enregistre avec `DualTrackRecorder`, puis transcrit chaque piste avec `ta_pipeline::BatchJob` (modèles de l'import) et fusionne (`meeting::merge` : « Moi » / « Participants », écho dédoublonné sur le texte, accroche pour un `Diarizer`). Pas d'AEC ni de texte en direct pour l'instant.
 
 ### 2.4 Dictée
 - Raccourci : `tauri-plugin-global-shortcut` (Pressed/Released, donc push-to-talk). Sous Wayland : portail XDG GlobalShortcuts ou CLI `--toggle`.
