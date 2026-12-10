@@ -171,6 +171,12 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     CREATE INDEX project_sources_project ON project_sources (project_pk, pk);
     CREATE INDEX project_sources_status ON project_sources (status, pk);
     "#,
+    // 4 — course sheet: ideas of each source (ta_core::project::SourceExtract,
+    // JSON) and the user's choices on a project (ProjectPrefs, JSON).
+    r#"
+    ALTER TABLE project_sources ADD COLUMN extract TEXT;
+    ALTER TABLE projects ADD COLUMN prefs TEXT;
+    "#,
 ];
 
 /// Schema version this build knows.

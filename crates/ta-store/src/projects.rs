@@ -10,7 +10,9 @@
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
-use ta_core::project::{Anchor, ProjectSynthesis, SourceDigest, Theme};
+use ta_core::project::{
+    Anchor, ProjectPrefs, ProjectSynthesis, SourceDigest, SourceExtract, Theme,
+};
 
 use crate::search::{self, fts_query, parse_marked};
 use crate::{Error, Highlight, Result, Store, time};
@@ -204,6 +206,18 @@ pub struct ProjectDetail {
     pub synthesis: Option<ProjectSynthesis>,
     /// Sources were added, removed or changed since the synthesis.
     pub stale: bool,
+    /// The user's choices (model, chapter levels, checklist, images).
+    #[serde(default)]
+    pub prefs: ProjectPrefs,
+}
+
+/// A ready source with what the synthesis reads from it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceMaterial {
+    pub source: ProjectSource,
+    /// Ideas of the source (absent for sources read by an older version).
+    pub extract: Option<SourceExtract>,
+    pub themes: Vec<Theme>,
 }
 
 const PROJECT_COLUMNS: &str = "p.id, p.title, p.created_at, p.updated_ms,
@@ -482,10 +496,10 @@ impl Store {
         let Some(project) = Self::project_in(&conn, id)? else {
             return Ok(None);
         };
-        let (synthesis, stale): (Option<String>, bool) = conn.query_row(
-            "SELECT synthesis, stale FROM projects WHERE id = ?1",
+        let (synthesis, stale, prefs): (Option<String>, bool, Option<String>) = conn.query_row(
+            "SELECT synthesis, stale, prefs FROM projects WHERE id = ?1",
             [id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
         let mut stmt = conn.prepare(&format!(
             "SELECT {SOURCE_COLUMNS} FROM project_sources s
@@ -499,7 +513,53 @@ impl Store {
             sources,
             synthesis: synthesis.map(|s| serde_json::from_str(&s)).transpose()?,
             stale,
+            // Unreadable choices are dropped rather than hiding the project.
+            prefs: prefs
+                .and_then(|p| serde_json::from_str(&p).ok())
+                .unwrap_or_default(),
         }))
+    }
+
+    /// The user's choices on a project.
+    pub fn project_prefs(&self, id: &str) -> Result<ProjectPrefs> {
+        let json: Option<Option<String>> = self
+            .conn()
+            .query_row("SELECT prefs FROM projects WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        let Some(json) = json else {
+            return Err(not_found(id));
+        };
+        Ok(json
+            .and_then(|p| serde_json::from_str(&p).ok())
+            .unwrap_or_default())
+    }
+
+    /// Stores the user's choices (the synthesis does not become stale:
+    /// they only change how it is shown).
+    pub fn set_project_prefs(&self, id: &str, prefs: &ProjectPrefs) -> Result<()> {
+        let json = serde_json::to_string(prefs)?;
+        let n = self.conn().execute(
+            "UPDATE projects SET prefs = ?2 WHERE id = ?1",
+            params![id, json],
+        )?;
+        if n == 0 {
+            return Err(not_found(id));
+        }
+        Ok(())
+    }
+
+    /// Changes the user's choices in place.
+    pub fn update_project_prefs(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut ProjectPrefs),
+    ) -> Result<ProjectPrefs> {
+        let mut prefs = self.project_prefs(id)?;
+        change(&mut prefs);
+        self.set_project_prefs(id, &prefs)?;
+        Ok(prefs)
     }
 
     fn touch(conn: &Connection, project_id: &str, stale: bool) -> Result<()> {
@@ -612,6 +672,64 @@ impl Store {
     pub fn set_source_themes(&self, id: &str, themes: Option<&[Theme]>) -> Result<ProjectSource> {
         let json = themes.map(serde_json::to_string).transpose()?;
         self.update_source(id, "themes = ?2", &[&json], true)
+    }
+
+    /// Caches (or clears) the ideas of a source; the project synthesis
+    /// becomes stale.
+    pub fn set_source_extract(
+        &self,
+        id: &str,
+        extract: Option<&SourceExtract>,
+    ) -> Result<ProjectSource> {
+        let json = extract.map(serde_json::to_string).transpose()?;
+        self.update_source(id, "extract = ?2", &[&json], true)
+    }
+
+    pub fn source_extract(&self, id: &str) -> Result<Option<SourceExtract>> {
+        let json: Option<Option<String>> = self
+            .conn()
+            .query_row(
+                "SELECT extract FROM project_sources WHERE id = ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(json
+            .flatten()
+            .map(|j| serde_json::from_str(&j))
+            .transpose()?)
+    }
+
+    /// The ready sources of a project with their cached ideas and themes
+    /// (sources that have neither are left out).
+    pub fn project_material(&self, project_id: &str) -> Result<Vec<SourceMaterial>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {SOURCE_COLUMNS}, s.themes, s.extract FROM project_sources s
+             JOIN projects p ON p.pk = s.project_pk
+             WHERE p.id = ?1 AND s.status = 'ready'
+               AND (s.themes IS NOT NULL OR s.extract IS NOT NULL) ORDER BY s.pk"
+        ))?;
+        let rows = stmt.query_map([project_id], |r| {
+            Ok((
+                source_from_row(r)?,
+                r.get::<_, Option<String>>(10)?,
+                r.get::<_, Option<String>>(11)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (source, themes, extract) = row?;
+            out.push(SourceMaterial {
+                source,
+                themes: themes
+                    .map(|t| serde_json::from_str(&t))
+                    .transpose()?
+                    .unwrap_or_default(),
+                extract: extract.map(|e| serde_json::from_str(&e)).transpose()?,
+            });
+        }
+        Ok(out)
     }
 
     pub fn source_themes(&self, id: &str) -> Result<Option<Vec<Theme>>> {

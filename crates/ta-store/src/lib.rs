@@ -27,7 +27,7 @@ use ta_core::transcript::{Segment, SourceKind, SpeakerId, Summary, Transcript};
 
 pub use projects::{
     DocumentChunk, DocumentHit, DocumentItem, DocumentKind, NewDocument, ProjectDetail,
-    ProjectItem, ProjectSource, SourceInput, SourceStatus, StoredDocument,
+    ProjectItem, ProjectSource, SourceInput, SourceMaterial, SourceStatus, StoredDocument,
 };
 pub use schema::SCHEMA_VERSION;
 pub use search::{Highlight, fts_query};

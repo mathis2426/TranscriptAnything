@@ -182,3 +182,66 @@ fn interrupted_sources_go_back_to_the_queue() {
         Err(Error::NotFound(_))
     ));
 }
+
+#[test]
+fn extracts_and_prefs_are_kept_apart_from_the_synthesis() {
+    use ta_core::project::{FigureChoice, Idea, Level, SourceExtract};
+    let s = store();
+    let p = s.create_project("P").unwrap();
+    let a = s
+        .add_project_source(
+            &p.id,
+            &SourceInput::Youtube {
+                url: "https://youtu.be/abc".into(),
+            },
+            "Vidéo",
+        )
+        .unwrap();
+    s.set_source_status(&a.id, SourceStatus::Ready, None)
+        .unwrap();
+    // Older sources only have themes.
+    s.set_source_themes(&a.id, Some(&[theme(&a.id, "Grilles")]))
+        .unwrap();
+    let m = s.project_material(&p.id).unwrap();
+    assert_eq!((m.len(), m[0].extract.is_none()), (1, true));
+    let extract = SourceExtract {
+        overview: "o".into(),
+        ideas: vec![Idea {
+            text: "Une grille aligne.".into(),
+            topic: "Grilles".into(),
+            emphasis: 3,
+            core: true,
+            example: String::new(),
+            actions: vec![],
+            terms: vec![],
+            anchors: vec![Anchor::Time { t: 12.0 }],
+        }],
+    };
+    s.set_project_synthesis(&p.id, Some(&ProjectSynthesis::default()))
+        .unwrap();
+    s.set_source_extract(&a.id, Some(&extract)).unwrap();
+    assert_eq!(s.source_extract(&a.id).unwrap(), Some(extract.clone()));
+    assert_eq!(s.project_material(&p.id).unwrap()[0].extract, Some(extract));
+    // A new extract means a new synthesis.
+    assert_eq!(s.stale_projects().unwrap(), vec![p.id.clone()]);
+    s.set_project_synthesis(&p.id, Some(&ProjectSynthesis::default()))
+        .unwrap();
+
+    // The user's choices do not make the synthesis stale.
+    let prefs = s
+        .update_project_prefs(&p.id, |p| {
+            p.levels.insert("c1".into(), Level::Bonus);
+            p.checked.push("k1".into());
+            p.figures.insert("c1".into(), FigureChoice::Removed);
+            p.model = Some("quality".into());
+        })
+        .unwrap();
+    assert!(s.stale_projects().unwrap().is_empty());
+    let detail = s.project(&p.id).unwrap().unwrap();
+    assert_eq!(detail.prefs, prefs);
+    assert_eq!(
+        s.project_prefs(&p.id).unwrap().model.as_deref(),
+        Some("quality")
+    );
+    assert!(matches!(s.project_prefs("nope"), Err(Error::NotFound(_))));
+}
