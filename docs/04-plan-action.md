@@ -82,6 +82,10 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
   - bibliothèques CUDA livrées dans l'installeur au lieu d'être téléchargées à la demande ;
   - exe GPU inutilisable sans pilote NVIDIA (chargement différé de `nvcuda.dll` à essayer) ;
   - placements de `model-config.json` ignorés : Kyutai va toujours sur le GPU s'il est utilisable.
+- Whisper large-v3-turbo (`ta-asr`, feature `whisper`, whisper.cpp via `whisper-rs`) : ✅ passe finale de la dictée sur le GPU dans la version « carte graphique » (feature `asr-whisper`, mêmes jobs CI, `CMAKE_CUDA_ARCHITECTURES=86`), choix mesuré au doc 06 §2.7 ; repli Qwen3-ASR 0.6B / Parakeet (CPU) avec la raison. Reste :
+  - build CUDA et latence non vérifiées sur la vraie machine (pas de nvcc ni de GPU dans l'environnement de dev) ;
+  - l'import de fichiers garde la passe finale sur le CPU ;
+  - glossaire utilisateur : transmis à Whisper en prompt initial si le pipeline en reçoit un, mais aucun réglage dans l'interface.
 - Brancher `LivePipeline` (`ta-pipeline`, spike S7 ✅ en simulation) sur `ta-audio`, sur l'événement Tauri `segment-updated` et sur `ta-dictate`.
 - Décider d'un champ `topics` dans `Summary`, ou garder les sujets dans `key_points`.
 - Exposer les outils de test (`hwinfo`, `record_meeting`, `llm_lab`, `inject_test`) dans un écran **« Labo / Tester mon PC »** de l'application, pour que le porteur n'ait pas à utiliser `cargo`.
