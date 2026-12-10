@@ -153,7 +153,7 @@ Ordre de grandeur mesuré sur un processeur à 4 cœurs : en **Français + angla
 Le résumé est écrit **sur votre PC**, sans Internet, par le même moteur d'IA locale que le nettoyage de la dictée (§ 4.4).
 
 1. **Ce qu'il faut** : dans **Réglages → Gérer les modèles**, le **Moteur d'IA locale (llama.cpp)** et un modèle de langue. Le plus léger, **Qwen3.5 2B** (1,3 Go), tient sur une carte graphique de 6 Go ; si votre configuration prévoit un modèle de résumé plus gros et qu'il est téléchargé, c'est lui qui est utilisé. S'il manque quelque chose, l'onglet **Résumé** le dit et propose **Télécharger le modèle** (qui ouvre l'écran « Modèles »).
-2. Ouvrez une transcription (**Bibliothèque** → cliquez dessus), onglet **Résumé**, puis **Générer le résumé**. Après un import YouTube par sous-titres, le résumé démarre tout seul.
+2. **Le résumé démarre tout seul** après chaque import (vidéo YouTube, fichier audio ou vidéo) et après chaque réunion : l'application ouvre le compte rendu sur l'onglet **Résumé**, qui montre la progression. Si le moteur d'IA locale ou le modèle manque, l'écran **Importer** le dit **avant** de commencer (« Le résumé a besoin du moteur d'IA locale et du modèle Qwen3.5 2B (≈1,4 Go) ») avec un bouton **Télécharger** : les résumés en attente démarrent d'eux-mêmes à la fin du téléchargement. Pour une transcription plus ancienne : **Bibliothèque** → cliquez dessus → onglet **Résumé** → **Générer le résumé**.
 3. Suivez la progression : *Démarrage de l'IA locale*, *Lecture de la partie 1 sur 6*… (une partie = environ 10 minutes de vidéo), *Rédaction du résumé*. **Annuler** arrête tout de suite.
 4. À la fin : la vue d'ensemble, les points clés, les actions et décisions s'il y en a, et le **Déroulé** (une ligne par partie). Cliquez sur une heure (par exemple `10:30`) pour voir ce passage dans l'onglet **Transcription**. **Régénérer** refait le résumé. Le résumé est enregistré : il est aussi dans l'export Markdown.
 
@@ -189,6 +189,37 @@ Les fichiers audio sont gardés (jamais écrasés) dans le dossier affiché à l
 - les phrases mises au mauvais nom (heure + qui parlait vraiment), avec ou sans casque ;
 - le dossier `reunion-<date>` zippé si quelque chose cloche (il ne contient que l'enregistrement de l'essai) ;
 - tout message d'erreur (capture), en particulier si la barre **Les participants** ne bouge pas pendant la vidéo.
+
+### 4.9 Les projets : digérer plusieurs vidéos et documents (nouveau)
+Un **projet** rassemble des sources sur un même sujet (par exemple « UI design ») : vidéos YouTube, fichiers audio ou vidéo, PDF, Word (.docx), textes (.txt, .md), pages web et transcriptions de la bibliothèque. L'application résume chaque source **sur votre PC**, puis écrit une **synthèse par thèmes** : pour chaque thème, les points clés, chacun avec sa source et le moment (vidéo) ou la page (PDF) où il est dit, plus une **trame** (plan d'ensemble).
+
+**Ce qu'il faut** : les modèles du § 4.6 pour les vidéos sans sous-titres et les fichiers audio, et l'IA locale du § 4.7 pour les résumés et la synthèse (si elle manque, le projet le dit et propose **Télécharger** ; les sources attendent puis reprennent seules).
+
+1. **Projets** (menu de gauche) → tapez un nom (« UI design ») → **Créer**.
+2. Onglet **Sources** : collez **plusieurs liens YouTube, un par ligne** (et/ou des liens de pages web) → **Ajouter**. Les liens refusés sont signalés un par un.
+3. **Ajouter des fichiers** (choisissez plusieurs PDF, .docx, .txt, .md, audio ou vidéo) ou **glissez-déposez** des fichiers sur la fenêtre. **Depuis la bibliothèque** ajoute des transcriptions existantes (cases à cocher).
+4. Chaque source affiche son état : *En attente*, *Transcription*, *Résumé*, *Prête* ou *Erreur* (avec le message et **Réessayer**). Une seule source est traitée à la fois ; le bandeau du haut montre l'étape et **Annuler**.
+5. Quand les sources sont prêtes, l'onglet **Synthèse** montre la vue d'ensemble, les **thèmes** avec leurs points clés et des **pastilles de source** : cliquez sur « Titre de la vidéo · 12:34 » pour ouvrir la transcription à ce moment ; une page web s'ouvre dans le navigateur ; un PDF affiche sa page (« p. 3 »). En bas, la **Trame**.
+6. Ajouter ou retirer une source met à jour la synthèse sans refaire les résumés déjà faits. **Régénérer** la réécrit à la demande.
+
+Les pages web ne sont téléchargées **qu'au moment où vous les ajoutez** (texte lisible seulement, 8 Mo au plus) ; les documents sont lus sur votre PC.
+
+À me renvoyer : le nombre et le type de sources, le temps total, une capture de la synthèse, les points mal rangés ou mal cités (mauvaise source, mauvais moment), et les fichiers PDF/Word qui n'ont pas pu être lus (message d'erreur).
+
+### 4.10 Envoyer une synthèse vers Notion (nouveau)
+C'est la seule fonction des projets qui utilise Internet, et **seulement quand vous cliquez**.
+
+**Connecter Notion (une seule fois, 2 minutes)** :
+1. Dans le navigateur, ouvrez `notion.so/profile/integrations` → **Nouvelle intégration** → un nom (« Transcript Anything »), votre espace de travail, type **Interne** → **Enregistrer**.
+2. Copiez la **clé d'intégration interne** (elle commence par `ntn_`).
+3. Dans Notion, ouvrez la page qui recevra les comptes rendus (par exemple « Veille ») → menu **•••** en haut à droite → **Connexions** → ajoutez votre intégration. Sans ce partage, l'application ne voit pas la page.
+4. Dans l'application : **Réglages → Intégrations → Notion**, collez la clé → **Connecter**. La clé est rangée dans le **Gestionnaire d'identification de Windows** (jamais dans un fichier). Puis **Choisir la page** et choisissez la page partagée à l'étape 3.
+
+**Envoyer** : dans un projet, onglet **Synthèse** → **Envoyer vers Notion** → **Envoyer vers Notion**. Une sous-page au nom du projet est créée : titres, points clés en liste, liens vers les vidéos YouTube **au bon moment** (`&t=…`), trame et liste des sources. Un message propose **Ouvrir dans Notion**. Si vous renvoyez le même projet plus tard, **la même page est mise à jour** (son contenu est remplacé). Si vous l'avez supprimée dans Notion, une nouvelle page est créée.
+
+**Déconnecter** (Réglages → Intégrations) efface la clé du trousseau.
+
+À me renvoyer : une capture de la page Notion obtenue, le temps d'envoi pour un gros projet, et tout message d'erreur (par exemple « Notion ne trouve pas cette page »).
 
 ## 5. En cas de problème
 Faites une capture d'écran du message et envoyez-la dans la conversation.

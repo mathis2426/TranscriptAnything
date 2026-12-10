@@ -281,3 +281,13 @@ L'application de bureau dépend désormais aussi de `ta-llm` (crate interne : cl
 | ureq (déjà listé) | MIT OR Apache-2.0 | Désormais aussi dans l'application de bureau : téléchargement d'une page web **seulement quand l'utilisateur l'ajoute à un projet** (8 Mo max., adresses locales/privées refusées) |
 
 L'extraction du texte lisible des pages HTML est écrite à la main dans `ta-docs` (aucune dépendance).
+
+## Dépendances ajoutées pour l'export Notion
+| Composant | Licence | Usage |
+|---|---|---|
+| **keyring** 3.6 (`default-features = false`, features `windows-native`, `apple-native`, `linux-native`) | MIT OR Apache-2.0 | Rangement de la clé d'intégration Notion dans le trousseau du système (Gestionnaire d'identification Windows, Trousseau macOS). Jamais dans un fichier |
+| linux-keyutils | Apache-2.0 OR MIT | Trousseau du noyau Linux (développement : la clé ne survit pas à un redémarrage ; aucun D-Bus ni bibliothèque système) |
+| security-framework (2.x et 3.x), core-foundation (0.9 et 0.10) | MIT OR Apache-2.0 | Trousseau macOS (dépendances de keyring) |
+| windows-sys 0.60 / windows-targets 0.53 (et leurs `windows_*`), byteorder, zeroize | MIT OR Apache-2.0 (byteorder : Unlicense OR MIT ; zeroize : Apache-2.0 OR MIT) | Gestionnaire d'identification Windows (dépendances de keyring) |
+
+`ta-notion` n'a pas de dépendance HTTP : l'application lui fournit le transport HTTPS (`ureq`, déjà listé, avec la configuration TLS de `ta-models`). L'API Notion n'est appelée que sur action de l'utilisateur (connexion, recherche de la page, « Envoyer vers Notion »).

@@ -5,6 +5,7 @@ import { libraryEn, libraryFr } from "./library";
 import { importEn, importFr } from "./import";
 import { meetingEn, meetingFr } from "./meeting";
 import { modelsEn, modelsFr } from "./models";
+import { notionEn, notionFr } from "./notion";
 import { projectsEn, projectsFr } from "./projects";
 
 const fr = {
@@ -13,6 +14,7 @@ const fr = {
   ...libraryFr,
   ...importFr,
   ...projectsFr,
+  ...notionFr,
   ...meetingFr,
   "app.name": "Transcript Anything",
   "app.tagline": "Transcription 100 % locale",
@@ -217,6 +219,7 @@ const en: Messages = {
   ...libraryEn,
   ...importEn,
   ...projectsEn,
+  ...notionEn,
   ...meetingEn,
   "app.name": "Transcript Anything",
   "app.tagline": "100% local transcription",

@@ -1,5 +1,6 @@
 import { ArrowRight, Boxes, Monitor, Moon, Sun } from "lucide-react";
 import { LibrarySettingsSection } from "@/components/library/LibrarySettingsSection";
+import { NotionSettingsSection } from "@/components/notion/NotionSettingsSection";
 import { Card, Label, Separator } from "@/components/ui/misc";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -42,6 +43,8 @@ export function SettingsScreen() {
       </section>
 
       <LibrarySettingsSection />
+
+      <NotionSettingsSection />
 
       <section aria-labelledby="settings-appearance" className="flex flex-col gap-3">
         <h2 id="settings-appearance" className="text-lg font-bold">

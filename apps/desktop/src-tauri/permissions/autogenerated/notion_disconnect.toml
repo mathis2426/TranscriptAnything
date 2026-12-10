@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notion-disconnect"
+description = "Enables the notion_disconnect command without any pre-configured scope."
+commands.allow = ["notion_disconnect"]
+
+[[permission]]
+identifier = "deny-notion-disconnect"
+description = "Denies the notion_disconnect command without any pre-configured scope."
+commands.deny = ["notion_disconnect"]

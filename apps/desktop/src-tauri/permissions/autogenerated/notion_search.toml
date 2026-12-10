@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notion-search"
+description = "Enables the notion_search command without any pre-configured scope."
+commands.allow = ["notion_search"]
+
+[[permission]]
+identifier = "deny-notion-search"
+description = "Denies the notion_search command without any pre-configured scope."
+commands.deny = ["notion_search"]

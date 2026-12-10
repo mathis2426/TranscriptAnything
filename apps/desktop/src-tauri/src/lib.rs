@@ -11,6 +11,7 @@ mod live;
 mod llm;
 mod meeting;
 mod models;
+mod notion;
 mod overlay;
 mod project;
 mod summary;
@@ -35,6 +36,7 @@ pub fn run() {
             import::setup(app.handle());
             summary::setup(app.handle());
             project::setup(app.handle());
+            notion::setup(app.handle());
             meeting::setup(app.handle());
             if gpu::BuildGpu::current().cuda
                 && let Some(window) = app.get_webview_window("main")
@@ -102,6 +104,12 @@ pub fn run() {
             project::project_queue_status,
             project::project_cancel,
             project::project_pick_files,
+            notion::notion_status,
+            notion::notion_connect,
+            notion::notion_disconnect,
+            notion::notion_search,
+            notion::notion_set_parent,
+            notion::notion_export_project,
             meeting::meeting_status,
             meeting::meeting_start,
             meeting::meeting_pause,

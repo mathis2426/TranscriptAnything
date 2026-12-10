@@ -85,7 +85,14 @@ Variantes GPU : build par défaut CPU + Vulkan (Windows/Linux) et Metal (macOS) 
 - `rmcp` (SDK Rust officiel). Binaire `ta-mcp` en **stdio** pour Claude Desktop et autres clients, plus un endpoint Streamable HTTP sur 127.0.0.1 (token + vérification de l'Origin).
 - La spec MCP du 2026-07-28 est sans état : garder une couche MCP fine au-dessus d'un service de requêtes interne.
 - **Outils** : `search_transcripts`, `list_recordings`, `get_transcript`, `get_summary`, `list_speakers`. **Ressources** : `transcript://{id}`. **Prompts** : « résumer la réunion », « extraire les actions ». Lecture seule par défaut.
-- **Notion** : API REST officielle depuis Rust (`reqwest`). Token d'intégration stocké dans le trousseau OS (`keyring`). File Upload API pour joindre le SRT ou l'audio. Export uniquement à l'initiative de l'utilisateur.
+- **Notion** : API REST officielle depuis Rust (`ta-notion`, version d'API `2026-03-11`). Le crate ne contient que la logique (blocs, limites de 100 enfants par requête et 2000 caractères par texte, ~3 requêtes/s, `Retry-After` sur 429/529) derrière un trait `Transport` ; l'application fournit le transport HTTPS (`ureq` + TLS de `ta-models`). Token d'intégration stocké dans le trousseau OS (`keyring` 3 : Gestionnaire d'identification Windows, Trousseau macOS, keyutils Linux), jamais dans un fichier ni un log ; `notion.json` (réglages) ne garde que la page parente et la page de chaque projet exporté (mise à jour en place au ré-export, `erase_content`). Export uniquement à l'initiative de l'utilisateur. À faire : File Upload API pour joindre le SRT ou l'audio, export d'une transcription seule.
+
+### 2.7 bis Projets (synthèse multi-sources)
+- **Sources** : liens YouTube (plusieurs, un par ligne), fichiers audio/vidéo (chaîne d'import existante), documents PDF/DOCX/TXT/MD (`ta-docs`, local : `lopdf`, `zip` + `quick-xml`), pages web (téléchargées à l'ajout seulement, texte lisible extrait par `ta-docs::extract_html`), transcriptions de la bibliothèque.
+- **Stockage** (`ta-store`, migration 3) : `documents` + `document_chunks` (ancres page / titre, FTS5), `projects` (synthèse JSON, drapeau `stale`), `project_sources` (état, thèmes par source en cache).
+- **Synthèse hiérarchique** (`ta-llm::project`, adaptée à un petit modèle 8k) : résumé par source (résumé existant pour les vidéos, map par blocs pour les documents) → thèmes par source (en cache) → fusion où le LLM n'attribue que l'appartenance aux thèmes, le code déplace points et citations → trame. Ajout/retrait d'une source : seule la fusion est refaite. Repli déterministe si le modèle échoue.
+- **File** (`src-tauri/src/project.rs`) : un import et un travail LLM à la fois (verrou global du moteur partagé avec les résumés), attente du modèle puis reprise automatique après téléchargement, annulation, événements `project://changed` et `project://queue`.
+- **Résumé automatique** : chaque import (YouTube, fichier) et chaque réunion met le résumé en file (`summary::auto_start` → `enqueue`) ; il attend le modèle s'il manque.
 
 ### 2.8 Gestion des modèles
 - `models/catalog.json` versionné : URL Hugging Face figée sur une révision, sha256, taille, licence, RAM/VRAM requises.
@@ -108,7 +115,8 @@ TranscriptAnything/
 │   ├── ta-models/            # catalogue, téléchargement, checksums, détection HW
 │   ├── ta-media/             # wrappers ffmpeg / yt-dlp
 │   ├── ta-export/            # md, txt, srt, vtt, docx, json
-│   ├── ta-notion/            # client API Notion
+│   ├── ta-notion/            # client API Notion (export des synthèses de projet)
+│   ├── ta-docs/              # texte des PDF, DOCX, TXT/MD, pages web (local)
 │   ├── ta-api/               # axum HTTP local + MCP streamable
 │   └── ta-dictate/           # hotkey, injection de texte, presse-papier
 ├── models/catalog.json

@@ -68,7 +68,6 @@ export const projectsFr = {
   "project.synthesis.generated": "Écrite le {date} à partir de {count} source(s).",
   "project.synthesis.fallback": "L'IA locale n'a pas pu tout regrouper : certains thèmes sont repris tels quels.",
   "project.synthesis.writing": "Synthèse en cours d'écriture…",
-  "project.notion.send": "Envoyer vers Notion",
 
   "readiness.title": "Le résumé a besoin de l'IA locale",
   "readiness.body": "Le résumé a besoin de {items}. Téléchargez-les une fois : ensuite tout se fait sur cet ordinateur, sans Internet.",
@@ -149,7 +148,6 @@ export const projectsEn: Record<ProjectsMessageKey, string> = {
   "project.synthesis.generated": "Written on {date} from {count} source(s).",
   "project.synthesis.fallback": "The local AI could not group everything: some themes are shown as they are.",
   "project.synthesis.writing": "Writing the report…",
-  "project.notion.send": "Send to Notion",
 
   "readiness.title": "Summaries need the local AI",
   "readiness.body": "Summaries need {items}. Download them once: everything then runs on this computer, offline.",

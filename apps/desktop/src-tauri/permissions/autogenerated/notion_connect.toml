@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notion-connect"
+description = "Enables the notion_connect command without any pre-configured scope."
+commands.allow = ["notion_connect"]
+
+[[permission]]
+identifier = "deny-notion-connect"
+description = "Denies the notion_connect command without any pre-configured scope."
+commands.deny = ["notion_connect"]

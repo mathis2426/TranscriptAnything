@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
+import { NotionExportButton } from "@/components/projects/NotionExport";
 import { SummaryReadiness } from "@/components/SummaryReadiness";
 import {
   AlertDialog,
@@ -586,6 +587,7 @@ function SynthesisView({
           })}
         </p>
         <div className="flex flex-wrap gap-2">
+          <NotionExportButton projectId={projectId} disabled={writing} />
           <Button variant="outline" size="sm" onClick={regenerate} disabled={writing}>
             {writing ? <LoaderCircle className="animate-spin" aria-hidden /> : <RotateCcw aria-hidden />}
             {t("project.synthesis.regenerate")}

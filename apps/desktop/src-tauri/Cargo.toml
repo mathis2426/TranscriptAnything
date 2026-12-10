@@ -71,6 +71,10 @@ tauri-plugin-dialog = "2"
 # already in the tree; TLS from ta-models).
 ta-docs = { path = "../../../crates/ta-docs" }
 ureq = { version = "3.6", default-features = false }
+ta-notion = { path = "../../../crates/ta-notion" }
+# OS keychain for the Notion token (Windows Credential Manager, macOS
+# Keychain, Linux kernel keyutils: no D-Bus / system library needed).
+keyring = { version = "3", default-features = false, features = ["windows-native", "apple-native", "linux-native"] }
 
 [dev-dependencies]
 # Local HTTP file server (127.0.0.1 only) for the download command tests.

@@ -184,6 +184,8 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | 5.5 Doc utilisateurs | Guide « Brancher Transcript Anything à Claude Desktop / Cursor », guide Notion | Agent Docs |
 | 5.6 QA | Conformité MCP (MCP Inspector CLI), tests d'intégration Notion sur un espace de test | Agent QA |
 
+**Avancement (projets, hors calendrier initial)** : les **Projets** (synthèse par thèmes de vidéos, fichiers, documents et pages web, voir doc 03 § 2.7 bis) sont livrés avec l'export de leur synthèse vers Notion (5.4 partiel : connexion par clé d'intégration dans le trousseau, choix de la page parente, création puis mise à jour de la même page). Restent pour 5.4 : export d'une transcription seule, base Notion cible, pièce jointe SRT.
+
 **Jalon J5** : depuis Claude Desktop, demander « Quelles actions m'ont été assignées dans mes réunions cette semaine ? » → réponse fondée sur la bibliothèque locale. Export d'un CR dans Notion en 1 clic.
 
 ---

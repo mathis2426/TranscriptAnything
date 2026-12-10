@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notion-status"
+description = "Enables the notion_status command without any pre-configured scope."
+commands.allow = ["notion_status"]
+
+[[permission]]
+identifier = "deny-notion-status"
+description = "Denies the notion_status command without any pre-configured scope."
+commands.deny = ["notion_status"]
