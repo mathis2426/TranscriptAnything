@@ -1,5 +1,9 @@
 //! Whether the live dictation can run Kyutai stt-1b-en_fr on the NVIDIA GPU
-//! (pass 1 of the mixed profile, doc 06 §2.1).
+//! (pass 1 of the mixed profile, doc 06 §2.1), and Whisper large-v3-turbo
+//! (final pass 2, doc 06 §2.7).
+//!
+//! Each has its own verdict ([`GpuVerdicts`]): Whisper needs less memory
+//! than Kyutai, and one failing on the GPU does not take the other down.
 //!
 //! Only the GPU build of the app can: feature `asr-kyutai` and
 //! `RUSTFLAGS="--cfg ta_cuda"` ([`ta_asr::registry::KYUTAI_CUDA`]). A
@@ -27,11 +31,17 @@ use ta_models::{Backend, ComputeCapability, GpuVendor, HardwareInfo};
 /// that turns out too small fails the warm-up and falls back cleanly.
 pub const KYUTAI_MIN_VRAM_MB: u64 = 3_584;
 
+/// Smallest total VRAM worth trying Whisper turbo q5_0 on: ≈ 0.55 GB of
+/// weights, ≈ 0.3 GB of CUDA buffers (beam search 5) and the CUDA context.
+pub const WHISPER_MIN_VRAM_MB: u64 = 2_048;
+
 /// What this build can do on a GPU.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuildGpu {
     /// Kyutai compiled with CUDA (the GPU build of the app).
     pub cuda: bool,
+    /// Whisper (whisper.cpp) compiled with CUDA (the GPU build of the app).
+    pub whisper_cuda: bool,
     /// Compute capability the CUDA kernels were compiled for, when known.
     pub compute_cap: Option<ComputeCapability>,
 }
@@ -41,6 +51,7 @@ impl BuildGpu {
     pub fn current() -> Self {
         Self {
             cuda: ta_asr::registry::KYUTAI_CUDA,
+            whisper_cuda: ta_asr::registry::WHISPER_CUDA,
             compute_cap: ta_asr::registry::cuda_compute_cap()
                 .map(|(major, minor)| ComputeCapability::new(major, minor)),
         }
@@ -70,8 +81,46 @@ impl GpuLive {
     }
 }
 
+/// GPU verdicts of the two speech models that can run on it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GpuVerdicts {
+    /// Kyutai, live pass 1.
+    pub live: GpuLive,
+    /// Whisper, final pass 2.
+    pub final_pass: GpuLive,
+    /// This build has the CUDA Whisper: when it cannot use the GPU, the
+    /// stand-in final pass says why (not worth saying in CPU builds).
+    pub final_gpu_build: bool,
+}
+
+/// Only the live verdict is known (callers that never use the GPU for the
+/// final pass, e.g. file import): Whisper stays off the GPU.
+impl From<&GpuLive> for GpuVerdicts {
+    fn from(live: &GpuLive) -> Self {
+        Self {
+            live: live.clone(),
+            final_pass: GpuLive::Unusable(FINAL_PASS_ON_CPU.into()),
+            final_gpu_build: false,
+        }
+    }
+}
+
+impl From<&GpuVerdicts> for GpuVerdicts {
+    fn from(v: &GpuVerdicts) -> Self {
+        v.clone()
+    }
+}
+
 /// Reason given by builds without CUDA.
 pub const NO_GPU_BUILD: &str = "version sans carte graphique : Kyutai demande la version « carte graphique (NVIDIA) » de l'application";
+
+/// Reason given for Whisper where only the CPU engines are used (file
+/// import, which has no GPU verdict of its own yet).
+pub const FINAL_PASS_ON_CPU: &str =
+    "la transcription de fichiers utilise pour l'instant les modèles du processeur";
+
+/// Reason given for Whisper by builds without its CUDA kernels.
+pub const NO_WHISPER_GPU_BUILD: &str = "version sans carte graphique : Whisper demande la version « carte graphique (NVIDIA) » de l'application";
 
 fn unusable(detail: impl std::fmt::Display) -> GpuLive {
     GpuLive::Unusable(format!("carte graphique non utilisable : {detail}"))
@@ -82,25 +131,10 @@ pub fn verdict(build: &BuildGpu, gpu: Option<&NvidiaGpu>) -> GpuLive {
     if !build.cuda {
         return GpuLive::Unusable(NO_GPU_BUILD.into());
     }
-    let Some(gpu) = gpu else {
-        return unusable("aucune carte NVIDIA détectée (pilote NVIDIA absent ?)");
+    let gpu = match supported_gpu(build, gpu) {
+        Ok(gpu) => gpu,
+        Err(v) => return v,
     };
-    let Some(cc) = gpu.compute_capability else {
-        return unusable(format!(
-            "génération de « {} » illisible (pilote NVIDIA trop ancien ?)",
-            gpu.name
-        ));
-    };
-    if let Some(min) = build.compute_cap
-        && cc < min
-    {
-        return unusable(format!(
-            "« {} » (compute capability {}) est plus ancienne que ce que gère cette version (compute capability {} ou plus)",
-            gpu.name,
-            cc.label(),
-            min.label()
-        ));
-    }
     if gpu.vram_total_mb < KYUTAI_MIN_VRAM_MB {
         return unusable(format!(
             "« {} » n'a que {:.1} Go de mémoire, Kyutai en demande environ {:.1}",
@@ -111,15 +145,77 @@ pub fn verdict(build: &BuildGpu, gpu: Option<&NvidiaGpu>) -> GpuLive {
     }
     // bf16 needs the GPU (Ampere, CC 8.0+) and kernels compiled for 8.0+
     // (candle only builds its bf16 kernels for those architectures).
-    let bf16 = cc.supports_bf16() && build.compute_cap.is_none_or(|b| b.supports_bf16());
+    let bf16 = gpu
+        .compute_capability
+        .is_some_and(ComputeCapability::supports_bf16)
+        && build.compute_cap.is_none_or(|b| b.supports_bf16());
     GpuLive::Usable {
         gpu: gpu.name.clone(),
         dtype: if bf16 { "bf16" } else { "f16" },
     }
 }
 
+/// The cheap check for Whisper (final pass): same build and GPU checks as
+/// [`verdict`], with Whisper's smaller memory floor. The weights are q5_0
+/// whatever the GPU (`dtype`).
+pub fn final_verdict(build: &BuildGpu, gpu: Option<&NvidiaGpu>) -> GpuLive {
+    if !build.whisper_cuda {
+        return GpuLive::Unusable(NO_WHISPER_GPU_BUILD.into());
+    }
+    let gpu = match supported_gpu(build, gpu) {
+        Ok(gpu) => gpu,
+        Err(v) => return v,
+    };
+    if gpu.vram_total_mb < WHISPER_MIN_VRAM_MB {
+        return unusable(format!(
+            "« {} » n'a que {:.1} Go de mémoire, Whisper en demande environ {:.1}",
+            gpu.name,
+            gpu.vram_total_mb as f64 / 1024.0,
+            WHISPER_MIN_VRAM_MB as f64 / 1024.0
+        ));
+    }
+    GpuLive::Usable {
+        gpu: gpu.name.clone(),
+        dtype: "q5_0",
+    }
+}
+
+/// An NVIDIA GPU whose generation the CUDA kernels of this build support.
+fn supported_gpu<'a>(
+    build: &BuildGpu,
+    gpu: Option<&'a NvidiaGpu>,
+) -> Result<&'a NvidiaGpu, GpuLive> {
+    let Some(gpu) = gpu else {
+        return Err(unusable(
+            "aucune carte NVIDIA détectée (pilote NVIDIA absent ?)",
+        ));
+    };
+    let Some(cc) = gpu.compute_capability else {
+        return Err(unusable(format!(
+            "génération de « {} » illisible (pilote NVIDIA trop ancien ?)",
+            gpu.name
+        )));
+    };
+    if let Some(min) = build.compute_cap
+        && cc < min
+    {
+        return Err(unusable(format!(
+            "« {} » (compute capability {}) est plus ancienne que ce que gère cette version (compute capability {} ou plus)",
+            gpu.name,
+            cc.label(),
+            min.label()
+        )));
+    }
+    Ok(gpu)
+}
+
 /// French reason for a Kyutai load or warm-up failure on the GPU.
 pub fn failure_reason(e: &ta_core::Error) -> String {
+    model_failure_reason(e, "Kyutai")
+}
+
+/// French reason for a load or warm-up failure of `model` on the GPU.
+pub fn model_failure_reason(e: &ta_core::Error, model: &str) -> String {
     let m = e.to_string();
     let detail = if m.contains("OUT_OF_MEMORY") || m.contains("out of memory") {
         "mémoire de la carte graphique insuffisante (fermez les jeux et logiciels qui l'utilisent, puis redémarrez l'application)".to_owned()
@@ -135,7 +231,7 @@ pub fn failure_reason(e: &ta_core::Error) -> String {
         ta_core::Error::ModelUnavailable(_) | ta_core::Error::Io(_)
     ) {
         format!(
-            "fichiers du modèle Kyutai illisibles, retéléchargez-le depuis l'écran « Modèles » ({m})"
+            "fichiers du modèle {model} illisibles, retéléchargez-le depuis l'écran « Modèles » ({m})"
         )
     } else {
         m
@@ -171,8 +267,11 @@ impl GpuProbe for SystemProbe {
 pub struct LiveGpu {
     build: BuildGpu,
     probe: Box<dyn GpuProbe>,
+    probed: OnceLock<Option<NvidiaGpu>>,
     checked: OnceLock<GpuLive>,
     failure: Mutex<Option<String>>,
+    final_checked: OnceLock<GpuLive>,
+    final_failure: Mutex<Option<String>>,
 }
 
 impl LiveGpu {
@@ -180,8 +279,11 @@ impl LiveGpu {
         Self {
             build,
             probe: Box::new(probe),
+            probed: OnceLock::new(),
             checked: OnceLock::new(),
             failure: Mutex::new(None),
+            final_checked: OnceLock::new(),
+            final_failure: Mutex::new(None),
         }
     }
 
@@ -206,15 +308,49 @@ impl LiveGpu {
             return GpuLive::Unusable(reason);
         }
         self.checked
-            .get_or_init(|| {
-                let gpu = if self.build.cuda {
-                    self.probe.nvidia_gpu()
-                } else {
-                    None
-                };
-                verdict(&self.build, gpu.as_ref())
-            })
+            .get_or_init(|| verdict(&self.build, self.gpu()))
             .clone()
+    }
+
+    /// The NVIDIA GPU, probed once and only by GPU builds.
+    fn gpu(&self) -> Option<&NvidiaGpu> {
+        self.probed
+            .get_or_init(|| {
+                (self.build.cuda || self.build.whisper_cuda)
+                    .then(|| self.probe.nvidia_gpu())
+                    .flatten()
+            })
+            .as_ref()
+    }
+
+    /// Verdict of Whisper (final pass), like [`LiveGpu::status`].
+    pub fn final_status(&self) -> GpuLive {
+        if let Some(reason) = self
+            .final_failure
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+        {
+            return GpuLive::Unusable(reason);
+        }
+        self.final_checked
+            .get_or_init(|| final_verdict(&self.build, self.gpu()))
+            .clone()
+    }
+
+    /// Both verdicts.
+    pub fn verdicts(&self) -> GpuVerdicts {
+        GpuVerdicts {
+            live: self.status(),
+            final_pass: self.final_status(),
+            final_gpu_build: self.build.whisper_cuda,
+        }
+    }
+
+    /// Whisper failed on the GPU: CPU final pass for the rest of the process.
+    pub fn record_final_failure(&self, reason: String) {
+        let mut failure = self.final_failure.lock().unwrap_or_else(|e| e.into_inner());
+        failure.get_or_insert(reason);
     }
 
     /// Kyutai failed on the GPU: Nemotron (CPU) for the rest of the process.
@@ -232,6 +368,7 @@ pub(crate) mod tests {
 
     pub(crate) const GPU_BUILD: BuildGpu = BuildGpu {
         cuda: true,
+        whisper_cuda: true,
         compute_cap: Some(ComputeCapability::new(8, 6)),
     };
 
@@ -268,6 +405,7 @@ pub(crate) mod tests {
     fn cpu_build_never_uses_the_gpu() {
         let cpu = BuildGpu {
             cuda: false,
+            whisper_cuda: false,
             compute_cap: None,
         };
         let r = reason(verdict(&cpu, Some(&rtx((8, 9), 8192))));
@@ -290,6 +428,7 @@ pub(crate) mod tests {
         // since its PTX has no bf16 kernels.
         let turing = BuildGpu {
             cuda: true,
+            whisper_cuda: true,
             compute_cap: Some(ComputeCapability::new(7, 5)),
         };
         for cc in [(7, 5), (8, 6)] {
@@ -304,6 +443,7 @@ pub(crate) mod tests {
         // Unknown build target (local build): the GPU decides.
         let local = BuildGpu {
             cuda: true,
+            whisper_cuda: true,
             compute_cap: None,
         };
         assert!(matches!(
@@ -358,12 +498,63 @@ pub(crate) mod tests {
         let cpu = LiveGpu::new(
             BuildGpu {
                 cuda: false,
+                whisper_cuda: false,
                 compute_cap: None,
             },
             FakeProbe(Some(rtx((8, 6), 8192)), Arc::clone(&calls)),
         );
         assert!(!cpu.status().is_usable());
         assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn whisper_has_its_own_verdict() {
+        // A 3 GB card: too small for Kyutai, enough for Whisper q5_0.
+        let small = rtx((8, 6), 3072);
+        assert!(!verdict(&GPU_BUILD, Some(&small)).is_usable());
+        assert_eq!(
+            final_verdict(&GPU_BUILD, Some(&small)),
+            GpuLive::Usable {
+                gpu: "NVIDIA GeForce RTX test".into(),
+                dtype: "q5_0"
+            }
+        );
+        let r = reason(final_verdict(&GPU_BUILD, Some(&rtx((8, 6), 1024))));
+        assert!(r.contains("Whisper en demande environ 2.0"), "{r}");
+        let r = reason(final_verdict(&GPU_BUILD, Some(&rtx((7, 5), 8192))));
+        assert!(r.contains("compute capability 7.5"), "{r}");
+        let r = reason(final_verdict(&GPU_BUILD, None));
+        assert!(r.contains("aucune carte NVIDIA"), "{r}");
+        // A build with CUDA Kyutai only.
+        let kyutai_only = BuildGpu {
+            whisper_cuda: false,
+            ..GPU_BUILD
+        };
+        let r = reason(final_verdict(&kyutai_only, Some(&rtx((8, 6), 8192))));
+        assert_eq!(r, NO_WHISPER_GPU_BUILD);
+    }
+
+    #[test]
+    fn final_failures_do_not_touch_kyutai() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let gpu = LiveGpu::new(
+            GPU_BUILD,
+            FakeProbe(Some(rtx((8, 6), 6144)), Arc::clone(&calls)),
+        );
+        let v = gpu.verdicts();
+        assert!(v.live.is_usable() && v.final_pass.is_usable() && v.final_gpu_build);
+        gpu.record_final_failure("carte graphique non utilisable : mémoire".into());
+        let v = gpu.verdicts();
+        assert!(v.live.is_usable());
+        assert_eq!(
+            v.final_pass,
+            GpuLive::Unusable("carte graphique non utilisable : mémoire".into())
+        );
+        // One probe for both verdicts.
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        // Callers with the live verdict only never put Whisper on the GPU.
+        let v = GpuVerdicts::from(&gpu.status());
+        assert!(!v.final_pass.is_usable() && !v.final_gpu_build);
     }
 
     #[test]

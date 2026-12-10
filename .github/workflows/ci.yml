@@ -187,7 +187,7 @@ jobs:
           sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "curand", "curand_dev", "nvrtc", "nvrtc_dev", "visual_studio_integration"]'
       # nvcc needs cl.exe on PATH (MSVC developer environment).
       - uses: ilammy/msvc-dev-cmd@v1
-      - name: Build asr_lab (Kyutai CUDA + sherpa CPU)
+      - name: Build asr_lab (Kyutai + Whisper CUDA, sherpa CPU)
         env:
           # The runner's MSVC can be newer than what CUDA 12.6 officially lists.
           NVCC_PREPEND_FLAGS: "-allow-unsupported-compiler"
@@ -196,7 +196,9 @@ jobs:
           # Ampere (RTX 30) PTX; newer GPUs JIT it. Adjust once the owner's
           # target PCs are known (docs/07-materiel-memoire.md).
           CUDA_COMPUTE_CAP: "86"
-        run: cargo build --release --locked -p ta-asr --features kyutai,sherpa --example asr_lab
+          # Same generation for the whisper.cpp (ggml) CUDA kernels.
+          CMAKE_CUDA_ARCHITECTURES: "86"
+        run: cargo build --release --locked -p ta-asr --features kyutai,sherpa,whisper --example asr_lab
       - name: Assemble CUDA lab
         shell: pwsh
         run: |
@@ -234,6 +236,9 @@ jobs:
       # app checks it at runtime and falls back to the CPU model on older
       # cards. See docs/07-materiel-memoire.md before changing it.
       CUDA_COMPUTE_CAP: "86"
+      # Same generation for the whisper.cpp (ggml) CUDA kernels of the final
+      # pass (Whisper large-v3-turbo, doc 06 §2.7).
+      CMAKE_CUDA_ARCHITECTURES: "86"
       # The runner's MSVC can be newer than what CUDA 12.6 officially lists.
       NVCC_PREPEND_FLAGS: "-allow-unsupported-compiler"
       # RUSTFLAGS replaces .cargo/config.toml rustflags: keep crt-static.
@@ -287,7 +292,7 @@ jobs:
           Get-ChildItem $out | Format-Table Name, Length
 
       - name: Build NSIS installer (GPU)
-        run: pnpm --filter desktop tauri build --bundles nsis --features asr-kyutai --config src-tauri/tauri.gpu.conf.json
+        run: pnpm --filter desktop tauri build --bundles nsis --features asr-kyutai,asr-whisper --config src-tauri/tauri.gpu.conf.json
 
       - uses: actions/upload-artifact@v7
         with:

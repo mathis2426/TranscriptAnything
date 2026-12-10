@@ -142,3 +142,8 @@ Au chargement, l'application vérifie (via NVML) la carte NVIDIA, sa compute cap
 - **Pilote NVIDIA obligatoire au démarrage** : cudarc est lié dynamiquement à `nvcuda.dll` (fourni par le pilote). Sur un PC sans pilote NVIDIA, l'exe GPU ne démarre pas : il faut la version normale. Piste d'amélioration : chargement différé (`/DELAYLOAD:nvcuda.dll`), non essayé.
 - **VRAM** : Kyutai ≈ 2 Go de poids bf16 + Mimi ≈ 0,4 Go (f32) + contexte CUDA, soit ≈ 3 Go. Cela tient sur 6 Go, mais avec le LLM de nettoyage sur le GPU (pas encore branché), le budget sera juste.
 - **Plusieurs GPU NVIDIA** : candle utilise le périphérique CUDA 0. La vérification lit la première carte NVIDIA vue par NVML. Ce sont les mêmes sur un PC à une seule carte NVIDIA.
+
+### 8.1 Passe finale sur le GPU : Whisper large-v3-turbo (ajout du 2026-12-09)
+
+L'installeur GPU compile aussi la feature `asr-whisper` (whisper.cpp + noyaux CUDA de ggml, `CMAKE_CUDA_ARCHITECTURES=86`, mêmes cartes couvertes que Kyutai). La passe finale de la dictée (profils mixte, français et anglais) passe alors à **Whisper large-v3-turbo quantifié q5_0** sur le GPU : ≈ 0,55 Go de poids, **≈ 0,9 Go de VRAM** au total (estimation : tampons de calcul de la recherche en faisceau, contexte CUDA partagé avec candle). Budget du PC cible : Kyutai ≈ 2,5–3 Go + Whisper ≈ 0,9 Go + LLM de nettoyage 2B ≈ 1,6 Go ≈ 5 Go sur 6 Go ; la calibration (préréglage Équilibré) retient exactement cette combinaison. Vérification propre à Whisper : compute capability de la build et au moins 2 Go de VRAM ; un échec au chargement (mémoire, pilote) est mémorisé et la passe finale revient sur le CPU avec la raison, sans toucher à Kyutai. Mesures et choix : doc 06 §2.7.
+

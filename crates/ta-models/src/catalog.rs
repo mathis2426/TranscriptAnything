@@ -61,7 +61,10 @@ pub enum Runtime {
 /// build). A runtime absent from this table, or listed with no backend,
 /// runs on the CPU only, whatever the catalog's `recommended_accel` says.
 ///
-/// - `llama_cpp`, `whisper_cpp`, `transcribe_cpp` (ggml): CUDA, Vulkan, Metal.
+/// - `llama_cpp`, `transcribe_cpp` (ggml): CUDA, Vulkan, Metal.
+/// - `whisper_cpp`: CUDA only — `ta-asr` (feature `whisper`) is built with
+///   the ggml CUDA kernels in the GPU installer (`--cfg ta_cuda`) and for
+///   the CPU elsewhere; the live dictation only uses it on the GPU.
 /// - `candle` (Kyutai): CUDA and Metal; no Vulkan backend in candle.
 /// - `sherpa_onnx`: CPU only — `ta-asr` (feature `sherpa`) links the
 ///   CPU-only sherpa-onnx library.
@@ -70,10 +73,7 @@ pub const RUNTIME_GPU_BACKENDS: [(Runtime, &[Accel]); 5] = [
         Runtime::LlamaCpp,
         &[Accel::Cuda, Accel::Vulkan, Accel::Metal],
     ),
-    (
-        Runtime::WhisperCpp,
-        &[Accel::Cuda, Accel::Vulkan, Accel::Metal],
-    ),
+    (Runtime::WhisperCpp, &[Accel::Cuda]),
     (
         Runtime::TranscribeCpp,
         &[Accel::Cuda, Accel::Vulkan, Accel::Metal],

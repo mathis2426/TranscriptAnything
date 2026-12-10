@@ -8,10 +8,12 @@
 //! [`crate::models::models_dir`]`/<catalog id>/`. Nothing is ever
 //! downloaded here: a missing model is a clear error that names it.
 //!
-//! Every model runs on the CPU (sherpa-onnx), except Kyutai stt-1b-en_fr for
-//! live pass 1 of the mixed profile in the GPU build of the app, on an NVIDIA
-//! GPU that passes [`crate::gpu`]'s checks. Otherwise Nemotron (CPU) stands in
-//! for it and [`ModelPick::reason`] says why.
+//! Every model runs on the CPU (sherpa-onnx), except in the GPU build of the
+//! app, on an NVIDIA GPU that passes [`crate::gpu`]'s checks: Kyutai
+//! stt-1b-en_fr for live pass 1 of the mixed profile, and Whisper
+//! large-v3-turbo (whisper.cpp) for the final pass 2 of every live profile
+//! (doc 06 §2.7). Otherwise Nemotron and Qwen3-ASR 0.6B / Parakeet (CPU)
+//! stand in for them and [`ModelPick::reason`] says why.
 //!
 //! The cleaning LLM (pass 3b) is optional: the `cleaning` model of the
 //! chosen configuration, run by llama-server ([`crate::llm`]) with the
@@ -32,7 +34,7 @@ use ta_core::vad::{Vad, VadConfig};
 use ta_models::{Catalog, ModelEntry, Role, Runtime};
 use ta_pipeline::{Cleaner, LiveEngines};
 
-use crate::gpu::{self, GpuLive, LiveGpu};
+use crate::gpu::{self, GpuLive, GpuVerdicts, LiveGpu};
 use crate::lab::{ChosenConfiguration, MODEL_CONFIG_FILE};
 use crate::llm::{CleaningEngine, CleaningLaunch, CleaningStatus};
 
@@ -84,14 +86,18 @@ impl ModelRole {
 
     /// Whether the live dictation of this build can load `entry` for this
     /// role under `profile`: a sherpa-onnx model (the CPU runtime compiled
-    /// into the app), or a candle model (Kyutai) for live pass 1 when `gpu`
-    /// is usable (Kyutai is only real-time on a GPU, doc 06; the final pass
-    /// stays on the CPU), that `ta-asr` can build for the role.
-    /// transcribe.cpp is not integrated yet.
-    fn can_load(self, entry: &ModelEntry, profile: &LanguageProfile, gpu: &GpuLive) -> bool {
+    /// into the app), a candle model (Kyutai) for live pass 1 when its GPU
+    /// verdict is usable (Kyutai is only real-time on a GPU, doc 06), or a
+    /// whisper.cpp model (Whisper) for the final pass when its GPU verdict
+    /// is usable (only the GPU build has the CUDA Whisper), that `ta-asr` can
+    /// build for the role. transcribe.cpp is not integrated yet.
+    fn can_load(self, entry: &ModelEntry, profile: &LanguageProfile, gpu: &GpuVerdicts) -> bool {
         let runtime = match entry.runtime {
             Some(Runtime::SherpaOnnx) => true,
-            Some(Runtime::Candle) => self == ModelRole::LivePass1 && gpu.is_usable(),
+            Some(Runtime::Candle) => self == ModelRole::LivePass1 && gpu.live.is_usable(),
+            Some(Runtime::WhisperCpp) => {
+                self == ModelRole::FinalPass2 && gpu.final_pass.is_usable()
+            }
             _ => false,
         };
         runtime
@@ -118,18 +124,19 @@ pub struct ModelPick {
     /// build knows a specific reason (no GPU build, unusable GPU…).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
-    /// GPU the model runs on and its weight type (« NVIDIA GeForce RTX 3060
-    /// · bf16 »); `None`: the processor.
+    /// GPU the model runs on, with the weight type of Kyutai (« NVIDIA
+    /// GeForce RTX 3060 · bf16 »); `None`: the processor.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gpu: Option<String>,
 }
 
 impl ModelPick {
-    fn of(role: ModelRole, entry: &ModelEntry, gpu: &GpuLive) -> Self {
-        let on_gpu = match gpu {
-            GpuLive::Usable { gpu, dtype } if entry.runtime == Some(Runtime::Candle) => {
+    fn of(role: ModelRole, entry: &ModelEntry, gpu: &GpuVerdicts) -> Self {
+        let on_gpu = match (entry.runtime, &gpu.live, &gpu.final_pass) {
+            (Some(Runtime::Candle), GpuLive::Usable { gpu, dtype }, _) => {
                 Some(format!("{gpu} · {dtype}"))
             }
+            (Some(Runtime::WhisperCpp), _, GpuLive::Usable { gpu, .. }) => Some(gpu.clone()),
             _ => None,
         };
         ModelPick {
@@ -241,12 +248,18 @@ fn live_check(profile: &LanguageProfile) -> Result<(), String> {
 /// list the role and the profile and that this build can load
 /// ([`ModelRole::can_load`]); `default` entries win over `candidate` ones.
 /// With the current catalog: Silero VAD + Nemotron 3.5 Streaming for every
-/// live profile (Kyutai for the mixed profile when `gpu` is usable), then
-/// Parakeet TDT v3 for French and English, and Qwen3-ASR 0.6B for the mixed
-/// profile (Parakeet translates mixed French/English into English, doc 06
-/// §1.1, so the catalog does not list it for `fr_en_mixed`; Qwen3-ASR 1.7B
-/// is not sherpa-onnx).
-pub fn pick_models(profile: &LanguageProfile, gpu: &GpuLive) -> Result<LiveModels, String> {
+/// live profile (Kyutai for the mixed profile when its GPU verdict is
+/// usable), then Whisper large-v3-turbo on the GPU when its verdict is
+/// usable, else Parakeet TDT v3 for French and English and Qwen3-ASR 0.6B
+/// for the mixed profile (Parakeet translates mixed French/English into
+/// English, doc 06 §1.1, so the catalog does not list it for `fr_en_mixed`;
+/// Qwen3-ASR 1.7B is not sherpa-onnx). In the GPU build, a CPU final pass
+/// standing in for Whisper names it, with the reason.
+pub fn pick_models(
+    profile: &LanguageProfile,
+    gpu: impl Into<GpuVerdicts>,
+) -> Result<LiveModels, String> {
+    let gpu = &gpu.into();
     live_check(profile)?;
     let catalog = catalog()?;
     let pick = |role: ModelRole| -> Result<ModelPick, String> {
@@ -263,10 +276,21 @@ pub fn pick_models(profile: &LanguageProfile, gpu: &GpuLive) -> Result<LiveModel
                 )
             })
     };
+    let mut batch = pick(ModelRole::FinalPass2)?;
+    if let (true, GpuLive::Unusable(reason)) = (gpu.final_gpu_build, &gpu.final_pass) {
+        let whisper = catalog
+            .for_profile(profile, Role::FinalPass2)
+            .into_iter()
+            .find(|m| m.runtime == Some(Runtime::WhisperCpp) && registry::spec(&m.id).is_some());
+        if let Some(whisper) = whisper.filter(|w| w.id != batch.model_id) {
+            batch.replaces = Some(whisper.name.clone());
+            batch.reason = Some(reason.clone());
+        }
+    }
     Ok(LiveModels {
         vad: pick(ModelRole::Vad)?,
         streaming: pick(ModelRole::LivePass1)?,
-        batch: pick(ModelRole::FinalPass2)?,
+        batch,
         // Without a calibration: the smallest cleaning model, on the CPU.
         cleaning: crate::llm::default_cleaning_model(catalog, profile)
             .map(|e| cleaning_pick(e, Ok(LaunchPlacement::default()))),
@@ -286,8 +310,9 @@ pub fn pick_models(profile: &LanguageProfile, gpu: &GpuLive) -> Result<LiveModel
 pub fn plan_models(
     profile: &LanguageProfile,
     chosen: Option<&ChosenConfiguration>,
-    gpu: &GpuLive,
+    gpu: impl Into<GpuVerdicts>,
 ) -> Result<LiveModels, String> {
+    let gpu = &gpu.into();
     let defaults = pick_models(profile, gpu)?;
     let Some(chosen) = chosen.filter(|c| &c.profile == profile) else {
         return Ok(defaults);
@@ -306,13 +331,15 @@ pub fn plan_models(
                 ModelPick::of(default.role, entry, gpu)
             }
             entry => {
-                let reason = match (entry, gpu) {
-                    (Some(e), GpuLive::Unusable(reason))
-                        if e.runtime == Some(Runtime::Candle)
-                            && default.role == ModelRole::LivePass1 =>
-                    {
-                        Some(reason.clone())
-                    }
+                let reason = match (entry.and_then(|e| e.runtime), default.role) {
+                    (Some(Runtime::Candle), ModelRole::LivePass1) => match &gpu.live {
+                        GpuLive::Unusable(reason) => Some(reason.clone()),
+                        GpuLive::Usable { .. } => None,
+                    },
+                    (Some(Runtime::WhisperCpp), ModelRole::FinalPass2) => match &gpu.final_pass {
+                        GpuLive::Unusable(reason) => Some(reason.clone()),
+                        GpuLive::Usable { .. } => None,
+                    },
                     _ => None,
                 };
                 let name = entry
@@ -440,7 +467,7 @@ pub fn presence(
     root: Option<&Path>,
     profile: &LanguageProfile,
     chosen: Option<&ChosenConfiguration>,
-    gpu: &GpuLive,
+    gpu: impl Into<GpuVerdicts>,
 ) -> Result<Vec<ModelPresence>, String> {
     let models = plan_models(profile, chosen, gpu)?;
     let row = |pick: &ModelPick, found: Result<PathBuf, String>, optional: bool| {
@@ -628,6 +655,9 @@ pub struct DiskLoader {
 enum LoadFailure {
     /// Kyutai could not run on the GPU (French reason): retry on the CPU.
     Gpu(String),
+    /// Whisper could not run on the GPU (French reason): retry with the CPU
+    /// final pass.
+    FinalGpu(String),
     /// Anything else (French message).
     Other(String),
 }
@@ -648,6 +678,17 @@ fn warm_up(engine: &mut dyn StreamingAsr) -> ta_core::Result<()> {
     Ok(())
 }
 
+/// [`warm_up`] for a batch engine (Whisper on the GPU).
+fn warm_up_batch(engine: &dyn AsrEngine) -> ta_core::Result<()> {
+    engine
+        .transcribe(
+            &vec![0.0; ENGINE_SAMPLE_RATE as usize],
+            0.0,
+            &ta_core::asr::AsrOptions::default(),
+        )
+        .map(drop)
+}
+
 impl DiskLoader {
     pub fn new(root: Option<PathBuf>, config_dir: Option<PathBuf>, gpu: Arc<LiveGpu>) -> Self {
         Self {
@@ -662,7 +703,11 @@ impl DiskLoader {
     }
 
     /// [`plan_models`] with [`CleaningPick::on_disk`] filled.
-    fn plan_on_disk(&self, profile: &LanguageProfile, gpu: &GpuLive) -> Result<LiveModels, String> {
+    fn plan_on_disk(
+        &self,
+        profile: &LanguageProfile,
+        gpu: &GpuVerdicts,
+    ) -> Result<LiveModels, String> {
         let mut models = plan_models(profile, self.chosen().as_ref(), gpu)?;
         if let (Some(cleaning), Some(root)) = (models.cleaning.as_mut(), self.root.as_deref()) {
             cleaning.on_disk = cleaning_files(root, cleaning).is_ok();
@@ -673,7 +718,7 @@ impl DiskLoader {
     fn load_with(
         &self,
         profile: &LanguageProfile,
-        gpu: &GpuLive,
+        gpu: &GpuVerdicts,
         progress: &dyn Fn(LoadProgress),
     ) -> Result<LoadedEngines, LoadFailure> {
         let models = self.plan_on_disk(profile, gpu)?;
@@ -721,7 +766,7 @@ impl DiskLoader {
             },
         });
         let mut streaming_request = request(&models.streaming, &dirs[1]);
-        let streaming = match gpu {
+        let streaming = match &gpu.live {
             GpuLive::Usable { dtype, .. } if on_gpu => {
                 streaming_request.placement = LaunchPlacement {
                     placement: Placement::Gpu,
@@ -740,15 +785,33 @@ impl DiskLoader {
                 .map_err(|e| french_engine_error(&models.streaming.name, &e))?,
         };
 
+        let final_on_gpu = models.batch.gpu.is_some() && gpu.final_pass.is_usable();
         progress(LoadProgress {
             step: 3,
             total,
-            name: models.batch.name.clone(),
+            name: if final_on_gpu {
+                format!("{} (carte graphique)", models.batch.name)
+            } else {
+                models.batch.name.clone()
+            },
         });
-        let batch: Arc<dyn AsrEngine> = Arc::from(
-            reg.create_batch(&request(&models.batch, &dirs[2]))
-                .map_err(|e| french_engine_error(&models.batch.name, &e))?,
-        );
+        let mut batch_request = request(&models.batch, &dirs[2]);
+        let batch: Arc<dyn AsrEngine> = if final_on_gpu {
+            batch_request.placement = LaunchPlacement {
+                placement: Placement::Gpu,
+                ..LaunchPlacement::default()
+            };
+            let gpu_failure =
+                |e: ta_core::Error| LoadFailure::FinalGpu(gpu::model_failure_reason(&e, "Whisper"));
+            let engine = reg.create_batch(&batch_request).map_err(gpu_failure)?;
+            warm_up_batch(engine.as_ref()).map_err(gpu_failure)?;
+            Arc::from(engine)
+        } else {
+            Arc::from(
+                reg.create_batch(&batch_request)
+                    .map_err(|e| french_engine_error(&models.batch.name, &e))?,
+            )
+        };
         if llm_step && let Some(c) = &models.cleaning {
             progress(LoadProgress {
                 step: 4,
@@ -811,7 +874,7 @@ fn load_cleaning(root: &Path, cleaning: Option<&CleaningPick>) -> CleaningEngine
 
 impl EngineLoader for DiskLoader {
     fn plan(&self, profile: &LanguageProfile) -> Option<LiveModels> {
-        self.plan_on_disk(profile, &self.gpu.status()).ok()
+        self.plan_on_disk(profile, &self.gpu.verdicts()).ok()
     }
 
     fn load(
@@ -819,17 +882,25 @@ impl EngineLoader for DiskLoader {
         profile: &LanguageProfile,
         progress: &dyn Fn(LoadProgress),
     ) -> Result<LoadedEngines, String> {
-        match self.load_with(profile, &self.gpu.status(), progress) {
-            Ok(engines) => Ok(engines),
-            Err(LoadFailure::Other(message)) => Err(message),
-            // Kyutai failed on the GPU: remembered (the plan now names the
-            // CPU stand-in, with the reason) and the CPU models are loaded.
-            Err(LoadFailure::Gpu(reason)) => {
-                eprintln!("live: Kyutai on the GPU failed, CPU fallback: {reason}");
-                self.gpu.record_failure(reason);
-                match self.load_with(profile, &self.gpu.status(), progress) {
-                    Ok(engines) => Ok(engines),
-                    Err(LoadFailure::Other(m) | LoadFailure::Gpu(m)) => Err(m),
+        // A GPU failure is remembered (the plan now names the CPU stand-in,
+        // with the reason) and the load is retried: at most once per GPU
+        // model (Kyutai, then Whisper).
+        let mut attempts = 0;
+        loop {
+            attempts += 1;
+            match self.load_with(profile, &self.gpu.verdicts(), progress) {
+                Ok(engines) => return Ok(engines),
+                Err(LoadFailure::Other(message)) => return Err(message),
+                Err(LoadFailure::Gpu(m) | LoadFailure::FinalGpu(m)) if attempts >= 3 => {
+                    return Err(m);
+                }
+                Err(LoadFailure::Gpu(reason)) => {
+                    eprintln!("live: Kyutai on the GPU failed, CPU fallback: {reason}");
+                    self.gpu.record_failure(reason);
+                }
+                Err(LoadFailure::FinalGpu(reason)) => {
+                    eprintln!("live: Whisper on the GPU failed, CPU final pass: {reason}");
+                    self.gpu.record_final_failure(reason);
                 }
             }
         }
@@ -850,6 +921,7 @@ mod tests {
         fake(
             gpu::BuildGpu {
                 cuda: false,
+                whisper_cuda: false,
                 compute_cap: None,
             },
             None,
@@ -1090,6 +1162,83 @@ mod tests {
                 "parakeet-tdt-0.6b-v3"
             ]
         );
+    }
+
+    /// Both GPU models usable (GPU build, RTX 3060 Laptop).
+    fn both() -> GpuVerdicts {
+        let gpu = fake(GPU_BUILD, Some(rtx((8, 6), 6144)));
+        gpu.verdicts()
+    }
+
+    #[test]
+    fn gpu_build_runs_whisper_for_the_final_pass() {
+        let mixed = LanguageProfile::FrEnMixed;
+        let v = both();
+        for profile in [mixed.clone(), LanguageProfile::French] {
+            let m = pick_models(&profile, &v).unwrap();
+            assert_eq!(m.batch.model_id, "whisper-large-v3-turbo", "{profile:?}");
+            assert_eq!(m.batch.gpu.as_deref(), Some("NVIDIA GeForce RTX test"));
+            assert!(m.batch.replaces.is_none() && m.batch.reason.is_none());
+        }
+        let m = pick_models(&mixed, &v).unwrap();
+        assert_eq!(m.streaming.model_id, "kyutai-stt-1b-en_fr");
+
+        // The calibration's choice is honoured: Whisper when it names it,
+        // a CPU model when it names one (Light tier).
+        let quality = chosen(
+            mixed.clone(),
+            &[
+                ("live_stt", "kyutai-stt-1b-en_fr"),
+                ("final_stt", "whisper-large-v3-turbo"),
+            ],
+        );
+        let m = plan_models(&mixed, Some(&quality), &v).unwrap();
+        assert_eq!(m.batch.model_id, "whisper-large-v3-turbo");
+        assert!(m.batch.replaces.is_none());
+        let m = plan_models(&mixed, Some(&quality_mixed()), &v).unwrap();
+        assert_eq!(m.batch.model_id, "qwen3-asr-0.6b");
+        // Not loadable (transcribe.cpp): the default, Whisper, stands in.
+        let big = chosen(mixed.clone(), &[("final_stt", "qwen3-asr-1.7b")]);
+        let m = plan_models(&mixed, Some(&big), &v).unwrap();
+        assert_eq!(m.batch.model_id, "whisper-large-v3-turbo");
+        assert!(m.batch.replaces.is_some() && m.batch.reason.is_none());
+
+        // Import and other callers that pass the live verdict only: CPU.
+        let m = pick_models(&mixed, &usable()).unwrap();
+        assert_eq!(m.batch.model_id, "qwen3-asr-0.6b");
+        assert!(m.batch.replaces.is_none());
+    }
+
+    #[test]
+    fn whisper_failure_keeps_kyutai_and_says_why() {
+        let mixed = LanguageProfile::FrEnMixed;
+        let gpu = fake(GPU_BUILD, Some(rtx((8, 6), 6144)));
+        gpu.record_final_failure("carte graphique non utilisable : mémoire".into());
+        let v = gpu.verdicts();
+        for profile in [mixed.clone(), LanguageProfile::French] {
+            let m = pick_models(&profile, &v).unwrap();
+            assert_ne!(m.batch.model_id, "whisper-large-v3-turbo");
+            assert!(m.batch.gpu.is_none());
+            assert!(m.batch.replaces.as_deref().unwrap().contains("Whisper"));
+            assert_eq!(
+                m.batch.reason.as_deref(),
+                Some("carte graphique non utilisable : mémoire")
+            );
+        }
+        let m = pick_models(&mixed, &v).unwrap();
+        assert_eq!(m.streaming.model_id, "kyutai-stt-1b-en_fr");
+        assert_eq!(m.batch.model_id, "qwen3-asr-0.6b");
+
+        // A configuration naming Whisper: replaced, with the reason.
+        let quality = chosen(mixed.clone(), &[("final_stt", "whisper-large-v3-turbo")]);
+        let m = plan_models(&mixed, Some(&quality), &v).unwrap();
+        assert_eq!(m.batch.model_id, "qwen3-asr-0.6b");
+        assert!(m.batch.reason.as_deref().unwrap().contains("mémoire"));
+
+        // CPU builds stay quiet about Whisper.
+        let m = pick_models(&LanguageProfile::French, &cpu()).unwrap();
+        assert_eq!(m.batch.model_id, "parakeet-tdt-0.6b-v3");
+        assert!(m.batch.replaces.is_none() && m.batch.reason.is_none());
     }
 
     #[test]

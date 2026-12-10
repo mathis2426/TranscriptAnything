@@ -5,6 +5,7 @@
 //! ```text
 //! TA_MODELS_DIR=/data/models cargo test -p ta-asr --features sherpa -- --ignored
 //! TA_MODELS_DIR=C:\models cargo test -p ta-asr --release --features kyutai -- --ignored kyutai
+//! TA_MODELS_DIR=/data/models cargo test -p ta-asr --release --features whisper -- --ignored whisper
 //! ```
 
 #![allow(dead_code, unused_imports)]
@@ -173,6 +174,35 @@ fn qwen3_transcribes_french() {
         .unwrap();
     let text = text_of(&out.words);
     assert!(text.contains("paris"), "{text}");
+}
+
+#[cfg(feature = "whisper")]
+#[test]
+#[ignore = "needs TA_MODELS_DIR with whisper-large-v3-turbo (+ parakeet test wav or TA_TEST_WAV_FR)"]
+fn whisper_keeps_french_in_the_mixed_profile() {
+    let mut req = EngineRequest::new(
+        "whisper-large-v3-turbo",
+        model_dir("whisper-large-v3-turbo"),
+    );
+    req.options = EngineOptions::for_profile(&LanguageProfile::FrEnMixed);
+    if std::env::var_os("TA_TEST_GPU").is_some() {
+        req.placement = LaunchPlacement {
+            placement: Placement::Gpu,
+            ..LaunchPlacement::default()
+        };
+    }
+    let engine = EngineRegistry.create_batch(&req).unwrap();
+    let audio = french_wav();
+    let opts = AsrOptions {
+        glossary: vec!["Kubernetes".into()],
+        ..AsrOptions::default()
+    };
+    let out = engine.transcribe(&audio, 2.0, &opts).unwrap();
+    let text = text_of(&out.words);
+    assert!(text.contains("pays"), "{text}");
+    assert_eq!(out.detected_lang, Some(Lang::Fr));
+    assert!(out.words.iter().all(|w| w.t0 >= 2.0 && w.t1 >= w.t0));
+    assert!(out.avg_confidence.is_some_and(|c| c > 0.5));
 }
 
 #[cfg(feature = "kyutai")]

@@ -4,3 +4,15 @@
 # Bonus: the app no longer needs the Visual C++ redistributable.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# whisper.cpp (ta-asr feature `whisper`), built by `whisper-rs-sys` with
+# CMake, which forwards GGML_* / CMAKE_* variables as CMake definitions:
+# - GGML_NATIVE=OFF: portable x86-64 code (AVX2/FMA/F16C baseline) instead
+#   of `-march=native` of the build machine, which could crash on the
+#   user's CPU (CI runners have AVX-512);
+# - static MSVC runtime (/MT), like the rest of the app (see above). Ignored
+#   by other compilers.
+[env]
+GGML_NATIVE = "OFF"
+CMAKE_MSVC_RUNTIME_LIBRARY = "MultiThreaded"
+CMAKE_POLICY_DEFAULT_CMP0091 = "NEW"

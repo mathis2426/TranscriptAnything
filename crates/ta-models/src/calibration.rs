@@ -45,6 +45,9 @@ const LADDERS: [(PlanRole, &[&str]); 4] = [
         &[
             "qwen3-asr-1.7b",
             "canary-1b-v2",
+            // CUDA only (GPU installer); measured better than Qwen3-ASR 0.6B
+            // on narrow-band noisy French (doc 06 §2.7).
+            "whisper-large-v3-turbo",
             "qwen3-asr-0.6b",
             "parakeet-tdt-0.6b-v3",
         ],
@@ -416,6 +419,8 @@ fn configure(
 ) -> (Configuration, Vec<Cause>) {
     let mut rung: Vec<usize> = ladders.iter().map(|(_, l)| tier.start(l)).collect();
     let mut downgrades = Vec::new();
+    // Role of each entry of `downgrades` / `causes`.
+    let mut downgraded: Vec<PlanRole> = Vec::new();
     let mut causes = Vec::new();
 
     let build = |rung: &[usize]| -> PhasedPlan {
@@ -486,6 +491,7 @@ fn configure(
             None => Cause::MakeRoom,
         };
         causes.push(cause);
+        downgraded.push(role);
         let reason = match cause {
             Cause::NoGpuAccel => "pas d'accélération GPU compatible",
             Cause::Memory => "mémoire insuffisante",
@@ -499,6 +505,39 @@ fn configure(
         ));
         rung[idx] += 1;
         plan = build(&rung);
+    }
+
+    // The greedy steps above may shrink a role for room that a later step
+    // frees anyway (Balanced: the final pass drops to the CPU for the 4B
+    // cleaning model, which then shrinks to the 2B). Climb back, one rung
+    // at a time, wherever the whole plan stays acceptable.
+    let all_acceptable = |plan: &PhasedPlan| {
+        PlanRole::ALL
+            .iter()
+            .filter_map(|&role| plan.get(role).map(|m| (role, m)))
+            .all(|(role, m)| acceptable(role, m.placement, m.cpu_friendly))
+    };
+    if all_acceptable(&plan) {
+        for role in tier.downgrade_order().into_iter().rev() {
+            let Some(idx) = ladders.iter().position(|(r, _)| *r == role) else {
+                continue;
+            };
+            while rung[idx] > tier.start(&ladders[idx].1) {
+                let mut up = rung.clone();
+                up[idx] -= 1;
+                let candidate = build(&up);
+                if !all_acceptable(&candidate) {
+                    break;
+                }
+                rung = up;
+                plan = candidate;
+                if let Some(last) = downgraded.iter().rposition(|r| *r == role) {
+                    downgraded.remove(last);
+                    downgrades.remove(last);
+                    causes.remove(last);
+                }
+            }
+        }
     }
 
     let choices = ladders
@@ -761,11 +800,16 @@ mod tests {
         );
 
         // Doc 07 §3: Kyutai + Qwen3.5-4B live, the final pass shrinks to
-        // fit, the 9B summary entirely in VRAM after the meeting.
+        // fit (Whisper turbo q5_0 on the GPU, doc 06 §2.7), the 9B summary
+        // entirely in VRAM after the meeting.
         let balanced = pick(&all, Tier::Balanced);
         assert_eq!(id(balanced, PlanRole::LiveStt), "kyutai-stt-1b-en_fr");
         assert_eq!(id(balanced, PlanRole::Cleaning), "qwen3.5-4b-q4_k_m");
-        assert_eq!(id(balanced, PlanRole::FinalStt), "qwen3-asr-0.6b");
+        assert_eq!(id(balanced, PlanRole::FinalStt), "whisper-large-v3-turbo");
+        assert_eq!(
+            placement(balanced, PlanRole::FinalStt),
+            PlannedPlacement::Gpu
+        );
         assert_eq!(id(balanced, PlanRole::Summary), "qwen3.5-9b-q4_k_m");
         assert_eq!(
             placement(balanced, PlanRole::Summary),
@@ -779,12 +823,6 @@ mod tests {
             placement(balanced, PlanRole::Cleaning),
             PlannedPlacement::Gpu
         );
-        // The sherpa-onnx final pass runs on the CPU: medium, not fast.
-        assert_eq!(
-            placement(balanced, PlanRole::FinalStt),
-            PlannedPlacement::Cpu
-        );
-        assert_eq!(balanced.estimate.live, Some(Speed::Medium));
         assert!(!balanced.downgrades.is_empty());
 
         // Quality keeps the 1.7B final pass by shrinking the cleaning LLM;
@@ -807,10 +845,24 @@ mod tests {
         check_invariants(&all);
 
         // Doc 07 §3: Kyutai + Qwen3.5-2B live, 9B summary in hybrid mode.
+        // The final pass climbs back to Whisper on the GPU once the cleaning
+        // model has shrunk (doc 06 §2.7): Kyutai + Whisper + 2B ≈ 5 GB.
         let balanced = pick(&all, Tier::Balanced);
         assert_eq!(id(balanced, PlanRole::LiveStt), "kyutai-stt-1b-en_fr");
         assert_eq!(id(balanced, PlanRole::Cleaning), "qwen3.5-2b-q4_k_m");
-        assert_eq!(id(balanced, PlanRole::FinalStt), "qwen3-asr-0.6b");
+        assert_eq!(id(balanced, PlanRole::FinalStt), "whisper-large-v3-turbo");
+        assert_eq!(
+            placement(balanced, PlanRole::FinalStt),
+            PlannedPlacement::Gpu
+        );
+        assert!(
+            !balanced
+                .downgrades
+                .iter()
+                .any(|d| d.contains("→ Qwen3-ASR 0.6B")),
+            "{:?}",
+            balanced.downgrades
+        );
         assert_eq!(id(balanced, PlanRole::Summary), "qwen3.5-9b-q4_k_m");
         assert!(matches!(
             placement(balanced, PlanRole::Summary),
@@ -907,17 +959,23 @@ mod tests {
 
         // Pascal has no bf16: Kyutai in f32 (≈ 3.9 GB) no longer fits next
         // to the cleaning LLM in 5.4 GB of VRAM: Balanced steps down to
-        // Nemotron and only differs from Light by its 9B summary; Quality
-        // would repeat Balanced.
+        // Nemotron. The VRAM freed lets the final passes climb back to the
+        // GPU: Whisper next to the 4B (Balanced), Qwen3-ASR 1.7B next to the
+        // 2B (Quality, which shrinks the cleaning model first).
         let balanced = pick(&all, Tier::Balanced);
         assert_eq!(
             id(balanced, PlanRole::LiveStt),
             "nemotron-3.5-asr-streaming-0.6b"
         );
         assert_eq!(id(balanced, PlanRole::Summary), "qwen3.5-9b-q4_k_m");
+        assert_eq!(id(balanced, PlanRole::FinalStt), "whisper-large-v3-turbo");
         assert!(balanced.downgrades.iter().any(|d| d.contains("Kyutai")));
-        assert_eq!(available(&all), [Tier::Light, Tier::Balanced]);
-        assert_eq!(pick(&all, Tier::Quality).same_as, Some(Tier::Balanced));
+        let quality = pick(&all, Tier::Quality);
+        assert_eq!(id(quality, PlanRole::FinalStt), "qwen3-asr-1.7b");
+        assert_eq!(
+            available(&all),
+            [Tier::Light, Tier::Balanced, Tier::Quality]
+        );
     }
 
     /// Pascal GPU (CC 6.1) with its whole VRAM free: Kyutai runs in f32.

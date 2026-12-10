@@ -248,3 +248,23 @@ L'application de bureau dépend désormais aussi de `ta-llm` (crate interne : cl
 | tempfile (tests seulement, déjà présent) | MIT OR Apache-2.0 | Bases temporaires des tests de `ta-store` |
 
 `ta-export` n'ajoute aucune dépendance (Markdown, TXT, SRT, VTT et JSON sont écrits à la main). **DOCX non implémenté** : à faire avec une crate permissive (par ex. `docx-rs`, MIT) après revue de ses dépendances.
+
+## Passe finale sur carte graphique : Whisper (whisper.cpp)
+
+| Composant | Licence | Usage |
+|---|---|---|
+| **whisper-rs** 0.16.0, **whisper-rs-sys** 0.15.0 | Unlicense | Liaisons Rust de whisper.cpp (`ta-asr`, feature `whisper`). whisper.cpp/ggml vendorisés dans whisper-rs-sys : **MIT** (déjà au § 4), compilés et liés statiquement |
+| cmake (crate) | MIT OR Apache-2.0 | Build de whisper.cpp (build seulement, non livré) |
+| bindgen, clang-sys, cexpr, nom, minimal-lexical, prettyplease, shlex, itertools, fs_extra | BSD-3-Clause (bindgen) ; Apache-2.0 (clang-sys) ; MIT (nom, fs_extra) ; MIT OR Apache-2.0 (les autres) | Build seulement (génération des liaisons, repli sur les liaisons fournies sans libclang) : rien n'est livré |
+| **Whisper large-v3-turbo, conversion ggml q5_0** (`ggerganov/whisper.cpp`, fichier `ggml-large-v3-turbo-q5_0.bin`, révision `5359861c…`) | MIT (poids OpenAI ; quantification = modification à mentionner : « converti au format ggml, quantifié q5_0 ») | Passe finale de la dictée sur GPU (version carte graphique). Empreinte sha256 `394221709c…ffa7e2` (574 041 195 octets) relevée dans plusieurs projets publics, non recalculée (huggingface.co inaccessible depuis l'environnement de dev) : le téléchargeur la vérifie |
+| CUDA (cudart, cuBLAS, cuBLASLt) | Licence NVIDIA CUDA EULA (redistribution des DLL autorisée, annexe « Attachment A ») | Déjà livrées pour Kyutai dans l'installeur GPU ; ggml-cuda les réutilise, aucune DLL en plus |
+
+### Modèles utilisés seulement pour le banc d'essai (doc 06 § 2.7, non livrés)
+
+| Modèle (export sherpa-onnx) | Licence | Remarque |
+|---|---|---|
+| Whisper large-v3 et large-v3-turbo (ONNX int8) | MIT | Mesure de la précision de Whisper (mêmes poids que la conversion ggml) |
+| NVIDIA Canary 180M Flash (en, es, de, fr) | CC-BY-4.0 (carte NVIDIA) | Non retenu ; non vérifié au-delà de la carte du modèle |
+| Cohere Transcribe (14 langues, int8) | Non vérifiée | Non retenu ; à vérifier avant toute intégration |
+| Meta Omnilingual ASR 1B CTC v2 (int8) | Apache-2.0 (LICENSE de l'archive lu) | Non retenu |
+| Voix Piper fr_FR (siwis, upmc, tom) et en_US (lessac), via `piper-tts` 1.9.0 (GPL-3.0, espeak-ng) | Voix : CC-BY-4.0 / CC-BY-SA / MIT selon la voix (non vérifiées une à une) ; `piper-tts` : GPL-3.0 | Synthèse du petit corpus de dictée du banc d'essai uniquement, dans un environnement jetable : **ni code ni voix dans l'application ni dans le dépôt** |
