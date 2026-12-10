@@ -721,3 +721,49 @@ fn prepare_subtitles_downloads_only_the_subtitle_file() {
     .unwrap_err();
     assert!(matches!(err, MediaError::InvalidUrl(_)), "{err}");
 }
+
+#[test]
+fn frames_of_youtube_clips_and_local_videos() {
+    use ta_media::frames::{capture_file_frame, capture_youtube_frame};
+    let dir = temp_dir("frames");
+    let bin = dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let ffmpeg_path = fake_as(&bin, "ffmpeg");
+    let ytdlp = YtDlp::new(
+        fake_as(&bin, "yt-dlp"),
+        YtDlpOptions {
+            ffmpeg: Some(ffmpeg_path.clone()),
+            deno: None,
+            cache_dir: None,
+        },
+    );
+    let ffmpeg = Ffmpeg::new(ffmpeg_path);
+    let work = dir.join("work");
+    let out = dir.join("frames/a-388.jpg");
+    let saved = capture_youtube_frame(
+        &ytdlp,
+        &ffmpeg,
+        "https://youtu.be/dQw4w9WgXcQ",
+        388.0,
+        &work,
+        &out,
+        &CancelToken::new(),
+    )
+    .unwrap();
+    assert_eq!(saved, out);
+    assert_eq!(&fs::read(&out).unwrap()[..2], [0xFF, 0xD8]);
+    assert!(!work.exists(), "the clip is not kept");
+
+    let video = dir.join("cours.mp4");
+    fs::write(&video, b"video").unwrap();
+    let local = dir.join("frames/b-12.jpg");
+    capture_file_frame(&ffmpeg, &video, 12.0, &local, &CancelToken::new()).unwrap();
+    assert!(local.is_file());
+
+    // Past the end: no image, and no half-written file.
+    let short = dir.join("short.mp4");
+    fs::write(&short, b"video").unwrap();
+    let none = dir.join("frames/c.jpg");
+    assert!(capture_file_frame(&ffmpeg, &short, 999.0, &none, &CancelToken::new()).is_err());
+    assert!(!none.exists());
+}

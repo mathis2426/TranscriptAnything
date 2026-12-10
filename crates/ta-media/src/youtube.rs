@@ -447,7 +447,7 @@ impl YtDlp {
         envs
     }
 
-    fn run(
+    pub(crate) fn run(
         &self,
         args: &[OsString],
         cancel: &CancelToken,

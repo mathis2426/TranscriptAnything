@@ -63,6 +63,24 @@ fn ffmpeg(args: &[String]) -> ExitCode {
         eprintln!("{input}: No such file or directory");
         return ExitCode::from(1);
     }
+    if has(args, "-frames:v") {
+        // One frame: a tiny JPEG; an input named `short` has no frame at
+        // that moment (ffmpeg then succeeds without writing).
+        if !args.windows(2).any(|w| w == ["-frames:v", "1"]) || value_after(args, "-ss").is_none() {
+            eprintln!("bad frame command line {args:?}");
+            return ExitCode::from(3);
+        }
+        if input.contains("short") {
+            return ExitCode::SUCCESS;
+        }
+        return match fs::write(&output, [0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0xFF, 0xD9]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{}: {e}", output.display());
+                ExitCode::from(1)
+            }
+        };
+    }
     for pair in [
         ["-ar", "16000"],
         ["-ac", "1"],
@@ -170,6 +188,21 @@ fn ytdlp(args: &[String]) -> ExitCode {
                 ExitCode::from(1)
             }
         };
+    }
+    if let Some(section) = value_after(args, "--download-sections") {
+        // A few seconds of low-resolution video only.
+        let format = value_after(args, "-f").unwrap_or_default();
+        if !section.starts_with('*') || !format.contains("height<=480") {
+            eprintln!("ERROR: bad clip request {section} {format}");
+            return ExitCode::from(2);
+        }
+        let path = dir.join(format!("{VIDEO_ID}-clip.mp4"));
+        if let Err(e) = fs::write(&path, vec![9u8; 2000]) {
+            eprintln!("ERROR: {e}");
+            return ExitCode::from(1);
+        }
+        println!("[ta-file] {}", path.display());
+        return ExitCode::SUCCESS;
     }
     let path = dir.join(format!("{VIDEO_ID}.webm"));
     println!("[ta-progress] 1000/4000/NA/2000.0");

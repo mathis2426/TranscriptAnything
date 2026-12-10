@@ -21,6 +21,7 @@
 pub mod captions;
 pub mod error;
 pub mod ffmpeg;
+pub mod frames;
 pub mod prepare;
 mod process;
 pub mod sidecar;
