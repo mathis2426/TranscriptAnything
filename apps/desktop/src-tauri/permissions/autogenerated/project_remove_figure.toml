@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-remove-figure"
+description = "Enables the project_remove_figure command without any pre-configured scope."
+commands.allow = ["project_remove_figure"]
+
+[[permission]]
+identifier = "deny-project-remove-figure"
+description = "Denies the project_remove_figure command without any pre-configured scope."
+commands.deny = ["project_remove_figure"]

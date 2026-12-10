@@ -135,6 +135,7 @@ fn project_with_synthesis(store: &Store) -> String {
         generated_at: "2026-12-10T09:00:00Z".into(),
         source_ids: vec![video.id],
         fallback: false,
+        course: None,
     };
     store
         .set_project_synthesis(&project.id, Some(&synthesis))
@@ -158,7 +159,7 @@ fn a_project_is_sent_then_updated_in_place() {
     let notion = Notion::new(Arc::new(MemorySecrets::default()), Some(dir.clone()));
 
     let client = quick(FakeNotion::default());
-    let no_parent = notion.export(&store, &id, "fr", &client).unwrap_err();
+    let no_parent = notion.export(&store, &id, "fr", None, &client).unwrap_err();
     assert!(no_parent.contains("page Notion"));
     assert!(
         client.transport().requests.lock().unwrap().is_empty(),
@@ -171,7 +172,7 @@ fn a_project_is_sent_then_updated_in_place() {
         url: "u".into(),
     };
     notion.set_parent(parent).unwrap();
-    let first = notion.export(&store, &id, "fr", &client).unwrap();
+    let first = notion.export(&store, &id, "fr", None, &client).unwrap();
     assert!(!first.updated);
     let text = sent_text(&client.transport().requests.lock().unwrap());
     assert!(text.contains("https://youtu.be/abc?t=61s"));
@@ -180,7 +181,7 @@ fn a_project_is_sent_then_updated_in_place() {
     // The page is remembered (survives a restart) and updated next time.
     let again = Notion::new(Arc::new(MemorySecrets::default()), Some(dir.clone()));
     let client = quick(FakeNotion::default());
-    let second = again.export(&store, &id, "fr", &client).unwrap();
+    let second = again.export(&store, &id, "fr", None, &client).unwrap();
     assert!(second.updated);
     assert_eq!(second.page_id, "report");
     let requests = client.transport().requests.lock().unwrap();
@@ -196,4 +197,19 @@ fn a_project_is_sent_then_updated_in_place() {
 fn dates_follow_the_language() {
     assert_eq!(format_date("2026-12-10T09:00:00Z", "fr"), "10/12/2026");
     assert_eq!(format_date("2026-12-10T09:00:00Z", "en"), "2026-12-10");
+}
+
+#[test]
+fn images_are_sent_as_one_multipart_file_field() {
+    let upload = ta_notion::Upload {
+        file_name: "ps-a\"b-42.jpg".into(),
+        content_type: "image/jpeg".into(),
+        bytes: vec![0xFF, 0xD8, 0xFF],
+    };
+    let (content_type, body) = multipart(&upload, "XYZ");
+    assert_eq!(content_type, "multipart/form-data; boundary=XYZ");
+    let head = b"--XYZ\r\nContent-Disposition: form-data; name=\"file\"; filename=\"ps-a_b-42.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n";
+    assert!(body.starts_with(head));
+    assert_eq!(&body[head.len()..head.len() + 3], &[0xFF, 0xD8, 0xFF]);
+    assert!(body.ends_with(b"\r\n--XYZ--\r\n"));
 }

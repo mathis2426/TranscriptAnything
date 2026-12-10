@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-change-figure"
+description = "Enables the project_change_figure command without any pre-configured scope."
+commands.allow = ["project_change_figure"]
+
+[[permission]]
+identifier = "deny-project-change-figure"
+description = "Denies the project_change_figure command without any pre-configured scope."
+commands.deny = ["project_change_figure"]

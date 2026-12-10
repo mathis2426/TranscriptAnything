@@ -1,6 +1,6 @@
 //! « Projets »: several sources (YouTube links, audio or video files,
 //! library transcripts, PDF / DOCX / text documents, web pages) digested
-//! into one report grouped by themes (`ta_llm::project`).
+//! into one course sheet (`ta_llm::course`, see [`course`]).
 //!
 //! A single worker thread runs the queue, one source at a time:
 //!
@@ -9,11 +9,16 @@
 //!    (`ta-docs`, no network), a web page is downloaded (the user added
 //!    it: a user-requested download) and read;
 //! 2. *summarizing*: the transcript summary (`crate::summary`, queued like
-//!    any import) or the document digest, then the themes of the source;
-//!    both are cached in `ta-store`;
+//!    any import) or the document digest, then the ideas of the source
+//!    (extraction pass); both are cached in `ta-store`;
 //! 3. when no source of a project is left in the queue and its sources
-//!    changed, the project synthesis is written again from the cached
-//!    themes (only the merge runs: adding or removing a source is cheap).
+//!    changed, the course sheet is written again from the cached ideas
+//!    (grouping and scoring, one call per chapter, final calls: adding or
+//!    removing a source never reads the other sources again), then the
+//!    frames of its chapters are captured.
+//!
+//! The project may choose its model (« Rapide / Équilibré / Qualité »,
+//! [`course::TIERS`]); otherwise the best installed one is used.
 //!
 //! Without the local AI model the queue waits (`waiting_for_model`) and
 //! starts again once a model is downloaded ([`wake`]). Cancelling stops
@@ -23,7 +28,7 @@
 //! ([`QueueStatus`]).
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -31,16 +36,20 @@ use serde::{Deserialize, Serialize};
 use ta_core::cancel::CancelToken;
 use ta_core::lang::LanguageProfile;
 use ta_core::transcript::Summary;
-use ta_llm::project::{ProjectOptions, ProjectProgress, SourceThemes};
+use ta_llm::course::CourseSource;
+use ta_llm::project::{ProjectOptions, ProjectProgress};
 use ta_store::{
     DocumentKind, NewDocument, ProjectDetail, ProjectItem, ProjectSource, SourceInput,
     SourceStatus, Store,
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
-use crate::summary::{MissingModel, SummarySession, Unavailable};
+use crate::summary::{MissingModel, SummaryModel, SummarySession, Unavailable};
 
+pub mod course;
 pub mod web;
+
+use course::FrameSource;
 
 #[cfg(test)]
 mod tests;
@@ -68,9 +77,9 @@ pub enum QueueStep {
     Reading,
     /// Waiting for the transcript summary.
     Summarizing,
-    /// Grouping the source's points by theme.
+    /// Picking the ideas of the source (extraction pass).
     Themes,
-    /// Writing the project synthesis.
+    /// Writing the course sheet ([`QueueStatus::detail`] names the pass).
     Synthesis,
 }
 
@@ -82,6 +91,8 @@ pub struct QueueStatus {
     pub step: Option<QueueStep>,
     /// Progress of the step, 0 to 1, when known.
     pub fraction: Option<f32>,
+    /// French label of the pass (« Chapitre 2 sur 4 »…).
+    pub detail: Option<String>,
     /// Sources wait for the local AI model ([`Self::missing`]).
     pub waiting_for_model: bool,
     /// French reason when waiting.
@@ -120,6 +131,35 @@ pub trait ProjectBackend: Send + Sync {
         url: &str,
         cancel: &CancelToken,
     ) -> Result<ta_docs::ExtractedDocument, String>;
+    /// Plans one model of the catalog (the model chosen for a project).
+    fn plan_model(&self, model_id: &str) -> Result<SummaryModel, Unavailable> {
+        Err(Unavailable {
+            message: format!("Modèle indisponible : {model_id}."),
+            missing: Vec::new(),
+        })
+    }
+    /// Starts the local AI engine with a planned model.
+    fn start_model(&self, model: &SummaryModel) -> Result<Arc<dyn SummarySession>, String> {
+        let _ = model;
+        self.start_llm()
+    }
+    /// Folder of the frames of a project (app data).
+    fn frames_dir(&self, project_id: &str) -> Option<PathBuf> {
+        let _ = project_id;
+        None
+    }
+    /// Saves the frame of a video at `t` seconds as a JPEG (YouTube: a few
+    /// seconds are downloaded, the user added the video).
+    fn capture_frame(
+        &self,
+        video: &FrameSource,
+        t: f64,
+        output: &Path,
+        cancel: &CancelToken,
+    ) -> Result<(), String> {
+        let _ = (video, t, output, cancel);
+        Err("Captures indisponibles.".into())
+    }
 }
 
 pub trait ProjectOutput: Send + Sync {
@@ -341,6 +381,7 @@ impl ProjectManager {
             s.source_id = Some(source.id.clone());
             s.step = Some(step);
             s.fraction = fraction;
+            s.detail = None;
             s.waiting_for_model = false;
             s.message = None;
             s.missing.clear();
@@ -413,8 +454,8 @@ impl ProjectManager {
         }
         self.check()?;
 
-        // 2. Its digest and themes (the local AI).
-        backend.llm_available().map_err(Stop::NoModel)?;
+        // 2. Its digest and ideas (the local AI).
+        let model = self.project_model(store, &source.project_id)?;
         self.set_status_of(store, &source, SourceStatus::Summarizing);
         let opts = &self.inner.options;
         let mut session: Option<Arc<dyn SummarySession>> = None;
@@ -447,7 +488,7 @@ impl ProjectManager {
                     Some(d) => d,
                     None => {
                         self.step(&source, QueueStep::Summarizing, Some(0.0));
-                        let llm = session.insert(backend.start_llm()?).client();
+                        let llm = session.insert(self.start_engine(model.as_ref())?).client();
                         let passages: Vec<_> =
                             doc.chunks.into_iter().map(|c| (c.anchor, c.text)).collect();
                         let progress_source = source.clone();
@@ -479,11 +520,10 @@ impl ProjectManager {
             self.step(&source, QueueStep::Themes, None);
             let llm = match &session {
                 Some(s) => s.client(),
-                None => session.insert(backend.start_llm()?).client(),
+                None => session.insert(self.start_engine(model.as_ref())?).client(),
             };
-            let themes = ta_llm::project::source_themes(
+            let extract = ta_llm::course::extract_source(
                 llm.as_ref(),
-                &source.id,
                 &source.title,
                 &digest,
                 opts,
@@ -491,6 +531,11 @@ impl ProjectManager {
                 &cancel,
             )
             .map_err(|e| llm_error(&e))?;
+            store
+                .set_source_extract(&source.id, Some(&extract))
+                .map_err(store_error)?;
+            // « Par source » and older readers.
+            let themes = ta_llm::course::themes_of_extract(&source.id, &extract);
             store
                 .set_source_themes(&source.id, Some(&themes))
                 .map_err(store_error)?;
@@ -548,43 +593,101 @@ impl ProjectManager {
             .map_err(Stop::from)
     }
 
-    fn synthesize(&self, store: &Store, project_id: &str) -> Result<(), Stop> {
-        let sources: Vec<SourceThemes> = store
-            .project_themes(project_id)
-            .map_err(store_error)?
-            .into_iter()
-            .map(|(s, themes)| SourceThemes {
-                source_id: s.id,
-                title: s.title,
-                themes,
-            })
+    /// The model of a project: its tier, else the best installed tier,
+    /// else the usual summary model (`None`). Fails without any model.
+    fn project_model(&self, store: &Store, project_id: &str) -> Result<Option<SummaryModel>, Stop> {
+        let backend = &self.inner.backend;
+        let tier = self.tier_of(store, project_id);
+        let plans: Vec<SummaryModel> = course::TIERS
+            .iter()
+            .filter_map(|t| backend.plan_model(t.model_id).ok())
             .collect();
-        if sources.is_empty() {
+        let chosen = course::resolve_model(tier.as_deref(), &|id| plans.iter().any(|p| p.id == id));
+        if let Some(p) = chosen.and_then(|id| plans.into_iter().find(|p| p.id == id)) {
+            return Ok(Some(p));
+        }
+        backend.llm_available().map_err(Stop::NoModel)?;
+        Ok(None)
+    }
+
+    fn start_engine(&self, model: Option<&SummaryModel>) -> Result<Arc<dyn SummarySession>, Stop> {
+        Ok(match model {
+            Some(m) => self.inner.backend.start_model(m)?,
+            None => self.inner.backend.start_llm()?,
+        })
+    }
+
+    fn synthesis_step(&self, project_id: &str, fraction: Option<f32>, detail: &str) {
+        self.set_status(|s| {
+            *s = QueueStatus {
+                project_id: Some(project_id.to_owned()),
+                step: Some(QueueStep::Synthesis),
+                fraction,
+                detail: Some(detail.to_owned()),
+                ..QueueStatus::default()
+            }
+        });
+    }
+
+    fn synthesize(&self, store: &Store, project_id: &str) -> Result<(), Stop> {
+        let material = store.project_material(project_id).map_err(store_error)?;
+        if material.is_empty() {
             store
                 .set_project_synthesis(project_id, None)
                 .map_err(store_error)?;
             return Ok(());
         }
-        self.inner.backend.llm_available().map_err(Stop::NoModel)?;
-        self.set_status(|s| {
-            *s = QueueStatus {
-                project_id: Some(project_id.to_owned()),
-                step: Some(QueueStep::Synthesis),
-                ..QueueStatus::default()
-            }
-        });
+        let model = self.project_model(store, project_id)?;
+        let title = store
+            .project(project_id)
+            .map_err(store_error)?
+            .map(|d| d.project.title)
+            .unwrap_or_default();
+        let sources: Vec<CourseSource> = material
+            .iter()
+            .map(|m| CourseSource {
+                source_id: m.source.id.clone(),
+                title: m.source.title.clone(),
+                // Sources read before the course sheet: their themes.
+                extract: m.extract.clone().unwrap_or_else(|| {
+                    ta_llm::course::extract_of_themes(
+                        &course::overview_of(store, &m.source),
+                        &m.themes,
+                    )
+                }),
+                video: course::frame_source(store, &m.source).is_some(),
+                duration_s: m
+                    .source
+                    .transcript_id
+                    .as_deref()
+                    .and_then(|t| store.item(t).ok().flatten())
+                    .map(|i| i.duration)
+                    .filter(|d| *d > 0.0),
+            })
+            .collect();
+        self.synthesis_step(project_id, Some(0.0), "Démarrage de l'IA locale…");
         let cancel = self.cancel_token();
-        let session = self.inner.backend.start_llm()?;
-        let result = ta_llm::project::synthesize(
+        let session = self.start_engine(model.as_ref())?;
+        let result = ta_llm::course::build_course(
             session.client().as_ref(),
+            &title,
             &sources,
             &self.inner.options,
-            &mut |_| {},
+            &mut |p| {
+                if let Some((fraction, detail)) = pass_label(&p) {
+                    self.synthesis_step(project_id, Some(fraction), &detail);
+                }
+            },
             &cancel,
         );
         session.abort();
         self.check()?;
         let mut synthesis = result.map_err(|e| llm_error(&e))?;
+        if let Some(course) = synthesis.course.as_mut() {
+            self.synthesis_step(project_id, Some(0.95), "Captures des vidéos…");
+            let all: Vec<ProjectSource> = material.into_iter().map(|m| m.source).collect();
+            self.attach_frames(store, project_id, course, &all);
+        }
         synthesis.generated_at = ta_store::time::now_rfc3339();
         store
             .set_project_synthesis(project_id, Some(&synthesis))
@@ -699,6 +802,22 @@ impl ProjectManager {
         self.wake();
         Ok(())
     }
+}
+
+/// Progress (0 to 1) and French label of a pass of the course sheet.
+fn pass_label(p: &ProjectProgress) -> Option<(f32, String)> {
+    Some(match *p {
+        ProjectProgress::Cluster { .. } => (0.1, "Regroupement des idées…".to_owned()),
+        ProjectProgress::Chapter { index, count } => (
+            0.15 + 0.6 * index as f32 / count.max(1) as f32,
+            format!("Chapitre {} sur {count}…", index + 1),
+        ),
+        ProjectProgress::Finish { index, count } => (
+            0.75 + 0.2 * index as f32 / count.max(1) as f32,
+            "Résumé, carte des notions et checklist…".to_owned(),
+        ),
+        _ => return None,
+    })
 }
 
 fn llm_error(e: &ta_core::Error) -> Stop {
@@ -932,6 +1051,66 @@ impl<R: Runtime> ProjectBackend for AppBackend<R> {
     ) -> Result<ta_docs::ExtractedDocument, String> {
         web::fetch(url, cancel)
     }
+
+    fn plan_model(&self, model_id: &str) -> Result<SummaryModel, Unavailable> {
+        self.summary_backend()
+            .map_err(|message| Unavailable {
+                message,
+                missing: Vec::new(),
+            })?
+            .plan_id(model_id)
+    }
+
+    fn start_model(&self, model: &SummaryModel) -> Result<Arc<dyn SummarySession>, String> {
+        self.summary_backend()?.start(model)
+    }
+
+    fn frames_dir(&self, project_id: &str) -> Option<PathBuf> {
+        let safe = !project_id.is_empty()
+            && project_id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        let data = self.app.path().app_data_dir().ok()?;
+        safe.then(|| data.join("projects").join(project_id).join("frames"))
+    }
+
+    fn capture_frame(
+        &self,
+        video: &FrameSource,
+        t: f64,
+        output: &Path,
+        cancel: &CancelToken,
+    ) -> Result<(), String> {
+        let data = self.app.path().app_data_dir().map_err(|e| e.to_string())?;
+        let sidecars = ta_media::SidecarManager::new(
+            data.join("sidecars"),
+            ta_models::Downloader::new(ta_models::DownloaderConfig::default()),
+        );
+        let ffmpeg = sidecars.ffmpeg().map_err(|e| e.to_string())?;
+        if let Some(dir) = output.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        match video {
+            FrameSource::File { path } => {
+                ta_media::frames::capture_file_frame(&ffmpeg, path, t, output, cancel)
+            }
+            FrameSource::Youtube { url } => {
+                let ytdlp = sidecars.ytdlp().map_err(|e| e.to_string())?;
+                let work = self
+                    .app
+                    .path()
+                    .app_cache_dir()
+                    .unwrap_or_else(|_| std::env::temp_dir().join("transcript-anything"))
+                    .join("frames")
+                    .join(output.file_stem().unwrap_or_default());
+                ta_media::frames::capture_youtube_frame(
+                    &ytdlp, &ffmpeg, url, t, &work, output, cancel,
+                )
+            }
+        }
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+    }
 }
 
 struct TauriOutput<R: Runtime>(AppHandle<R>);
@@ -1015,7 +1194,14 @@ pub fn project_delete(state: State<'_, ProjectManager>, id: String) -> Result<bo
     if state.status().project_id.as_deref() == Some(&id) {
         state.cancel();
     }
-    store_of(&state)?.delete_project(&id).map_err(store_error)
+    let deleted = store_of(&state)?.delete_project(&id).map_err(store_error)?;
+    if deleted && let Some(frames) = state.frames_dir(&id) {
+        // `projects/<id>/frames`: the whole project folder goes.
+        if let Some(dir) = frames.parent() {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+    Ok(deleted)
 }
 
 #[tauri::command]

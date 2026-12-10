@@ -151,6 +151,12 @@ pub trait SummarySession: Send + Sync {
 pub trait SummaryBackend: Send + Sync {
     fn load(&self, transcript_id: &str) -> Result<Transcript, String>;
     fn plan(&self, profile: &LanguageProfile) -> Result<SummaryModel, Unavailable>;
+    /// Plans a given model (a project's choice); the default plans the
+    /// usual one.
+    fn plan_id(&self, model_id: &str) -> Result<SummaryModel, Unavailable> {
+        let _ = model_id;
+        self.plan(&LanguageProfile::default())
+    }
     fn start(&self, model: &SummaryModel) -> Result<Arc<dyn SummarySession>, String>;
     fn save(&self, transcript_id: &str, summary: &Summary) -> Result<(), String>;
 }
@@ -693,6 +699,86 @@ pub fn plan_model(
     }
 }
 
+/// Plans one given model (the model chosen for a project). Its placement
+/// is the calibration's when it planned this model (post-meeting plan,
+/// else live plan), else `machine` (the memory planner on this computer:
+/// a 9B on a 6 GB card is split between the card and the RAM), else the
+/// processor.
+pub fn plan_model_id(
+    root: Option<&Path>,
+    catalog: &Catalog,
+    runtime: Option<&ModelEntry>,
+    chosen: Option<&ChosenConfiguration>,
+    model_id: &str,
+    machine: &dyn Fn(&ModelEntry) -> Option<LaunchPlacement>,
+) -> Result<SummaryModel, Unavailable> {
+    let entry = catalog
+        .get(model_id)
+        .filter(|e| e.runtime == Some(ModelRuntime::LlamaCpp))
+        .ok_or_else(|| Unavailable {
+            message: format!("Modèle inconnu : {model_id}."),
+            missing: Vec::new(),
+        })?;
+    let (Some(runtime), Some(root)) = (runtime, root) else {
+        return Err(Unavailable {
+            message: "Le moteur d'IA locale n'est pas disponible sur ce système.".into(),
+            missing: Vec::new(),
+        });
+    };
+    let server = crate::llm::locate_runtime(root, runtime);
+    let model = crate::llm::locate_gguf(root, entry);
+    let (Ok(server), Ok(model)) = (server.as_ref(), model) else {
+        let mut missing = Vec::new();
+        if server.is_err() {
+            missing.push(runtime_missing(runtime));
+        }
+        missing.push(missing_of(entry));
+        return Err(Unavailable {
+            message: format!(
+                "« {} » n'est pas installé : téléchargez-le depuis l'écran « Modèles ».",
+                entry.name
+            ),
+            missing,
+        });
+    };
+    let planned = chosen.map(|c| &c.configuration).and_then(|config| {
+        [PlanRole::Summary, PlanRole::Cleaning]
+            .into_iter()
+            .find_map(|role| crate::llm::planned_placement_for(config, model_id, role).ok()?)
+    });
+    let placement = planned.or_else(|| machine(entry)).unwrap_or_default();
+    let variant = crate::llm::runtime_variant();
+    Ok(SummaryModel {
+        id: entry.id.clone(),
+        name: entry.name.clone(),
+        placement: crate::llm::placement_label(&placement, variant),
+        launch: Some(CleaningLaunch {
+            server: server.clone(),
+            model,
+            model_name: entry.name.clone(),
+            placement,
+            variant,
+        }),
+    })
+}
+
+/// Placement of `entry` alone after a meeting on this computer (memory
+/// planner, hardware probed once).
+pub fn machine_placement(
+    entry: &ModelEntry,
+    models_root: Option<&Path>,
+) -> Option<LaunchPlacement> {
+    static BUDGET: std::sync::OnceLock<ta_models::MemoryBudget> = std::sync::OnceLock::new();
+    let budget = BUDGET.get_or_init(|| {
+        ta_models::MemoryBudget::from_hardware(&ta_models::hardware::HardwareInfo::detect(
+            models_root,
+        ))
+    });
+    let request = ta_models::calibration::request_for(entry, PlanRole::Summary)?;
+    let plan = ta_models::memory::plan_phase(budget, &[request], ta_models::Phase::PostMeeting);
+    plan.get(PlanRole::Summary)?.placement.to_launch()
+}
+
 // --- The app backend -----------------------------------------------------
 
 /// Real backend: the library, the models folder, llama-server.
@@ -760,6 +846,23 @@ impl<R: Runtime> SummaryBackend for DiskBackend<R> {
             crate::llm::runtime_entry(),
             chosen.as_ref(),
             profile,
+        )
+    }
+
+    fn plan_id(&self, model_id: &str) -> Result<SummaryModel, Unavailable> {
+        let catalog = crate::models::catalog().map_err(|e| Unavailable {
+            message: format!("Catalogue des modèles illisible : {}", e.message),
+            missing: Vec::new(),
+        })?;
+        let chosen = crate::engines::read_chosen(self.config_dir.as_deref());
+        let root = self.models_root.as_deref();
+        plan_model_id(
+            root,
+            catalog,
+            crate::llm::runtime_entry(),
+            chosen.as_ref(),
+            model_id,
+            &|entry| machine_placement(entry, root),
         )
     }
 

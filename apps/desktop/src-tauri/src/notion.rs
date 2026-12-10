@@ -177,6 +177,7 @@ impl Notion {
         store: &Store,
         project_id: &str,
         language: &str,
+        frames_dir: Option<PathBuf>,
         client: &Client<T>,
     ) -> Result<ta_notion::Exported, String> {
         let parent = self.settings().parent.ok_or_else(|| {
@@ -191,13 +192,26 @@ impl Notion {
             .as_ref()
             .ok_or_else(|| "Ce projet n'a pas encore de synthèse.".to_owned())?;
         let sources = report_sources(store, &detail.sources);
-        let document = ta_notion::project_report(
-            &detail.project.title,
-            synthesis,
-            &sources,
-            &format_date(&synthesis.generated_at, language),
-            &Labels::for_language(language),
-        );
+        let date = format_date(&synthesis.generated_at, language);
+        let document = match &synthesis.course {
+            // The course sheet; its images are uploaded with the page.
+            Some(course) => ta_notion::course_report(
+                &detail.project.title,
+                course,
+                &detail.prefs,
+                &sources,
+                frames_dir.as_deref(),
+                &date,
+                &ta_notion::CourseLabels::for_language(language),
+            ),
+            None => ta_notion::project_report(
+                &detail.project.title,
+                synthesis,
+                &sources,
+                &date,
+                &Labels::for_language(language),
+            ),
+        };
         let existing = self.settings().exports.get(project_id).cloned();
         let exported = client
             .export(&document, &parent.id, existing.as_deref())
@@ -318,6 +332,13 @@ impl Transport for HttpsTransport {
         let result = match request.method {
             Method::Get => with_headers!(self.agent.get(&url)).call(),
             Method::Delete => with_headers!(self.agent.delete(&url)).call(),
+            Method::Post if request.upload.is_some() => {
+                let upload = request.upload.as_ref().expect("checked");
+                let (content_type, body) = multipart(upload, &boundary());
+                with_headers!(self.agent.post(&url))
+                    .header("Content-Type", &content_type)
+                    .send(body)
+            }
             Method::Post => with_headers!(self.agent.post(&url))
                 .header("Content-Type", "application/json")
                 .send(body.unwrap_or_default()),
@@ -347,6 +368,32 @@ impl Transport for HttpsTransport {
             retry_after,
         })
     }
+}
+
+/// A `multipart/form-data` boundary unlikely to appear in a JPEG.
+fn boundary() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    format!("----TranscriptAnything{nanos:x}")
+}
+
+/// The `file` field of a File Upload « send » call: content type and body.
+pub fn multipart(upload: &ta_notion::Upload, boundary: &str) -> (String, Vec<u8>) {
+    let name: String = upload
+        .file_name
+        .chars()
+        .map(|c| if c == '"' || c.is_control() { '_' } else { c })
+        .collect();
+    let mut body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: {}\r\n\r\n",
+        upload.content_type
+    )
+    .into_bytes();
+    body.extend_from_slice(&upload.bytes);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), body)
 }
 
 fn library_store<R: Runtime>(app: &AppHandle<R>) -> Result<Arc<Store>, String> {
@@ -414,9 +461,12 @@ pub async fn notion_export_project<R: Runtime>(
 ) -> Result<ta_notion::Exported, String> {
     let notion = state.inner().clone();
     let store = library_store(&app)?;
+    let frames = app
+        .try_state::<crate::project::ProjectManager>()
+        .and_then(|m| m.frames_dir(&project_id));
     blocking(move || {
         let client = Client::new(HttpsTransport::new(notion.token()?));
-        notion.export(&store, &project_id, &language, &client)
+        notion.export(&store, &project_id, &language, frames, &client)
     })
     .await
 }

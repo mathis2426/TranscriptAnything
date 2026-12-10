@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-export-markdown"
+description = "Enables the project_export_markdown command without any pre-configured scope."
+commands.allow = ["project_export_markdown"]
+
+[[permission]]
+identifier = "deny-project-export-markdown"
+description = "Denies the project_export_markdown command without any pre-configured scope."
+commands.deny = ["project_export_markdown"]
