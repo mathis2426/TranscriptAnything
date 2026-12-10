@@ -278,7 +278,12 @@ fn cancel_stops_the_engine_and_saves_nothing() {
         backend.llm.entered.load(Ordering::SeqCst)
     });
     let status = m.cancel();
-    assert_eq!(status.phase, SummaryPhase::Running);
+    // The job may already have stopped when `cancel` reads the status.
+    assert!(
+        matches!(status.phase, SummaryPhase::Running | SummaryPhase::Cancelled),
+        "{:?}",
+        status.phase
+    );
     let end = wait_end(&m);
     assert_eq!(end.phase, SummaryPhase::Cancelled);
     assert!(backend.llm.aborted.load(Ordering::SeqCst));
