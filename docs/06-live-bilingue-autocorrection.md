@@ -42,7 +42,7 @@ L'utilisateur choisit un profil, par défaut ou par session. Le profil détermin
 | **Français + anglais mélangés** *(défaut pour le porteur)* | **Kyutai stt-1b-en_fr** (Apple Silicon / GPU) ; **Nemotron Streaming en auto** (CPU seul) | **Qwen3-ASR 1.7B** (GPU) ou Kyutai avec contexte | Glossaire bilingue personnel ; post-correction LLM « ne traduis rien » |
 | Français seul | Nemotron Streaming verrouillé `fr` | Parakeet v3 **avec garde-fou de confiance** ou Canary-1B-v2 | Le plus précis en FR pur |
 | Anglais seul | Nemotron Streaming `en` | Parakeet v3 | |
-| Multilingue (autre) | — (pas de live) | Whisper large-v3-turbo, langue choisie | Vidéos YouTube étrangères |
+| Multilingue (autre) | — (pas de live) | Whisper large-v3-turbo, langue choisie | Vidéos étrangères |
 
 **Qwen3-ASR en profil mélangé : indice « français »** (essai du 9 décembre 2026, Qwen3-ASR 0.6B int8, son imitant un micro Bluetooth : bande 300-3 400 Hz, bruit) :
 

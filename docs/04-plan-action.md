@@ -15,7 +15,7 @@
 | ADR-007 | **SQLite + FTS5** (puis sqlite-vec en V2) | Local, robuste, recherche accentuée FR | Moyenne |
 | ADR-008 | **MCP : binaire `ta-mcp` stdio (rmcp)**, lecture seule par défaut | Branchable sur Claude Desktop et tout client MCP | Élevée |
 | ADR-009 | **Notion via l'API REST officielle**, export à l'initiative de l'utilisateur, token dans le trousseau OS | Déterministe, sans LLM cloud | Élevée |
-| ADR-010 | **yt-dlp et ffmpeg (LGPL) en sidecars téléchargés à la demande** | Mises à jour découplées, licences maîtrisées | Élevée |
+| ADR-010 | **ffmpeg (LGPL) en sidecar téléchargé à la demande** | Mises à jour découplées, licences maîtrisées | Élevée |
 | ADR-011 | **Jobs lourds dans un process worker** (même binaire, `--worker`) | Un crash FFI ne fait pas tomber l'UI | Moyenne |
 | ADR-013 | **Pipeline live en 3 passes** : provisoire (streaming) → final (batch sur l'énoncé) → nettoyage (règles + LLM) ; **3 préréglages de latence** | Texte rapide **et** précis, qui se corrige en direct | Moyenne |
 | ADR-014 | **Le nettoyage LLM renvoie des éditions (suppressions de spans), jamais du texte libre** ; verbatim toujours conservé | Pas d'hallucination ni de traduction, diff affichable, auditabilité | Élevée |
@@ -38,7 +38,7 @@
 | 0.2 Scaffold monorepo | Workspace Cargo + pnpm, `apps/desktop` (Tauri 2 + React + Vite + TS), `apps/mcp`, crates vides `ta-*`, `rust-toolchain.toml` | Agent DevOps | App « hello » qui se lance sur 3 OS |
 | 0.3 Contrats d'interfaces | Dans `ta-core`, définir les traits et types : `AudioSource`, `AsrEngine`, `Diarizer`, `LlmClient`, `Transcript`, `Segment`, `Speaker`, `Job`, `JobEvent`, et les erreurs | **Orchestrateur / Architecte** | Contrats figés, qui permettent ensuite le travail en parallèle |
 | 0.4 CI | GitHub Actions : matrice macos-14 / windows / ubuntu ; fmt, clippy, nextest, vitest, `cargo deny` (licences), `cargo audit` | Agent DevOps | CI verte |
-| 0.5 Corpus de benchmark | 10-15 extraits FR/EN (réunion 2-4 locuteurs, dictée, YouTube bruité) avec transcription de référence et annotation locuteurs (RTTM) ; **corpus code-switching FR/EN de 45-60 min annoté en langue par mot** ; **jeu d'auto-corrections FR/EN** ; scripts WER/DER/taux de dérive/erasure (cf. doc 06 §3) | Agent QA / Bench | `fixtures/` + `scripts/bench` |
+| 0.5 Corpus de benchmark | 10-15 extraits FR/EN (réunion 2-4 locuteurs, dictée, enregistrement bruité) avec transcription de référence et annotation locuteurs (RTTM) ; **corpus code-switching FR/EN de 45-60 min annoté en langue par mot** ; **jeu d'auto-corrections FR/EN** ; scripts WER/DER/taux de dérive/erasure (cf. doc 06 §3) | Agent QA / Bench | `fixtures/` + `scripts/bench` |
 | 0.6 Politique licences | Registre des modèles et dépendances (licence, attribution, usage commercial) | Agent Docs | `docs/licences.md` + `models/catalog.json` v0 |
 
 **Jalon J0** : la CI est verte sur 3 OS, les contrats sont mergés et le corpus de benchmark est disponible.
@@ -66,7 +66,7 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | **S4 — Diarisation** | sherpa-onnx vs pyannote community-1 : DER sur le corpus, vitesse CPU | DER < 20 % ; > 5× temps réel sur CPU | Agent ML |
 | **S5 — Dictée système** | Raccourci global push-to-talk + injection (presse-papier / enigo) sur 3 OS, Wayland compris | Insertion fiable dans navigateur, VS Code, Word, Slack | Agent Desktop |
 | **S7 — Live auto-correctif** | Prototype du pipeline en 3 passes avec les 3 préréglages ; nettoyage par éditions de spans (JSON GBNF) ; mesure du TTFT, de la finalisation et de l'erasure ; taux de fausses suppressions | Cibles des préréglages tenues ; fausses suppressions < 1 % ; auto-corrections appliquées > 85 % | Agent ML + Agent LLM |
-| **S6 — Médias** | yt-dlp (+ Deno) et ffmpeg LGPL en sidecars, téléchargement à la demande, extraction audio 16 kHz | URL YouTube → WAV en < 30 s pour 10 min | Agent Intégrations |
+| **S6 — Médias** | ffmpeg LGPL en sidecar, téléchargement à la demande, extraction audio 16 kHz | Fichier vidéo → WAV en < 30 s pour 10 min | Agent Intégrations |
 
 **Dette d'intégration à traiter à la vague 2 (orchestrateur)**
 - ✅ `Placement` / `MoeOffload` / `LaunchPlacement` unifiés dans `ta-core::placement` ; le planificateur (`ta-models`) garde `PlannedPlacement` (avec `DoesNotFit`) et le convertit via `to_launch()`.
@@ -94,7 +94,7 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 
 ---
 
-## Phase 2 — MVP « Fichiers & YouTube » (S5-S8)
+## Phase 2 — MVP « Fichiers audio et vidéo » (S5-S8)
 
 > On commence par le mode **batch**, le plus simple : il fait naître tout le pipeline (ASR → diarisation → LLM → stockage → export) que les autres modes réutiliseront.
 
@@ -102,7 +102,7 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 |---|---|---|
 | 2.1 `ta-models` | Catalogue, détection matériel, téléchargement reprenable + sha256, écran « Modèles » | Agent ML |
 | 2.1b Calibrage & mémoire | Écran « Tester mon PC », détection matériel (DXGI/NVML), mini-benchmark, configurations Léger/Équilibré/Qualité, gestionnaire de mémoire (doc 07) | Agent ML + Frontend |
-| 2.2 `ta-media` | Import de fichiers (glisser-déposer), URL YouTube, normalisation audio, sous-titres existants en option | Agent Intégrations |
+| 2.2 `ta-media` | Import de fichiers locaux (glisser-déposer), normalisation audio | Agent Intégrations |
 | 2.3 `ta-pipeline` + `ta-asr` | Jobs (file d'attente, progression, annulation, process worker), VAD, chunking, transcription horodatée mot à mot | Agent Core |
 | 2.4 `ta-diarize` | Diarisation offline, renommage manuel des locuteurs | Agent ML |
 | 2.5 `ta-llm` | Résumé, chapitres, points clés (map-reduce, JSON validé), modèles de prompts FR/EN | Agent LLM |
@@ -117,14 +117,13 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 > - 🟡 2.8 `ta-export` : Markdown, TXT, SRT, VTT, JSON, testés par snapshots ; export par une boîte « Enregistrer sous » native (`tauri-plugin-dialog`). Reste : **DOCX** (piste : `docx-rs`, MIT, à évaluer).
 > - Point d'entrée pour les autres lots : `library::save_transcript(app, &Transcript, Origin)` (application desktop) ; l'import (2.2/2.3) doit l'appeler avec `Origin::Import` en fin de job.
 **État des lots 2.2 / 2.3 (décembre 2026) — « Un fichier ou une vidéo », transcription seule**
-- ✅ 2.2 `ta-media::prepare` : un fichier local ou une URL YouTube → WAV 16 kHz mono. Installe d'abord les outils manquants (ffmpeg ; yt-dlp + Deno pour YouTube), avec progression et annulation ; récupère titre, durée et chapitres YouTube ; efface la vidéo téléchargée après extraction. Testé avec les faux sidecars (YouTube injoignable depuis l'environnement de dev). Sous-titres existants : pas encore utilisés.
+- ✅ 2.2 `ta-media::prepare` : un fichier local → WAV 16 kHz mono. Installe d'abord ffmpeg s'il manque, avec progression et annulation ; récupère titre et durée. Testé avec un faux sidecar ffmpeg.
 - ✅ 2.3 `ta-pipeline::batch` : lecture du WAV en flux (mémoire bornée), Silero VAD, regroupement en passages de ≈ 15 s (28 s max), ASR par passage avec le moteur du profil (FR ou EN : Parakeet v3 + garde-fou anti-dérive qui re-décode avec Qwen3-ASR 0.6B ; FR+EN mélangés : Qwen3-ASR 0.6B avec indice français), `Transcript` horodaté mot à mot, `JobEvent` de progression, annulation par `CancelToken`. Mesuré sur CPU (4 cœurs, 95 s de FR puis EN bruité) : Parakeet seul ≈ 10× le temps réel, avec garde-fou ≈ 1,5×, Qwen3-ASR seul ≈ 2×.
-- ✅ Application : écran « Un fichier ou une vidéo » (dépôt de fichier, lien YouTube, langue, étapes, temps restant, annulation, transcription avec horodatages, « Tout copier »). Commandes `import_*`, événements `import://status`, `import://job-event`, `import://finished` (le `Transcript` final, à enregistrer dans la bibliothèque par `ta-store`).
-- ✅ 2.2 (suite) Sous-titres YouTube d'abord : seul le fichier de sous-titres est téléchargé quand la vidéo en a (auteur puis automatiques dans la langue du profil, puis auteur dans la langue d'origine) ; pas d'audio, pas d'ASR, pas de modèle requis. Provenance enregistrée dans la transcription (`ta-core` : champ additif `provenance`, migration `ta-store` n° 2) et affichée (« Sous-titres de l'auteur », « Sous-titres automatiques de YouTube », « Transcription locale »). Testé avec fixtures VTT/SRT et faux sidecar ; non vérifié contre le vrai YouTube.
-- ✅ 2.5 (première version) Résumé par IA locale depuis l'onglet « Résumé » du compte rendu : commande `library_summarize`, progression `summary://status`, annulation (`summary_cancel`), modèle = modèle de résumé de la configuration s'il est installé, sinon le modèle de nettoyage (Qwen3.5 2B par défaut), sinon message + bouton « Télécharger le modèle ». Lancé automatiquement après un import par sous-titres. Déroulé horodaté (`Summary.sections`, champ additif), stocké en bibliothèque (`ta-store::set_summary`) et exporté en Markdown. Testé avec un faux LLM ; non vérifié avec un vrai `llama-server`.
+- ✅ Application : écran « Un fichier audio ou vidéo » (dépôt de fichier, langue, étapes, temps restant, annulation, transcription avec horodatages, « Tout copier »). Commandes `import_*`, événements `import://status`, `import://job-event`, `import://finished` (le `Transcript` final, à enregistrer dans la bibliothèque par `ta-store`).
+- ✅ 2.5 (première version) Résumé par IA locale depuis l'onglet « Résumé » du compte rendu : commande `library_summarize`, progression `summary://status`, annulation (`summary_cancel`), modèle = modèle de résumé de la configuration s'il est installé, sinon le modèle de nettoyage (Qwen3.5 2B par défaut), sinon message + bouton « Télécharger le modèle ». Lancé automatiquement après chaque import et chaque réunion. Déroulé horodaté (`Summary.sections`, champ additif), stocké en bibliothèque (`ta-store::set_summary`) et exporté en Markdown. Testé avec un faux LLM ; non vérifié avec un vrai `llama-server`.
 - Reste : file d'attente de plusieurs jobs, process worker séparé, diarisation (2.4), résumé (2.5), enregistrement en bibliothèque (2.6), export (2.8), seuil du garde-fou à régler pour le batch (il re-décode beaucoup sur l'audio bruité), Kyutai en batch dans la version « carte graphique ».
 
-**Jalon J2 — Démo** : glisser une vidéo ou coller une URL YouTube → transcription avec locuteurs → résumé et chapitres → export Markdown. Tout se fait hors ligne, sauf le téléchargement YouTube.
+**Jalon J2 — Démo** : glisser un fichier audio ou vidéo → transcription avec locuteurs → résumé → export Markdown. Tout se fait hors ligne.
 
 ---
 
@@ -184,7 +183,7 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 | 5.5 Doc utilisateurs | Guide « Brancher Transcript Anything à Claude Desktop / Cursor », guide Notion | Agent Docs |
 | 5.6 QA | Conformité MCP (MCP Inspector CLI), tests d'intégration Notion sur un espace de test | Agent QA |
 
-**Avancement (projets, hors calendrier initial)** : les **Projets** (synthèse par thèmes de vidéos, fichiers, documents et pages web, voir doc 03 § 2.7 bis) sont livrés avec l'export de leur synthèse vers Notion (5.4 partiel : connexion par clé d'intégration dans le trousseau, choix de la page parente, création puis mise à jour de la même page). Restent pour 5.4 : export d'une transcription seule, base Notion cible, pièce jointe SRT.
+**Avancement (hors calendrier initial)** : l'export Notion (5.4 partiel) est livré pour **un compte rendu** de la bibliothèque : connexion par clé d'intégration dans le trousseau, choix de la page parente, titre, date, résumé puis transcription au choix, création puis mise à jour de la même page. Les projets multi-sources et les résumés de vidéos YouTube ont été retirés du périmètre (migration `ta-store` n° 5, suppression de `ta-docs`). Restent pour 5.4 : base Notion cible, pièce jointe SRT.
 
 **Jalon J5** : depuis Claude Desktop, demander « Quelles actions m'ont été assignées dans mes réunions cette semaine ? » → réponse fondée sur la bibliothèque locale. Export d'un CR dans Notion en 1 clic.
 
@@ -223,7 +222,7 @@ Chaque spike est un **prototype jetable**, conduit par un agent dédié dans un 
 S1  S2  S3  S4  S5  S6  S7  S8  S9  S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23
 [P0 ]                                                                                       J0
     [ P1 Spikes ]                                                                            J1
-                [   P2 MVP Fichiers/YouTube  ]                                               J2
+                [   P2 MVP Fichiers audio/vidéo ]                                            J2
                                 [ P3 Dictée  ]                                               J3
                                             [    P4 Réunions     ]                           J4
                                                                 [ P5 MCP/API/Notion]         J5
@@ -254,5 +253,4 @@ S1  S2  S3  S4  S5  S6  S7  S8  S9  S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 
 | Aucun moteur ne gère bien le FR/EN mélangé | Moyenne | Fort | Matrice de test S1, post-correction LLM bilingue, glossaire, puis fine-tuning léger sur données synthétiques |
 | Licences de modèles (NVIDIA, pyannote) | Moyenne | Fort | Registre des licences, alternatives prêtes (Whisper MIT), revue juridique avant la bêta |
 | Dérive de périmètre (3 produits en 1) | Élevée | Fort | Phasage strict, moteur commun, chaque phase livrable seule |
-| YouTube qui casse yt-dlp | Élevée | Faible | Mise à jour découplée, fonction optionnelle |
 | Concurrence (Superwhisper, Anarlog) | Élevée | Moyen | Différenciation open source + multiplateforme + MCP corpus |

@@ -19,7 +19,7 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 [dev-dependencies]
 ta-models = { path = "../ta-models", features = ["testing"] }
 
-# Fake ffmpeg Deno used by the lifecycle tests (no real sidecar,
+# Fake ffmpeg used by the lifecycle tests (no real sidecar,
 # no network).
 [[bin]]
 name = "ta-fake-sidecar"
@@ -33,7 +33,7 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 # Job Object: cancelling or dropping a sidecar kills its whole process tree
-# (PyInstaller yt-dlp.exe re-spawns itself, and spawns ffmpeg).
+# (ffmpeg may spawn helper processes).
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Security",

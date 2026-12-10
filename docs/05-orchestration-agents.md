@@ -14,7 +14,7 @@
 | **Agent Core** | `ta-pipeline`, `ta-store` | Orchestration des jobs, process worker, SQLite/FTS5, migrations |
 | **Agent Desktop** | `apps/desktop/src-tauri`, `ta-dictate` | Commandes Tauri, raccourcis globaux, injection de texte, permissions OS |
 | **Agent Frontend** | `apps/desktop/src` | React/TS, UX, lecteur synchronisé, i18n, accessibilité |
-| **Agent Intégrations** | `ta-media`, `ta-export`, `ta-notion`, `ta-api`, `apps/mcp` | yt-dlp/ffmpeg, exports, Notion, MCP, API locale |
+| **Agent Intégrations** | `ta-media`, `ta-export`, `ta-notion`, `ta-api`, `apps/mcp` | ffmpeg, exports, Notion, MCP, API locale |
 | **Agent QA / Bench** | `fixtures/`, `scripts/bench`, tests e2e | WER/DER, tests de non-régression, test hors ligne, conformité MCP |
 | **Agent DevOps** | `.github/`, packaging | CI multi-OS, signature, releases, variantes GPU |
 | **Agent Docs** | `docs/`, `README.md` | Docs utilisateur et développeur, registre des licences |

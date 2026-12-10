@@ -16,14 +16,14 @@ La confidentialité est le principe fondateur, pas une option.
 |---|------|----------------|--------------------------|
 | 1 | **Réunion** | « transcrire les réunions en identifiant les différentes parties de cette dernière avec résumé de réunion » | Capture micro + audio système (visio sans bot), transcription horodatée, **diarisation** (qui parle), **découpage en parties/sujets** (chapitres), **résumé** structuré (décisions, actions, questions ouvertes). |
 | 2 | **Dictée** | « Dictée améliorée avec correction d'erreur intelligente » | Raccourci global → parler → texte inséré dans l'application active. Post-traitement LLM local : ponctuation, grammaire, suppression des hésitations, respect du vocabulaire personnel, modes (brut / propre / reformulé). |
-| 3 | **Vidéo / YouTube** | « transcription de vidéo YouTube ou fichier vidéo pour extraire le texte et produire un résumé » | Import d'un fichier audio/vidéo ou d'une URL YouTube → extraction audio → transcription → résumé + chapitres. Exports texte et sous-titres. |
+| 3 | **Fichier audio / vidéo** | « transcription d'un fichier audio ou vidéo local (enregistrement de réunion…) pour extraire le texte et produire un résumé » | Import d'un fichier local → extraction audio → transcription → résumé. Exports texte et sous-titres. |
 | 4 | **Intégrations** | « connexion possible avec MCP ou API, par exemple Notion » | Serveur **MCP** local exposant les transcriptions (recherche, lecture, résumé) + **API locale** ; export vers Notion **à l'initiative explicite** de l'utilisateur. |
 | 5 | **Bilingue FR/EN mélangé** *(ajout 2026-12-08)* | « pouvoir mixer le français et l'anglais » | Reconnaissance correcte quand le locuteur alterne entre français et anglais, **y compris au sein d'une même phrase** (*code-switching* : « on doit push la feature avant la deadline »), chaque mot étant écrit dans sa langue. Valable pour les 3 modes. |
 | 6 | **Live auto-correctif** *(ajout 2026-12-08)* | « pouvoir se corriger, qui corrige le texte de transcription affiché en direct, avec plus ou moins de latence » | (a) Le texte affiché en direct est **provisoire puis révisé** par une passe plus précise. (b) Les **auto-corrections orales** sont appliquées (« lundi… non, mardi » → « mardi »), tout en conservant le verbatim en réunion. (c) **Latence réglable** par préréglages (Instantané / Équilibré / Précis). |
 
 ## 3. Principes directeurs
 
-1. **Local-first & privacy-by-design** : inférence (STT, diarisation, LLM) exécutée sur l'appareil. Pas de télémétrie par défaut. Les seules sorties réseau sont : téléchargement des modèles, téléchargement YouTube demandé, et exports/intégrations déclenchés par l'utilisateur.
+1. **Local-first & privacy-by-design** : inférence (STT, diarisation, LLM) exécutée sur l'appareil. Pas de télémétrie par défaut. Les seules sorties réseau sont : téléchargement des modèles, et exports/intégrations déclenchés par l'utilisateur.
 2. **Fonctionne hors ligne** une fois les modèles téléchargés.
 3. **Bon en français** (langue principale de l'utilisateur) et en anglais.
 4. **Adaptatif au matériel** : fonctionne sur CPU seul, accéléré sur Apple Silicon (Metal), GPU NVIDIA (CUDA) ou Vulkan.
@@ -33,7 +33,7 @@ La confidentialité est le principe fondateur, pas une option.
 
 - **Professionnels en réunion** (consultants, managers, chercheurs) soumis à des contraintes de confidentialité (RGPD, secret professionnel, santé, juridique).
 - **Rédacteurs / développeurs** qui dictent plus vite qu'ils ne tapent.
-- **Apprenants / veilleurs** qui consomment beaucoup de vidéo et veulent texte + résumé.
+- **Personnes qui enregistrent** des appels ou des exposés (fichiers audio/vidéo locaux) et veulent texte + résumé.
 - **Utilisateurs d'outils de notes** (Notion, Obsidian) voulant centraliser les comptes rendus.
 
 ## 5. Périmètre
@@ -61,7 +61,7 @@ La confidentialité est le principe fondateur, pas une option.
 | Code-switching FR/EN | WER cible < 12 % sur le corpus mixte ; aucun mot anglais « francisé » ni traduit. |
 | Live | Texte provisoire visible en < 500 ms (préréglage Instantané) ; texte stabilisé en < 2 s (Équilibré). |
 | Mémoire | Fonctionnel avec 8 Go de RAM (modèles légers), optimal à 16 Go et plus. |
-| Légal | Consentement à l'enregistrement (rappel UI), respect des licences des modèles, YouTube via yt-dlp à l'initiative de l'utilisateur. |
+| Légal | Consentement à l'enregistrement (rappel UI), respect des licences des modèles. |
 
 ## 7. Décisions du porteur (2026-12-08)
 | Question | Décision |

@@ -23,7 +23,7 @@
 │  ┌────────────┐  ┌──────────────┐  ┌───────┴──────┐   ┌────────┴────────────┐    │
 │  │ ta-models  │  │ ta-media     │  │ ta-export    │   │ ta-api (axum,       │    │
 │  │ HF download│  │ sidecars     │  │ md/txt/srt/  │   │ 127.0.0.1 + token)  │    │
-│  │ sha256, HW │  │ ffmpeg,yt-dlp│  │ vtt/docx/json│   │ MCP HTTP streamable │    │
+│  │ sha256, HW │  │ ffmpeg       │  │ vtt/docx/json│   │ MCP HTTP streamable │    │
 │  └────────────┘  └──────────────┘  │ + Notion API │   └─────────────────────┘    │
 │                                    └──────────────┘                              │
 └──────────────────────────────────────────────────────────────────────────────────┘
@@ -67,12 +67,9 @@ Variantes GPU : build par défaut CPU + Vulkan (Windows/Linux) et Metal (macOS) 
 - Injection, mode par défaut : sauvegarde du presse-papier → `enigo` envoie Cmd/Ctrl+V → restauration du presse-papier. Mode alternatif : frappe caractère par caractère. Sous Linux : wtype / dotool / xdotool.
 - macOS : onboarding des permissions Accessibilité et Micro.
 
-### 2.5 YouTube & vidéo
-- **yt-dlp** en sidecar **téléchargé à la demande** et mis à jour indépendamment de l'app. Il exige un runtime JS (Deno).
-- Si des sous-titres existent, les récupérer d'abord (`--write-subs --skip-download`) comme raccourci, avec une option pour forcer la transcription locale.
-  - Implémenté (décembre 2026) : `ta-media::prepare_subtitles` lit les métadonnées (`subtitles`, `automatic_captions`), choisit une piste (auteur dans la langue cible → automatique **originale** dans la langue cible, jamais une traduction automatique → auteur dans la langue de la vidéo), télécharge ce seul fichier et `ta-media::captions` le lit (VTT/SRT, dédoublonnage des sous-titres « déroulants » de YouTube, balises et entités retirées, passages de 5 à 20 s). La transcription porte `provenance` (`ta-core`, `kind: subtitles`, moteur `youtube-subtitles`, `automatic`, `lang`) ; aucun modèle ASR n'est nécessaire. Option « Utiliser les sous-titres de YouTube » cochée par défaut ; sans sous-titres, repli sur téléchargement + transcription locale.
-  - Le résumé local (`ta-llm::summary`, map-reduce) tourne ensuite sur le même `llama-server` que le nettoyage (contexte 8 k, blocs de 10 min / 12 000 caractères, fusion bornée à 16 000 caractères puis fusion déterministe) ; il est stocké dans `ta-store` (`Summary.sections` = déroulé horodaté) et exporté en Markdown.
-- Avertissement CGU YouTube ; fonction désactivable.
+### 2.5 Fichiers audio et vidéo
+- **Import d'un fichier local** (enregistrement de réunion, vidéo) : `ta-media::prepare_audio` installe au besoin le sidecar ffmpeg, extrait la piste audio en WAV 16 kHz mono ; aucun accès réseau pendant le traitement. Aucune source distante n'est prise en charge.
+- Le résumé local (`ta-llm::summary`, map-reduce) tourne ensuite sur le même `llama-server` que le nettoyage (contexte 8 k, blocs de 10 min / 12 000 caractères, fusion bornée à 16 000 caractères puis fusion déterministe) ; il est stocké dans `ta-store` (`Summary.sections` = déroulé horodaté) et exporté en Markdown.
 - **ffmpeg** en build **LGPL** pour la vidéo ; **Symphonia** pour le décodage audio courant.
 
 ### 2.6 Stockage
@@ -80,26 +77,15 @@ Variantes GPU : build par défaut CPU + Vulkan (Windows/Linux) et Metal (macOS) 
 - FTS5 avec `unicode61 remove_diacritics 2` (accents français).
 - Recherche sémantique (V2) : `sqlite-vec` + embeddings locaux multilingues (bge-m3 / multilingual-e5).
 - Schéma initial : `recordings`, `segments(start, end, speaker_id, text, confidence)`, `speakers`, `summaries`, `chapters`, `embeddings`, `settings`.
+- Migration 5 (`ta-store`) : suppression des anciennes tables `projects`, `project_sources`, `documents` et de leur index plein texte (les projets multi-sources ne font plus partie du produit).
 
 ### 2.7 MCP & API & Notion
 - `rmcp` (SDK Rust officiel). Binaire `ta-mcp` en **stdio** pour Claude Desktop et autres clients, plus un endpoint Streamable HTTP sur 127.0.0.1 (token + vérification de l'Origin).
 - La spec MCP du 2026-07-28 est sans état : garder une couche MCP fine au-dessus d'un service de requêtes interne.
 - **Outils** : `search_transcripts`, `list_recordings`, `get_transcript`, `get_summary`, `list_speakers`. **Ressources** : `transcript://{id}`. **Prompts** : « résumer la réunion », « extraire les actions ». Lecture seule par défaut.
-- **Notion** : API REST officielle depuis Rust (`ta-notion`, version d'API `2026-03-11`). Le crate ne contient que la logique (blocs, limites de 100 enfants par requête et 2000 caractères par texte, ~3 requêtes/s, `Retry-After` sur 429/529) derrière un trait `Transport` ; l'application fournit le transport HTTPS (`ureq` + TLS de `ta-models`). Token d'intégration stocké dans le trousseau OS (`keyring` 3 : Gestionnaire d'identification Windows, Trousseau macOS, keyutils Linux), jamais dans un fichier ni un log ; `notion.json` (réglages) ne garde que la page parente et la page de chaque projet exporté (mise à jour en place au ré-export, `erase_content`). Export uniquement à l'initiative de l'utilisateur. À faire : File Upload API pour joindre le SRT ou l'audio, export d'une transcription seule.
+- **Notion** : API REST officielle depuis Rust (`ta-notion`, version d'API `2026-03-11`). Le crate ne contient que la logique (blocs, limites de 100 enfants par requête et 2000 caractères par texte, ~3 requêtes/s, `Retry-After` sur 429/529) derrière un trait `Transport` ; l'application fournit le transport HTTPS (`ureq` + TLS de `ta-models`). Token d'intégration stocké dans le trousseau OS (`keyring` 3 : Gestionnaire d'identification Windows, Trousseau macOS, keyutils Linux), jamais dans un fichier ni un log ; `notion.json` (réglages) ne garde que la page parente et la page de chaque transcription exportée (mise à jour en place au ré-export, `erase_content`). Export d'**un compte rendu** (commande `notion_export_summary`, écran `#summary/<id>`) : titre, date, résumé (points clés, décisions, actions avec responsable et échéance, questions ouvertes), puis, au choix, la transcription avec locuteurs et heures (`ta-notion::transcript_report`). Export uniquement à l'initiative de l'utilisateur.
 
-### 2.7 bis Projets (synthèse multi-sources)
-- **Sources** : liens YouTube (plusieurs, un par ligne), fichiers audio/vidéo (chaîne d'import existante), documents PDF/DOCX/TXT/MD (`ta-docs`, local : `lopdf`, `zip` + `quick-xml`), pages web (téléchargées à l'ajout seulement, texte lisible extrait par `ta-docs::extract_html`), transcriptions de la bibliothèque.
-- **Stockage** (`ta-store`, migration 3) : `documents` + `document_chunks` (ancres page / titre, FTS5), `projects` (synthèse JSON, drapeau `stale`), `project_sources` (état, thèmes par source en cache).
-- **Fiche de cours** (`ta-llm::course`, passes courtes pour un petit modèle 8k, contrats additifs `ta_core::project::{Course, Chapter, ProjectPrefs…}`) :
-  1. *extraction* par source (en cache, colonne `project_sources.extract`, migration 4) : idées avec sujet, insistance de l'auteur (1–3), rôle (central / appui / illustration), exemple, actions, termes définis, moments ou pages ; le résumé existant (vidéo) ou le digest par blocs (document) sert d'entrée ;
-  2. *regroupement et score* : le LLM ne fait que regrouper les sujets en chapitres (repli : recouvrement de mots) ; le code calcule le score (sources qui en parlent 0,35, insistance 0,30, rôle central 0,20, volume 0,15), l'ordre, le niveau (Essentiel / Important / Bon à savoir) et fusionne au-delà de 4 chapitres ;
-  3. *un appel par chapitre* (schéma JSON, budget selon le niveau : ~60 % de la place pour l'essentiel) : à retenir, principe, exemple, à éviter / à faire, actions, détails ; les citations ne sont que des pastilles calculées par le code ;
-  4. *appels finaux* : « En 30 secondes » + idée centrale + « ensemble », carte des notions, checklist. Chaque appel a un repli déterministe (`fallback`). Ajouter une source ne relit qu'elle ; « Régénérer » reprend à l'étape 2.
-- **Choix de l'utilisateur** (`projects.prefs`, hors synthèse, conservés à la régénération) : modèle du projet (Rapide 2B / Équilibré 4B / Qualité 9B du catalogue, placement par la calibration sinon le planificateur mémoire), niveau de chaque chapitre, cases cochées, image choisie ou retirée.
-- **Captures** (`ta-media::frames`) : pour les chapitres Essentiel / Important, une image au moment cité : YouTube → 3 s téléchargées (`--download-sections`, ≤ 480p) puis une image `ffmpeg` (360p) ; fichier vidéo local → image directe ; rien pour l'audio et les documents. Rangées dans `app_data/projects/<id>/frames`, servies à l'interface en `data:` URL.
-- **Exports** : Notion (`ta-notion::course_report` : callouts, toggles, to-do, images envoyées par la File Upload API en multipart, carte des notions en liste imbriquée) et Markdown (`ta-export::course`, images copiées dans `<nom>_images/`).
-- **File** (`src-tauri/src/project.rs`) : un import et un travail LLM à la fois (verrou global du moteur partagé avec les résumés), attente du modèle puis reprise automatique après téléchargement, annulation, événements `project://changed` et `project://queue`.
-- **Résumé automatique** : chaque import (YouTube, fichier) et chaque réunion met le résumé en file (`summary::auto_start` → `enqueue`) ; il attend le modèle s'il manque.
+- **Résumé automatique** : chaque import de fichier et chaque réunion met le résumé en file (`summary::auto_start` → `enqueue`) ; il attend le modèle s'il manque.
 
 ### 2.8 Gestion des modèles
 - `models/catalog.json` versionné : URL Hugging Face figée sur une révision, sha256, taille, licence, RAM/VRAM requises.
@@ -120,10 +106,9 @@ TranscriptAnything/
 │   ├── ta-asr/ ta-diarize/ ta-llm/ ta-embed/
 │   ├── ta-store/             # SQLite, migrations, FTS5, sqlite-vec
 │   ├── ta-models/            # catalogue, téléchargement, checksums, détection HW
-│   ├── ta-media/             # wrappers ffmpeg / yt-dlp
+│   ├── ta-media/             # wrappers ffmpeg (sidecar, extraction audio)
 │   ├── ta-export/            # md, txt, srt, vtt, docx, json
-│   ├── ta-notion/            # client API Notion (export des synthèses de projet)
-│   ├── ta-docs/              # texte des PDF, DOCX, TXT/MD, pages web (local)
+│   ├── ta-notion/            # client API Notion (export d'un compte rendu)
 │   ├── ta-api/               # axum HTTP local + MCP streamable
 │   └── ta-dictate/           # hotkey, injection de texte, presse-papier
 ├── models/catalog.json
@@ -149,7 +134,6 @@ TranscriptAnything/
 | API audio système qui change (permissions TCC macOS, PipeWire) | Trait `CaptureSource` à plusieurs backends, diagnostic des permissions intégré, tests manuels avant release |
 | Crash FFI (llama / whisper / sherpa) qui fait tomber l'app | Jobs lourds dans un process worker (même binaire, `--worker`) ; audio écrit en continu sur disque |
 | Explosion de la matrice de builds GPU | Build par défaut Metal/Vulkan ; CUDA en variante ; feature flags |
-| yt-dlp cassé, ou risque CGU | Mise à jour découplée, repli sur les sous-titres, avertissement, fonction optionnelle |
 | Licences (ffmpeg GPL, modèles non commerciaux) | ffmpeg LGPL, champ `license` dans le catalogue, `cargo deny`, revue |
 | Dictée sous Wayland | Portail GlobalShortcuts + CLI `--toggle` ; wtype/dotool ; repli presse-papier |
 | Spec MCP mouvante | Couche MCP fine au-dessus d'un service interne ; suivre `rmcp` |
@@ -163,6 +147,6 @@ TranscriptAnything/
 - Crates : https://docs.rs/crate/transcribe-rs · https://docs.rs/crate/whisper-rs/latest · https://docs.rs/sherpa-onnx · https://docs.rs/crate/ort/latest · https://docs.rs/crate/llama-cpp-2/latest · https://docs.rs/crate/cpal/latest
 - Audio système : https://github.com/insidegui/AudioCap · https://github.com/HEnquist/wasapi-rs · https://docs.rs/crate/screencapturekit/3.1.2
 - Wayland : https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html
-- yt-dlp : https://github.com/yt-dlp/yt-dlp/issues/15012 · ffmpeg : https://www.ffmpeg.org/legal.html
+- ffmpeg : https://www.ffmpeg.org/legal.html
 - MCP : https://docs.rs/crate/rmcp/3.12.1 · https://blog.modelcontextprotocol.io/posts/2026-07-28/
 - Notion : https://developers.notion.com/page/changelog · https://developers.notion.com/reference/upload-file.md

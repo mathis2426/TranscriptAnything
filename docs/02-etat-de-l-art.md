@@ -41,9 +41,9 @@
 |---|---|---|
 | **Dictée temps réel** | **Parakeet TDT 0.6B v3 int8** + Silero VAD (via sherpa-onnx / transcribe-rs) : latence perçue 300-600 ms, CPU seul | Voxtral Realtime / Kyutai (GPU, vrai streaming) ; Whisper small (petites machines) |
 | **Batch FR/EN** (réunions, fichiers) | **Parakeet v3** (rapide, précis) | Canary-1B-v2 (mode « haute précision » GPU) |
-| **Batch multilingue** (YouTube) | **Whisper large-v3-turbo** (99 langues) via whisper.cpp | Qwen3-ASR-1.7B |
+| **Batch multilingue** (fichiers) | **Whisper large-v3-turbo** (99 langues) via whisper.cpp | Qwen3-ASR-1.7B |
 
-➡️ À valider par le **banc d'essai interne** (spike S1) : WER, RTF et latence sur des réunions FR réelles, de la dictée et des vidéos YouTube, sur CPU x86, GPU NVIDIA et Mac M-series.
+➡️ À valider par le **banc d'essai interne** (spike S1) : WER, RTF et latence sur des réunions FR réelles, de la dictée et des fichiers audio et vidéo, sur CPU x86, GPU NVIDIA et Mac M-series.
 
 ---
 
@@ -127,11 +127,11 @@ Aucun benchmark français fiable n'existe pour les petits modèles : **il faut c
 - **MCP**.
 
 ### 4.4 Différenciation de Transcript Anything
-1. **Le seul tout-en-un local, ouvert et multiplateforme** : dictée + réunions + fichiers/YouTube, à parité Mac, Windows et Linux. En résumé : « le Superwhisper + Granola open source ».
+1. **Le seul tout-en-un local, ouvert et multiplateforme** : dictée + réunions + fichiers audio et vidéo, à parité Mac, Windows et Linux. En résumé : « le Superwhisper + Granola open source ».
 2. **Bibliothèque unifiée et interrogeable** : recherche plein texte (puis sémantique), mémoire vocale exposée via **MCP orienté corpus** pour que Claude, Cursor ou n'importe quel agent l'interroge sans cloud.
 3. **Moteur et vocabulaire partagés** entre les modes : ce qui est appris en dictée profite aux réunions.
 4. **Confidentialité vérifiable** : code ouvert, mode hors-ligne strict, zéro télémétrie.
-5. **Ingestion YouTube et podcasts en local** : rare sur le marché.
+5. **Import de fichiers audio et vidéo en local** : rare sur le marché.
 
 ### 4.5 Risques marché
 - La dictée basique devient une commodité (Apple SpeechAnalyzer, Windows Fluid Dictation).
