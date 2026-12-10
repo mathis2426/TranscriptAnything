@@ -112,7 +112,14 @@ pub fn join_words<'a>(words: impl IntoIterator<Item = &'a str>) -> String {
 pub enum SourceKind {
     Meeting,
     Dictation,
-    File { path: String },
+    File {
+        path: String,
+    },
+    /// Legacy: YouTube imports made before that feature was removed. Kept
+    /// so existing libraries still load; never produced any more.
+    Url {
+        url: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -166,6 +173,15 @@ pub enum Provenance {
         /// Catalog id of the transcription model.
         model: String,
     },
+    /// Legacy: YouTube subtitles, from before that feature was removed.
+    /// Kept so existing libraries still load; never produced any more.
+    Subtitles {
+        engine: String,
+        #[serde(default)]
+        automatic: bool,
+        #[serde(default)]
+        lang: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -213,5 +229,33 @@ mod tests {
             model: "parakeet-tdt-0.6b-v3".into(),
         };
         assert_eq!(serde_json::to_value(&asr).unwrap()["kind"], "asr");
+    }
+}
+
+#[cfg(test)]
+mod legacy_tests {
+    use super::*;
+
+    #[test]
+    fn transcripts_from_removed_youtube_import_still_load() {
+        let src: SourceKind =
+            serde_json::from_str(r#"{"kind":"url","url":"https://example.com/v"}"#).unwrap();
+        assert_eq!(
+            src,
+            SourceKind::Url {
+                url: "https://example.com/v".into()
+            }
+        );
+        let p: Provenance = serde_json::from_str(
+            r#"{"kind":"subtitles","engine":"youtube-subtitles","automatic":true,"lang":"fr"}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            p,
+            Provenance::Subtitles {
+                automatic: true,
+                ..
+            }
+        ));
     }
 }

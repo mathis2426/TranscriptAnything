@@ -77,7 +77,7 @@ impl Origin {
         match source {
             SourceKind::Meeting => Origin::Meeting,
             SourceKind::Dictation => Origin::Dictation,
-            SourceKind::File { .. } => Origin::Import,
+            SourceKind::File { .. } | SourceKind::Url { .. } => Origin::Import,
         }
     }
 }

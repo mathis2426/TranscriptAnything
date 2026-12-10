@@ -145,6 +145,7 @@ fn source_label(source: &SourceKind, l: &Labels, markdown: bool) -> String {
                 format!("{} {name}", l.file)
             }
         }
+        SourceKind::Url { url } => url.clone(),
     }
 }
 
@@ -152,6 +153,7 @@ fn source_label(source: &SourceKind, l: &Labels, markdown: bool) -> String {
 fn provenance_label(p: &Provenance, l: &Labels) -> String {
     match p {
         Provenance::Asr { .. } => l.local_asr.into(),
+        Provenance::Subtitles { .. } => "YouTube".into(),
     }
 }
 

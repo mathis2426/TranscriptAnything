@@ -93,7 +93,9 @@ export interface Segment {
 export type SourceKind =
   | { kind: "meeting" }
   | { kind: "dictation" }
-  | { kind: "file"; path: string };
+  | { kind: "file"; path: string }
+  /** Legacy: YouTube imports made before that feature was removed. */
+  | { kind: "url"; url: string };
 
 export interface Chapter {
   title: string;
@@ -128,7 +130,9 @@ export interface SummarySection {
 
 /** Where the text comes from (`ta_core::transcript::Provenance`). */
 export type Provenance =
-  | { kind: "asr"; model: string };
+  | { kind: "asr"; model: string }
+  /** Legacy: YouTube subtitles, from before that feature was removed. */
+  | { kind: "subtitles"; engine: string; automatic?: boolean; lang?: string };
 
 export interface Transcript {
   id: string;
@@ -373,6 +377,8 @@ export function isProvenance(v: unknown): v is Provenance {
   switch (v.kind) {
     case "asr":
       return isStr(v.model);
+    case "subtitles":
+      return isStr(v.engine);
     default:
       return false;
   }
@@ -396,6 +402,8 @@ function isSourceKind(v: unknown): v is SourceKind {
       return true;
     case "file":
       return isStr(v.path);
+    case "url":
+      return isStr(v.url);
     default:
       return false;
   }
