@@ -19,5 +19,7 @@ thiserror = "2"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+# "unwind" (not "abort"): a panic in a third-party parser (lopdf on a
+# malformed PDF) is caught and reported instead of closing the app.
+panic = "unwind"
 strip = true

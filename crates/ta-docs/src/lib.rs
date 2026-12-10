@@ -119,7 +119,9 @@ pub fn extract_file(path: &Path) -> Result<ExtractedDocument> {
 /// Splits a document held in memory.
 pub fn extract_bytes(kind: DocKind, bytes: &[u8]) -> Result<ExtractedDocument> {
     let doc = match kind {
-        DocKind::Pdf => pdf::extract(bytes)?,
+        // lopdf can panic on malformed files: report it as an unreadable PDF.
+        DocKind::Pdf => std::panic::catch_unwind(|| pdf::extract(bytes))
+            .map_err(|_| DocError::Pdf("structure du fichier invalide".into()))??,
         DocKind::Docx => docx::extract(bytes)?,
         DocKind::Text | DocKind::Markdown => {
             extract_text(&String::from_utf8_lossy(bytes), kind == DocKind::Markdown)
