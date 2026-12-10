@@ -68,20 +68,28 @@ pub enum ProjectProgress {
     Themes { index: usize, count: usize },
     /// Merging `count` themes (one call; several for many themes).
     Merge { count: usize },
+    /// Course sheet, pass (a): ideas of batch `index` of `count` of a source.
+    Extract { index: usize, count: usize },
+    /// Pass (b): grouping `count` topics into chapters.
+    Cluster { count: usize },
+    /// Pass (c): writing chapter `index` of `count`.
+    Chapter { index: usize, count: usize },
+    /// Pass (d): final call `index` of `count` (summary, map, checklist).
+    Finish { index: usize, count: usize },
 }
 
-fn cancelled(e: CallError) -> Option<Error> {
+pub(crate) fn cancelled(e: CallError) -> Option<Error> {
     matches!(e, CallError::Cancelled).then_some(Error::Cancelled)
 }
 
-fn system(prompt: &str, opts: &ProjectOptions) -> Message {
+pub(crate) fn system(prompt: &str, opts: &ProjectOptions) -> Message {
     Message::system(format!(
         "{prompt}\n{}",
         language_instruction(opts.language.as_deref())
     ))
 }
 
-fn truncate(s: &str, max: usize) -> String {
+pub(crate) fn truncate(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
         s.to_string()
     } else {
@@ -94,7 +102,7 @@ fn truncate(s: &str, max: usize) -> String {
     }
 }
 
-fn normalized(s: &str) -> String {
+pub(crate) fn normalized(s: &str) -> String {
     s.to_lowercase()
         .chars()
         .filter(|c| c.is_alphanumeric() || c.is_whitespace())
@@ -192,7 +200,7 @@ struct DocumentNoteAnswer {
 }
 
 /// Number in a label such as `P3`, `[P3]`, `n12`, `T4`, `3`.
-fn label_number(label: &str) -> Option<usize> {
+pub(crate) fn label_number(label: &str) -> Option<usize> {
     let digits: String = label
         .trim()
         .trim_matches(['[', ']'])
@@ -204,7 +212,7 @@ fn label_number(label: &str) -> Option<usize> {
 
 /// Consecutive items grouped so that each group's text stays under `max`
 /// characters (an item longer than `max` is a group of its own).
-fn groups(lengths: &[usize], max: usize) -> Vec<std::ops::Range<usize>> {
+pub(crate) fn groups(lengths: &[usize], max: usize) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut start = 0;
     let mut len = 0;
