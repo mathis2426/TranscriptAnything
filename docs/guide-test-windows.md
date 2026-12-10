@@ -191,7 +191,7 @@ Les fichiers audio sont gardés (jamais écrasés) dans le dossier affiché à l
 - tout message d'erreur (capture), en particulier si la barre **Les participants** ne bouge pas pendant la vidéo.
 
 ### 4.9 Les projets : digérer plusieurs vidéos et documents (nouveau)
-Un **projet** rassemble des sources sur un même sujet (par exemple « UI design ») : vidéos YouTube, fichiers audio ou vidéo, PDF, Word (.docx), textes (.txt, .md), pages web et transcriptions de la bibliothèque. L'application résume chaque source **sur votre PC**, puis écrit une **synthèse par thèmes** : pour chaque thème, les points clés, chacun avec sa source et le moment (vidéo) ou la page (PDF) où il est dit, plus une **trame** (plan d'ensemble).
+Un **projet** rassemble des sources sur un même sujet (par exemple « UI design ») : vidéos YouTube, fichiers audio ou vidéo, PDF, Word (.docx), textes (.txt, .md), pages web et transcriptions de la bibliothèque. L'application lit chaque source **sur votre PC**, puis écrit une **fiche de cours** courte : l'essentiel d'abord, à lire en 5 minutes.
 
 **Ce qu'il faut** : les modèles du § 4.6 pour les vidéos sans sous-titres et les fichiers audio, et l'IA locale du § 4.7 pour les résumés et la synthèse (si elle manque, le projet le dit et propose **Télécharger** ; les sources attendent puis reprennent seules).
 
@@ -199,12 +199,20 @@ Un **projet** rassemble des sources sur un même sujet (par exemple « UI design
 2. Onglet **Sources** : collez **plusieurs liens YouTube, un par ligne** (et/ou des liens de pages web) → **Ajouter**. Les liens refusés sont signalés un par un.
 3. **Ajouter des fichiers** (choisissez plusieurs PDF, .docx, .txt, .md, audio ou vidéo) ou **glissez-déposez** des fichiers sur la fenêtre. **Depuis la bibliothèque** ajoute des transcriptions existantes (cases à cocher).
 4. Chaque source affiche son état : *En attente*, *Transcription*, *Résumé*, *Prête* ou *Erreur* (avec le message et **Réessayer**). Une seule source est traitée à la fois ; le bandeau du haut montre l'étape et **Annuler**.
-5. Quand les sources sont prêtes, l'onglet **Synthèse** montre la vue d'ensemble, les **thèmes** avec leurs points clés et des **pastilles de source** : cliquez sur « Titre de la vidéo · 12:34 » pour ouvrir la transcription à ce moment ; une page web s'ouvre dans le navigateur ; un PDF affiche sa page (« p. 3 »). En bas, la **Trame**.
-6. Ajouter ou retirer une source met à jour la synthèse sans refaire les résumés déjà faits. **Régénérer** la réécrit à la demande.
+5. Quand les sources sont prêtes, l'onglet **Synthèse** montre, dans l'ordre :
+   - **En 30 secondes** : 3 phrases avec l'essentiel ;
+   - la **Carte des notions** : l'idée centrale, les notions essentielles (★) et les autres ;
+   - 3 ou 4 **chapitres**, du plus important au moins important, avec une étiquette **Essentiel**, **Important** ou **Bon à savoir**. Un chapitre contient : « À retenir » (une phrase, avec « Dit par les 2 sources » quand c'est le cas), **Le principe**, **L'exemple**, parfois une **capture de la vidéo**, parfois **À éviter / À faire**, **À appliquer** (actions numérotées), **Détails** (cliquez pour ouvrir) et, à la fin, les **pastilles de source** : « ▶ Titre 3:07 » ouvre la transcription à ce moment, « p. 3 » renvoie à la page d'un document. Les chapitres « Bon à savoir » sont plus courts et plus discrets ;
+   - **Ce que les sources disent ensemble** (2–3 lignes), la **Checklist pour passer à l'action** (cochez les cases : elles restent cochées) et la liste des **Sources**.
+6. **Changer le niveau d'un chapitre** : cliquez sur son étiquette (Essentiel → Important → Bon à savoir → …). La fiche se réordonne tout de suite, sans rien réécrire, et votre choix est gardé même après **Régénérer**.
+7. **Captures** : sous une image, **changer** prend un autre moment cité dans le chapitre, **retirer** l'enlève (« Ajouter une capture de la vidéo » la remet). Pour une vidéo YouTube, l'application télécharge seulement **3 secondes en basse qualité** autour du moment ; pour un fichier vidéo, elle lit le fichier. Pas d'image pour l'audio et les documents. Si la capture échoue, le chapitre n'a simplement pas d'image.
+8. **Modèle** (sous le titre du projet, « Modèle : Équilibré (4B) ») : **Rapide (2B)**, **Équilibré (4B)** ou **Qualité (9B**, plus lent, peut tourner en partie sur le processeur). Seuls les modèles installés se choisissent ; les autres proposent **Télécharger**. Chaque ligne indique une durée estimée. Le choix sert au prochain **Régénérer** et aux nouvelles sources.
+9. Onglet **Par source** : le résumé et les idées de chaque source, séparément. Menu **•••** → **Exporter en Markdown** : un fichier `.md` et ses images dans un dossier `<nom>_images` à côté.
+10. Ajouter ou retirer une source met à jour la fiche sans relire les autres sources. **Régénérer** la réécrit à la demande ; le bandeau du haut montre l'étape (« Chapitre 2 sur 4… »).
 
 Les pages web ne sont téléchargées **qu'au moment où vous les ajoutez** (texte lisible seulement, 8 Mo au plus) ; les documents sont lus sur votre PC.
 
-À me renvoyer : le nombre et le type de sources, le temps total, une capture de la synthèse, les points mal rangés ou mal cités (mauvaise source, mauvais moment), et les fichiers PDF/Word qui n'ont pas pu être lus (message d'erreur).
+À me renvoyer : le nombre et le type de sources, le modèle choisi et le temps total (comparé à l'estimation), une capture de la fiche, les chapitres mal classés (un détail marqué « Essentiel », ou l'inverse), les répétitions entre sections, les captures de vidéo absentes ou mal choisies, les points mal cités (mauvaise source, mauvais moment), et les fichiers PDF/Word qui n'ont pas pu être lus (message d'erreur).
 
 ### 4.10 Envoyer une synthèse vers Notion (nouveau)
 C'est la seule fonction des projets qui utilise Internet, et **seulement quand vous cliquez**.
@@ -215,7 +223,7 @@ C'est la seule fonction des projets qui utilise Internet, et **seulement quand v
 3. Dans Notion, ouvrez la page qui recevra les comptes rendus (par exemple « Veille ») → menu **•••** en haut à droite → **Connexions** → ajoutez votre intégration. Sans ce partage, l'application ne voit pas la page.
 4. Dans l'application : **Réglages → Intégrations → Notion**, collez la clé → **Connecter**. La clé est rangée dans le **Gestionnaire d'identification de Windows** (jamais dans un fichier). Puis **Choisir la page** et choisissez la page partagée à l'étape 3.
 
-**Envoyer** : dans un projet, onglet **Synthèse** → **Envoyer vers Notion** → **Envoyer vers Notion**. Une sous-page au nom du projet est créée : titres, points clés en liste, liens vers les vidéos YouTube **au bon moment** (`&t=…`), trame et liste des sources. Un message propose **Ouvrir dans Notion**. Si vous renvoyez le même projet plus tard, **la même page est mise à jour** (son contenu est remplacé). Si vous l'avez supprimée dans Notion, une nouvelle page est créée.
+**Envoyer** : dans un projet, onglet **Synthèse** → **Envoyer vers Notion** → **Envoyer vers Notion**. Une sous-page au nom du projet est créée : « En 30 secondes » en encadré, la carte des notions en liste, un titre par chapitre avec son niveau (⭐ Essentiel, 🔷 Important, 💬 Bon à savoir), « À retenir » en encadré, « À éviter / À faire », les actions, les **Détails** repliés, les captures de vidéo (envoyées à Notion), les liens vers les vidéos YouTube **au bon moment** (`&t=…`), la checklist en cases à cocher (vos cases déjà cochées le restent) et la liste des sources. Un message propose **Ouvrir dans Notion**. Si vous renvoyez le même projet plus tard, **la même page est mise à jour** (son contenu est remplacé). Si vous l'avez supprimée dans Notion, une nouvelle page est créée.
 
 **Déconnecter** (Réglages → Intégrations) efface la clé du trousseau.
 
