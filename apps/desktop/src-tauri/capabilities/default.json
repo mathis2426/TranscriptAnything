@@ -45,6 +45,10 @@
     "allow-import-start",
     "allow-import-cancel",
     "allow-import-result",
-    "allow-import-pick-file"
+    "allow-import-pick-file",
+    "allow-summary-availability",
+    "allow-library-summarize",
+    "allow-summary-status",
+    "allow-summary-cancel"
   ]
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-library-summarize"
+description = "Enables the library_summarize command without any pre-configured scope."
+commands.allow = ["library_summarize"]
+
+[[permission]]
+identifier = "deny-library-summarize"
+description = "Denies the library_summarize command without any pre-configured scope."
+commands.deny = ["library_summarize"]

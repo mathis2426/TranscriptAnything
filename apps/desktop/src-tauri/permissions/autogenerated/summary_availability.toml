@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-summary-availability"
+description = "Enables the summary_availability command without any pre-configured scope."
+commands.allow = ["summary_availability"]
+
+[[permission]]
+identifier = "deny-summary-availability"
+description = "Denies the summary_availability command without any pre-configured scope."
+commands.deny = ["summary_availability"]

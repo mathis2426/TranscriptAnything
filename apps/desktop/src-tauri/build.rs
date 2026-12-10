@@ -44,6 +44,10 @@ fn main() {
             "import_cancel",
             "import_result",
             "import_pick_file",
+            "summary_availability",
+            "library_summarize",
+            "summary_status",
+            "summary_cancel",
         ]),
     ))
     .expect("failed to run tauri-build");
