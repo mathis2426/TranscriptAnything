@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — Synthèse de projet (pédagogique, hiérarchisée)</title>
+<style>
+  :root{
+    --bg:#FAF8F4; --card:#FFFFFF; --ink:#2B2722; --muted:#7A7268; --line:#E8E2D8;
+    --navy:#2E4A78; --navy-soft:#E9EEF6; --gold:#B7791F; --gold-soft:#FBF3E4;
+    --good:#2F7D5B; --good-soft:#E7F3EC; --bad:#B4432F; --bad-soft:#F8E9E5;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55}
+  .app{display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+  nav{border-right:1px solid var(--line);padding:22px 14px;font-size:14px}
+  nav .brand{font-weight:800;color:var(--navy);margin:0 8px 22px}
+  nav a{display:block;padding:8px 10px;border-radius:10px;color:var(--ink);text-decoration:none;margin-bottom:2px}
+  nav a.on{background:var(--navy-soft);color:var(--navy);font-weight:700}
+  main{padding:26px 40px 60px;max-width:900px}
+  .crumb{font-size:13px;color:var(--muted)}
+  header.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin:4px 0 14px}
+  h1{font-size:28px;margin:0}
+  .meta{font-size:13px;color:var(--muted);margin-top:4px}
+  .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--ink)}
+  .actions{display:flex;gap:8px;flex-shrink:0}
+  .btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;color:var(--ink)}
+  .btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+  .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:8px 0 22px}
+  .tabs span{padding:9px 14px;font-size:14px;color:var(--muted);border-bottom:2px solid transparent}
+  .tabs span.on{color:var(--navy);border-color:var(--navy);font-weight:800}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:16px;flex-wrap:wrap}
+  .lv{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:9px;height:9px;border-radius:50%}
+  .tldr{background:var(--navy);color:#fff;border-radius:18px;padding:20px 24px;margin-bottom:22px}
+  .tldr .k{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;font-weight:800}
+  .tldr ol{margin:8px 0 0;padding-left:20px;font-size:17px}
+  .tldr li{margin:4px 0}
+  section.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 26px;margin-bottom:18px}
+  h2{font-size:20px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+  h2 .n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--navy-soft);color:var(--navy);font-size:14px}
+  .badge{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;border-radius:6px;padding:2px 7px}
+  .b-ess{background:var(--gold-soft);color:var(--gold)}
+  .b-imp{background:var(--navy-soft);color:var(--navy)}
+  .b-bon{background:#F1EEE8;color:var(--muted)}
+  .retenir{border-left:5px solid var(--gold);background:var(--gold-soft);border-radius:0 12px 12px 0;padding:12px 16px;margin:12px 0 14px;font-size:17px;font-weight:700}
+  .retenir small{display:block;font-weight:600;font-size:12px;color:var(--muted);margin-top:2px}
+  p{margin:8px 0}
+  .lab{font-weight:800;color:var(--navy)}
+  .row{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}
+  figure{margin:6px 0 0}
+  figcaption{font-size:12px;color:var(--muted);margin-top:6px}
+  .apply{background:var(--good-soft);border-radius:12px;padding:10px 14px;margin-top:12px}
+  .apply ol{margin:4px 0 0;padding-left:20px}
+  details{margin-top:10px;font-size:14px;color:var(--muted)}
+  summary{cursor:pointer;font-weight:700}
+  .src{font-size:12px;color:var(--muted);margin-top:12px}
+  .src a{color:var(--navy);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:2px 8px;margin-right:4px;display:inline-block}
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+  .compare div{border-radius:12px;padding:10px 12px;font-size:14px}
+  .bad{background:var(--bad-soft)} .good{background:var(--good-soft)}
+  .compare b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+  .minor{opacity:.9}
+  .minor h2{font-size:17px}
+  .minor p{font-size:14px;color:#4a443d}
+  .together{font-size:15px}
+  .check li{list-style:none;margin:6px 0;display:flex;gap:10px;align-items:baseline}
+  .check{padding:0;margin:8px 0 0}
+  .box{width:16px;height:16px;border:2px solid var(--line);border-radius:4px;flex-shrink:0;transform:translateY(3px)}
+  .star{color:var(--gold);font-weight:900}
+  .sources li{margin:4px 0;font-size:14px}
+  .note{font-size:12px;color:var(--muted);text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav>
+    <div class="brand">Transcript Anything</div>
+    <a href="#">Accueil</a>
+    <a href="#" class="on">Projets</a>
+    <a href="#">Bibliothèque</a>
+    <a href="#">Réglages</a>
+  </nav>
+  <main>
+    <div class="crumb">Projets ›</div>
+    <header class="top">
+      <div>
+        <h1>UI UX design</h1>
+        <div class="meta">2 sources · lecture ≈ 5 min · <span class="pill">Modèle : Équilibré (4B) ▾</span></div>
+      </div>
+      <div class="actions"><button class="btn">Régénérer</button><button class="btn primary">Envoyer vers Notion</button></div>
+    </header>
+    <div class="tabs"><span class="on">Synthèse</span><span>Par source</span><span>Sources (2)</span></div>
+
+    <div class="legend">
+      <span class="lv"><span class="dot" style="background:var(--gold)"></span>Essentiel</span>
+      <span class="lv"><span class="dot" style="background:var(--navy)"></span>Important</span>
+      <span class="lv"><span class="dot" style="background:#B9B1A5"></span>Bon à savoir</span>
+    </div>
+
+    <!-- 1. En 30 secondes -->
+    <div class="tldr">
+      <div class="k">En 30 secondes</div>
+      <ol>
+        <li>Une app paraît <b>premium</b> par la façon dont elle gère les <b>erreurs</b>, pas par sa beauté.</li>
+        <li>Une interface se comprend sans mode d'emploi quand chaque élément <b>montre ce qu'il fait</b> (signifiants, hiérarchie).</li>
+        <li>Espace, typographie et couleurs servent d'abord la <b>lisibilité</b> : moins, mais mieux réglé.</li>
+      </ol>
+    </div>
+
+    <!-- 2. Carte des notions -->
+    <section class="card">
+      <h2>Carte des notions</h2>
+      <svg viewBox="0 0 820 230" width="100%" role="img" aria-label="Carte des notions">
+        <g stroke="#D8D0C3" stroke-width="2">
+          <line x1="410" y1="115" x2="190" y2="60"/><line x1="410" y1="115" x2="190" y2="175"/>
+          <line x1="410" y1="115" x2="630" y2="60"/><line x1="410" y1="115" x2="630" y2="175"/>
+          <line x1="190" y1="60" x2="60" y2="30"/><line x1="190" y1="175" x2="60" y2="205"/>
+          <line x1="630" y1="60" x2="770" y2="28"/><line x1="630" y1="175" x2="770" y2="205"/><line x1="630" y1="175" x2="770" y2="150"/>
+        </g>
+        <g font-family="Nunito,system-ui,sans-serif" text-anchor="middle">
+          <rect x="315" y="88" width="190" height="54" rx="27" fill="#2E4A78"/>
+          <text x="410" y="121" fill="#fff" font-size="17" font-weight="800">Qualité perçue</text>
+          <rect x="105" y="38" width="170" height="44" rx="22" fill="#FBF3E4" stroke="#B7791F" stroke-width="2"/>
+          <text x="190" y="65" font-size="15" font-weight="800" fill="#2B2722">Gestion des erreurs ★</text>
+          <rect x="105" y="153" width="170" height="44" rx="22" fill="#FBF3E4" stroke="#B7791F" stroke-width="2"/>
+          <text x="190" y="180" font-size="15" font-weight="800" fill="#2B2722">Signifiants ★</text>
+          <rect x="550" y="40" width="160" height="40" rx="20" fill="#E9EEF6"/>
+          <text x="630" y="65" font-size="14" font-weight="700" fill="#2E4A78">Lisibilité</text>
+          <rect x="550" y="155" width="160" height="40" rx="20" fill="#E9EEF6"/>
+          <text x="630" y="180" font-size="14" font-weight="700" fill="#2E4A78">Couleurs &amp; contraste</text>
+          <text x="60" y="26" font-size="12" fill="#7A7268">4 états d'écran</text>
+          <text x="60" y="219" font-size="12" fill="#7A7268">Hiérarchie</text>
+          <text x="770" y="24" font-size="12" fill="#7A7268">Espace blanc</text>
+          <text x="770" y="146" font-size="12" fill="#7A7268">Mode sombre</text>
+          <text x="770" y="219" font-size="12" fill="#7A7268">Typographie</text>
+        </g>
+      </svg>
+    </section>
+
+    <!-- 3. Chapitre essentiel -->
+    <section class="card">
+      <h2><span class="n">1</span>Le soin des erreurs fait la qualité perçue <span class="badge b-ess">★ Essentiel</span></h2>
+      <div class="retenir">Une application paraît premium par la façon dont elle gère ses erreurs, pas par sa beauté.<small>Dit par les 2 sources</small></div>
+      <div class="row">
+        <div>
+          <p><span class="lab">Le principe.</span> Beaucoup d'interfaces sont soignées dans le cas idéal, mais rien n'est prévu quand ça casse : connexion coupée, champ vide, action impossible. Ce décor sans fondations s'appelle le <b>design theater</b> (une interface « de vitrine »).</p>
+          <p><span class="lab">L'exemple.</span> Quand Internet coupe, le navigateur affiche un mini-jeu au lieu d'une page d'erreur froide : l'erreur devient un moment agréable.</p>
+        </div>
+        <figure>
+          <svg viewBox="0 0 320 180" width="100%" role="img" aria-label="Capture de la vidéo à 6:28">
+            <rect width="320" height="180" rx="12" fill="#2B2722"/>
+            <rect x="14" y="14" width="292" height="152" rx="6" fill="#F4F1EA"/>
+            <line x1="40" y1="128" x2="280" y2="128" stroke="#9A9286" stroke-width="2"/>
+            <rect x="70" y="96" width="26" height="32" rx="4" fill="#6B645B"/>
+            <rect x="190" y="108" width="10" height="20" fill="#6B645B"/><rect x="214" y="100" width="10" height="28" fill="#6B645B"/>
+            <text x="160" y="52" text-anchor="middle" font-size="10.5" fill="#6B645B" font-family="system-ui">Aucune connexion — appuyez sur Espace pour jouer</text>
+            <rect x="248" y="146" width="52" height="16" rx="4" fill="#2B2722" opacity=".8"/><text x="274" y="158" text-anchor="middle" font-size="11" fill="#fff" font-family="system-ui">▶ 6:28</text>
+          </svg>
+          <figcaption>Capture de la vidéo « The Psychology of Premium Apps » à 6:28 · <u>changer</u> · <u>retirer</u></figcaption>
+        </figure>
+      </div>
+      <div class="apply"><span class="lab" style="color:var(--good)">À appliquer</span>
+        <ol>
+          <li>Pour chaque écran, prévoir <b>4 états</b> : vide, chargement, erreur, succès.</li>
+          <li>Écrire des messages d'erreur qui disent <b>quoi faire</b>, pas seulement ce qui ne va pas.</li>
+        </ol>
+      </div>
+      <details><summary>Détails (bon à savoir)</summary>
+        <p>Une étude de 2007 citée dans la vidéo montre qu'une panne bien gérée peut améliorer la satisfaction. Tester le produit en le cassant volontairement avant les utilisateurs.</p>
+      </details>
+      <div class="src">Sources : <a href="#">▶ Premium Apps 3:07</a><a href="#">▶ 6:28</a><a href="#">▶ 9:08</a></div>
+    </section>
+
+    <!-- Chapitre important -->
+    <section class="card">
+      <h2><span class="n">2</span>Une interface qui s'explique toute seule <span class="badge b-imp">Important</span></h2>
+      <div class="retenir" style="border-color:var(--navy);background:var(--navy-soft)">Chaque élément doit montrer ce qu'il fait et ce qui compte le plus.<small>Every UI/UX Concept · 0:00</small></div>
+      <p><span class="lab">Le principe.</span> Un <b>signifiant</b> est un indice visuel qui dit comment utiliser un élément : un bouton qui a l'air cliquable, un état survolé, un élément actif mis en avant. La <b>hiérarchie</b> guide l'œil : taille, poids et contraste indiquent l'ordre de lecture.</p>
+      <div class="compare">
+        <div class="bad"><b>À éviter</b>Trois boutons identiques côte à côte : l'utilisateur ne sait pas lequel est l'action principale.</div>
+        <div class="good"><b>À faire</b>Un bouton plein pour l'action principale, un bouton discret (« ghost ») pour les autres.</div>
+      </div>
+      <div class="apply"><span class="lab" style="color:var(--good)">À appliquer</span>
+        <ol><li>Une seule action principale par écran, visuellement dominante.</li></ol>
+      </div>
+      <div class="src">Sources : <a href="#">▶ UI/UX Concepts 0:00</a><a href="#">▶ 6:10</a></div>
+    </section>
+
+    <!-- Chapitre bon à savoir -->
+    <section class="card minor">
+      <h2><span class="n">3</span>Régler espace, typographie et couleurs <span class="badge b-bon">Bon à savoir</span></h2>
+      <p>Limiter le nombre de polices, aérer avec l'<b>espace blanc</b>, aligner les icônes sur la hauteur de ligne. En mode sombre : cartes un peu plus claires que le fond, bordures et ombres atténuées, couleurs vives (badges) désaturées.</p>
+      <div class="src">Sources : <a href="#">▶ UI/UX Concepts 5:54</a><a href="#">▶ 6:25</a><a href="#">▶ 7:03</a></div>
+    </section>
+
+    <!-- Ensemble -->
+    <section class="card together">
+      <h2>Ce que les sources disent ensemble</h2>
+      <p>Les deux vidéos se complètent : la première explique <b>pourquoi</b> la qualité se joue dans les détails, la seconde donne les <b>règles concrètes</b> pour les soigner. Aucune contradiction.</p>
+    </section>
+
+    <!-- Checklist -->
+    <section class="card">
+      <h2>Checklist pour passer à l'action</h2>
+      <ul class="check">
+        <li><span class="box"></span><span><span class="star">★</span> Chaque écran a ses 4 états : vide, chargement, erreur, succès.</span></li>
+        <li><span class="box"></span><span><span class="star">★</span> Chaque message d'erreur dit quoi faire.</span></li>
+        <li><span class="box"></span><span>Une seule action principale par écran.</span></li>
+        <li><span class="box"></span><span>Deux polices au maximum, icônes alignées sur la ligne de texte.</span></li>
+        <li><span class="box"></span><span>Mode sombre vérifié : contraste, ombres, couleurs vives.</span></li>
+      </ul>
+    </section>
+
+    <!-- Sources -->
+    <section class="card">
+      <h2>Sources</h2>
+      <ul class="sources">
+        <li><b>The Psychology of Premium Apps</b> — pourquoi les détails et les erreurs font la qualité perçue. 10 min.</li>
+        <li><b>Every UI/UX Concept Explained in Under 10 Minutes</b> — tour rapide des règles de base de l'interface. 9 min.</li>
+      </ul>
+    </section>
+
+    <div class="note">Maquette — le contenu est un exemple, les captures sont schématisées.</div>
+  </main>
+</div>
+</body>
+</html>
