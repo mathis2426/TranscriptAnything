@@ -12,7 +12,7 @@ import { ProjectScreen } from "@/screens/ProjectScreen";
 import { ProjectsScreen } from "@/screens/ProjectsScreen";
 import { ImportScreen } from "@/screens/ImportScreen";
 import { LibraryScreen } from "@/screens/LibraryScreen";
-import { MeetingScreen } from "@/screens/PlaceholderScreens";
+import { MeetingScreen } from "@/screens/MeetingScreen";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 import { TranscriptScreen } from "@/screens/TranscriptScreen";
 

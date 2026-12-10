@@ -9,6 +9,7 @@ mod lab;
 pub mod library;
 mod live;
 mod llm;
+mod meeting;
 mod models;
 mod overlay;
 mod project;
@@ -34,6 +35,7 @@ pub fn run() {
             import::setup(app.handle());
             summary::setup(app.handle());
             project::setup(app.handle());
+            meeting::setup(app.handle());
             if gpu::BuildGpu::current().cuda
                 && let Some(window) = app.get_webview_window("main")
             {
@@ -100,6 +102,13 @@ pub fn run() {
             project::project_queue_status,
             project::project_cancel,
             project::project_pick_files,
+            meeting::meeting_status,
+            meeting::meeting_start,
+            meeting::meeting_pause,
+            meeting::meeting_resume,
+            meeting::meeting_stop,
+            meeting::meeting_cancel,
+            meeting::meeting_retry,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

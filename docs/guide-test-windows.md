@@ -34,7 +34,7 @@ L'application s'ouvre sur l'**Accueil** : « Que voulez-vous transcrire ? » et 
 | **Réglages → Gérer les modèles** → *Tester mon PC* | Choisir la langue parlée, cliquer « Tester mon PC » | Votre matériel en mots simples, puis 1 à 3 choix (Léger / Équilibré / Qualité). Un choix grisé explique pourquoi il n'est pas disponible. |
 | **Réglages → Gérer les modèles** → *Choisir cette configuration* puis *Télécharger* | Accepter la licence, lancer un téléchargement, essayer *Annuler* puis *Reprendre* | La barre avance, la reprise repart là où elle s'était arrêtée, l'état passe à « Prêt » |
 | **Réglages** | Changer de thème | Clair / sombre |
-| **Accueil → Une réunion** | Regarder l'aperçu, puis *Voir l'aperçu du compte rendu* | Un aperçu de la future présentation, marqué « Aperçu — bientôt disponible » : les noms et phrases sont des exemples, les boutons *Démarrer*, *Terminer* et *Exporter* sont grisés |
+| **Accueil → Une réunion** | Enregistrer une visio (voir § 4.8) | Deux barres de niveau pendant l'enregistrement, puis la transcription « Moi » / « Participants » et le compte rendu |
 
 | Accueil | Dictée (démo) | Modèles |
 |---|---|---|
@@ -160,6 +160,35 @@ Le résumé est écrit **sur votre PC**, sans Internet, par le même moteur d'IA
 Le résumé est en français ; si la langue choisie est l'anglais, il est en anglais. Ordre de grandeur : quelques minutes pour une vidéo d'une heure sur carte graphique, nettement plus sur processeur seul.
 
 À me renvoyer : la durée de la vidéo, le temps du résumé, le modèle affiché pendant le calcul, une capture du résumé, et ce qui est faux ou manquant.
+
+### 4.8 Une réunion (nouveau)
+L'application enregistre **deux pistes séparées** : **votre voix** (le micro) et **les autres participants** (tout le son qui sort du PC : Teams, Meet, Zoom…). À la fin, elle transcrit les deux sur votre PC, met chaque phrase au bon nom (« Moi » ou « Participants »), enregistre la transcription dans la **Bibliothèque** et ouvre le **compte rendu**. Rien ne part sur Internet. Aucun « robot » ne rejoint la réunion.
+
+Pendant la réunion, **pas de texte en direct** (pour ne pas ralentir le PC pendant l'appel) : l'écran montre seulement le temps écoulé et deux barres de niveau. La transcription commence quand vous cliquez **Terminer**.
+
+**Ce qu'il faut** : les mêmes modèles que pour un fichier (§ 4.6, étape 1). Pour le compte rendu automatique : le moteur d'IA locale et un modèle de langue (§ 4.7). S'il manque des modèles, l'enregistrement fonctionne quand même : un message le signale, et après l'installation des modèles le bouton **Relancer la transcription** transcrit l'enregistrement gardé.
+
+**Essai sans vraie réunion : une vidéo YouTube joue « l'autre participant ».**
+1. Mettez de préférence un **casque ou des écouteurs** (sinon le micro entend aussi les haut-parleurs ; voir l'essai 3).
+2. Ouvrez une vidéo YouTube de quelqu'un qui parle (une interview, un cours) dans le navigateur, mettez-la en pause.
+3. **Accueil → Une réunion**. Vérifiez le titre (« Réunion du … »), choisissez le **micro** et la **langue parlée**. Si le micro choisi est un casque Bluetooth « mains libres » (AirPods…), un message orange prévient que votre voix sera moins bien transcrite.
+4. Cliquez **Démarrer l'enregistrement**. La pastille rouge « Enregistrement · 00:00 » démarre.
+5. Lancez la vidéo YouTube : la barre **Les participants (son de l'ordinateur)** doit bouger. Parlez de temps en temps **quand la vidéo est en pause** (par exemple « je propose qu'on envoie le devis à Paul avant vendredi ») : la barre **Votre voix** doit bouger.
+6. Essayez **Mettre en pause** (pastille orange « En pause », le temps s'arrête, les barres retombent), puis **Reprendre**.
+7. Après 3 à 5 minutes, cliquez **Terminer**. Étapes : *Chargement des modèles*, *Transcription de votre voix*, *Transcription des participants*, *Assemblage et enregistrement*, avec le pourcentage et le temps restant. **Annuler** arrête la transcription sans perdre l'enregistrement (**Relancer la transcription** la refait).
+8. L'application ouvre le **compte rendu** : dans l'onglet **Transcription**, vos phrases sont au nom de **Moi**, celles de la vidéo au nom de **Participants**, dans l'ordre où elles ont été dites. Le résumé démarre tout seul si l'IA locale est installée (décisions, actions avec responsable et échéance, questions ouvertes).
+
+**Essai 2 — une vraie visio** (Teams, Meet ou Zoom avec un collègue) : même chose, en prévenant les participants que la réunion est enregistrée.
+
+**Essai 3 — sans casque** (son sur les haut-parleurs du PC) : le micro entend aussi la vidéo. Quand une même phrase est entendue sur les deux pistes, l'application ne la garde qu'une fois et l'indique dans un message (« … phrase(s) entendue(s) sur les deux pistes … »). Ce tri est simple : dites-moi si des phrases des participants restent au nom de « Moi ».
+
+Les fichiers audio sont gardés (jamais écrasés) dans le dossier affiché à la fin (« Fichiers audio : … »), en général `C:\Users\<vous>\AppData\Roaming\…\meetings\reunion-<date>\` : `mic.wav` (votre voix), `system.wav` (les participants) et `manifest.json` (détails techniques). Les horaires de la transcription comptent depuis le début de l'enregistrement, pauses comprises.
+
+À me renvoyer :
+- la durée enregistrée, le temps de transcription affiché, une capture de l'écran pendant l'enregistrement (les deux barres) et du compte rendu ;
+- les phrases mises au mauvais nom (heure + qui parlait vraiment), avec ou sans casque ;
+- le dossier `reunion-<date>` zippé si quelque chose cloche (il ne contient que l'enregistrement de l'essai) ;
+- tout message d'erreur (capture), en particulier si la barre **Les participants** ne bouge pas pendant la vidéo.
 
 ## 5. En cas de problème
 Faites une capture d'écran du message et envoyez-la dans la conversation.

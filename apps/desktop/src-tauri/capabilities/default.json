@@ -61,6 +61,13 @@
     "allow-project-regenerate",
     "allow-project-queue-status",
     "allow-project-cancel",
-    "allow-project-pick-files"
+    "allow-project-pick-files",
+    "allow-meeting-status",
+    "allow-meeting-start",
+    "allow-meeting-pause",
+    "allow-meeting-resume",
+    "allow-meeting-stop",
+    "allow-meeting-cancel",
+    "allow-meeting-retry"
   ]
 }

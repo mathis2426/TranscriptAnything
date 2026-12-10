@@ -13,6 +13,7 @@ use serde::Serialize;
 use ta_asr::registry::{EngineOptions, EngineRegistry, EngineRequest};
 use ta_core::asr::AsrEngine;
 use ta_core::lang::LanguageProfile;
+use ta_core::vad::Vad;
 use ta_pipeline::{BatchConfig, BatchEngines};
 
 use crate::engines::{
@@ -151,6 +152,23 @@ pub fn missing_message(models: &[ImportModel]) -> Option<String> {
     (!problems.is_empty()).then(|| problems.join("\n"))
 }
 
+/// A fresh VAD of `plan` (one per audio stream: a batch job consumes its
+/// engines; the meeting transcribes two tracks with one ASR engine).
+pub fn load_vad(
+    root: &Path,
+    plan: &ImportPlan,
+    profile: &LanguageProfile,
+) -> Result<Box<dyn Vad>, String> {
+    let dir = locate(root, &plan.vad)?;
+    let request = EngineRequest {
+        options: EngineOptions::for_profile(profile),
+        ..EngineRequest::new(plan.vad.model_id.clone(), dir)
+    };
+    EngineRegistry
+        .create_vad(&request, BatchConfig::vad_config())
+        .map_err(|e| french_engine_error(&plan.vad.name, &e))
+}
+
 /// The engines loaded for one job, and a French notice when the guard is off.
 pub struct LoadedImport {
     pub engines: BatchEngines,
@@ -169,12 +187,7 @@ pub fn load(
         ..EngineRequest::new(pick.model_id.clone(), dir)
     };
     let reg = EngineRegistry;
-    let vad = reg
-        .create_vad(
-            &request(&plan.vad, dir(&plan.vad)?),
-            BatchConfig::vad_config(),
-        )
-        .map_err(|e| french_engine_error(&plan.vad.name, &e))?;
+    let vad = load_vad(root, plan, profile)?;
     let asr: Arc<dyn AsrEngine> = Arc::from(
         reg.create_batch(&request(&plan.batch, dir(&plan.batch)?))
             .map_err(|e| french_engine_error(&plan.batch.name, &e))?,

@@ -60,6 +60,13 @@ fn main() {
             "project_queue_status",
             "project_cancel",
             "project_pick_files",
+            "meeting_status",
+            "meeting_start",
+            "meeting_pause",
+            "meeting_resume",
+            "meeting_stop",
+            "meeting_cancel",
+            "meeting_retry",
         ]),
     ))
     .expect("failed to run tauri-build");
