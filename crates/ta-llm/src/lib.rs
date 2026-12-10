@@ -10,21 +10,15 @@
 //!   llama-server from, on demand.
 //! - [`clean`]: cleaning by edits (deterministic rules, then LLM span
 //!   deletions validated by [`ta_core::edit::validate_edits`]).
-//! - [`summary`]: map-reduce summary (meeting, video...) into a
+//! - [`summary`]: map-reduce summary (meeting, imported file...) into a
 //!   [`ta_core::transcript::Summary`].
-//! - [`course`]: the prioritised course sheet of a project (ideas of each
-//!   source, scored chapters, concept map, checklist).
-//! - [`project`]: digests of documents, themes of each source and the
-//!   project synthesis ([`ta_core::project`]).
 //!
 //! No network call leaves the machine: requests only go to the validated
 //! endpoint, without proxy or redirects.
 
 pub mod clean;
 pub mod client;
-pub mod course;
 pub mod endpoint;
-pub mod project;
 pub mod runtime;
 pub mod server;
 pub mod summary;

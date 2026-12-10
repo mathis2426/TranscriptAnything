@@ -37,10 +37,6 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained, transitive via tauri-plugin-opener -> zbus 5" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained, transitive via tauri-plugin-opener -> zbus 5" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained, transitive via tauri-plugin-opener -> zbus 5" },
-    # ta-docs: lopdf 0.42 depends on ttf-parser unconditionally (embedded
-    # font metrics); we only extract text. Unmaintained, no vulnerability.
-    # Remove when lopdf moves to skrifa or makes the dependency optional.
-    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained (no vulnerability), via lopdf (PDF text of project documents)" },
     # ta-asr feature `kyutai`: moshi 0.6.4 pins candle 0.9, which pulls
     # gemm 0.19 (paste) and zip 7.4. candle only reads safetensors/gguf/npz
     # entries in memory, never calls `ZipArchive::extract`. Remove when moshi

@@ -177,6 +177,18 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     ALTER TABLE project_sources ADD COLUMN extract TEXT;
     ALTER TABLE projects ADD COLUMN prefs TEXT;
     "#,
+    // 5 — the multi-source projects and the documents added to them are gone
+    // from the product: drop their tables and the full-text index (triggers
+    // first, then the child tables, then the parents).
+    r#"
+    DROP TRIGGER IF EXISTS document_chunks_ai;
+    DROP TRIGGER IF EXISTS document_chunks_ad;
+    DROP TABLE IF EXISTS document_chunks_fts;
+    DROP TABLE IF EXISTS document_chunks;
+    DROP TABLE IF EXISTS documents;
+    DROP TABLE IF EXISTS project_sources;
+    DROP TABLE IF EXISTS projects;
+    "#,
 ];
 
 /// Schema version this build knows.

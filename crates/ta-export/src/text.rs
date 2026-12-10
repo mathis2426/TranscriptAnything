@@ -22,10 +22,7 @@ struct Labels {
     meeting: &'static str,
     dictation: &'static str,
     file: &'static str,
-    url: &'static str,
     text_source: &'static str,
-    author_subtitles: &'static str,
-    auto_subtitles: &'static str,
     local_asr: &'static str,
     /// Separator between a label and its value (French puts a space first).
     colon: &'static str,
@@ -48,10 +45,7 @@ const FR: Labels = Labels {
     meeting: "Réunion",
     dictation: "Dictée",
     file: "Fichier",
-    url: "Lien",
     text_source: "Texte",
-    author_subtitles: "sous-titres de l'auteur (YouTube)",
-    auto_subtitles: "sous-titres automatiques de YouTube",
     local_asr: "transcription locale",
     colon: " :",
     months: [
@@ -86,10 +80,7 @@ const EN: Labels = Labels {
     meeting: "Meeting",
     dictation: "Dictation",
     file: "File",
-    url: "Link",
     text_source: "Text",
-    author_subtitles: "author's subtitles (YouTube)",
-    auto_subtitles: "YouTube automatic captions",
     local_asr: "local transcription",
     colon: ":",
     months: [
@@ -154,13 +145,6 @@ fn source_label(source: &SourceKind, l: &Labels, markdown: bool) -> String {
                 format!("{} {name}", l.file)
             }
         }
-        SourceKind::Url { url } => {
-            if markdown {
-                format!("{} <{url}>", l.url)
-            } else {
-                format!("{} {url}", l.url)
-            }
-        }
     }
 }
 
@@ -168,16 +152,6 @@ fn source_label(source: &SourceKind, l: &Labels, markdown: bool) -> String {
 fn provenance_label(p: &Provenance, l: &Labels) -> String {
     match p {
         Provenance::Asr { .. } => l.local_asr.into(),
-        Provenance::Subtitles {
-            automatic, lang, ..
-        } => {
-            let what = if *automatic {
-                l.auto_subtitles
-            } else {
-                l.author_subtitles
-            };
-            format!("{what}, {lang}")
-        }
     }
 }
 

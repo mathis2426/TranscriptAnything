@@ -1,52 +1,54 @@
-//! The Notion page of a project report: overview, themes with their key
-//! points (each citing its sources, YouTube links at the right second),
-//! outline and the list of sources.
+//! The Notion page of one library item: its « Compte rendu » (overview, key
+//! points, decisions, actions with owner and due date, open questions),
+//! then, if asked, the transcript with speakers and timestamps.
 
-use ta_core::project::{Anchor, ProjectSynthesis, SourceRef};
+use ta_core::transcript::{ActionItem, Segment, SpeakerId, Transcript};
 
 use crate::blocks::{Block, Document, Span};
-
-/// What the report needs to know about a source of the project.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReportSource {
-    pub id: String,
-    pub title: String,
-    /// Page of the source on the web (YouTube video, article), if any.
-    pub url: Option<String>,
-}
 
 /// Fixed texts of the page, in the language of the interface.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Labels {
     pub overview: &'static str,
-    pub themes: &'static str,
-    pub outline: &'static str,
-    pub sources: &'static str,
-    /// `{count}` and `{date}` are replaced.
+    pub key_points: &'static str,
+    pub decisions: &'static str,
+    pub actions: &'static str,
+    pub open_questions: &'static str,
+    pub transcript: &'static str,
+    /// Prefix of the owner of an action.
+    pub owner: &'static str,
+    /// Prefix of the due date of an action.
+    pub due: &'static str,
+    /// `{date}` is replaced.
     pub generated: &'static str,
-    pub fallback: &'static str,
 }
 
 impl Labels {
     pub fn french() -> Self {
         Self {
             overview: "Vue d'ensemble",
-            themes: "Thèmes",
-            outline: "Trame",
-            sources: "Sources",
-            generated: "Synthèse de {count} source(s), rédigée le {date} sur cet ordinateur par Transcript Anything (IA locale).",
-            fallback: "Synthèse simplifiée : l'IA locale n'a pas pu regrouper les points par thème.",
+            key_points: "Points clés",
+            decisions: "Décisions",
+            actions: "Actions",
+            open_questions: "Questions ouvertes",
+            transcript: "Transcription",
+            owner: "responsable",
+            due: "échéance",
+            generated: "Compte rendu du {date}, rédigé sur cet ordinateur par Transcript Anything (IA locale).",
         }
     }
 
     pub fn english() -> Self {
         Self {
             overview: "Overview",
-            themes: "Themes",
-            outline: "Outline",
-            sources: "Sources",
-            generated: "Synthesis of {count} source(s), written on {date} on this computer by Transcript Anything (local AI).",
-            fallback: "Simplified synthesis: the local AI could not group the points by theme.",
+            key_points: "Key points",
+            decisions: "Decisions",
+            actions: "Action items",
+            open_questions: "Open questions",
+            transcript: "Transcript",
+            owner: "owner",
+            due: "due",
+            generated: "Summary of {date}, written on this computer by Transcript Anything (local AI).",
         }
     }
 
@@ -60,131 +62,131 @@ impl Labels {
     }
 }
 
-/// A YouTube link that starts at `t` seconds (`t=` replaced if present).
-pub fn youtube_at(url: &str, t: f64) -> String {
-    let (base, fragment) = match url.split_once('#') {
-        Some((b, f)) => (b, Some(f)),
-        None => (url, None),
+/// `75.4` → `01:15`, `3725.0` → `1:02:05` (floor of the seconds).
+pub fn clock(secs: f64) -> String {
+    let total = if secs.is_finite() && secs > 0.0 {
+        secs.floor() as u64
+    } else {
+        0
     };
-    let (path, query) = match base.split_once('?') {
-        Some((p, q)) => (p, q),
-        None => (base, ""),
-    };
-    let mut params: Vec<&str> = query
-        .split('&')
-        .filter(|p| !p.is_empty() && !p.starts_with("t="))
+    let (h, m, s) = (total / 3600, total / 60 % 60, total % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m:02}:{s:02}")
+    }
+}
+
+fn plain_list(blocks: &mut Vec<Block>, heading: &str, items: &[String]) {
+    let items: Vec<&str> = items
+        .iter()
+        .map(|i| i.trim())
+        .filter(|i| !i.is_empty())
         .collect();
-    let at = format!("t={}s", t.max(0.0).floor() as u64);
-    params.push(&at);
-    let mut out = format!("{path}?{}", params.join("&"));
-    if let Some(f) = fragment {
-        out.push('#');
-        out.push_str(f);
+    if items.is_empty() {
+        return;
     }
-    out
+    blocks.push(Block::Heading2(vec![Span::plain(heading)]));
+    blocks.extend(
+        items
+            .into_iter()
+            .map(|i| Block::bullet(vec![Span::plain(i)])),
+    );
 }
 
-fn is_youtube(url: &str) -> bool {
-    let rest = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))
-        .unwrap_or("");
-    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let host = host.strip_prefix("www.").unwrap_or(host);
-    let host = host.strip_prefix("m.").unwrap_or(host);
-    matches!(host, "youtube.com" | "youtu.be" | "music.youtube.com")
-}
-
-/// The chip of a citation: `Title · 12:34`, linked to the source (YouTube
-/// at that second, web page) when it has a URL.
-pub fn citation(reference: &SourceRef, sources: &[ReportSource]) -> Span {
-    let source = sources.iter().find(|s| s.id == reference.source_id);
-    let title = source.map(|s| s.title.as_str()).unwrap_or("?");
-    let text = match &reference.anchor {
-        Some(a) => format!("{title} · {}", a.label()),
-        None => title.to_owned(),
-    };
-    let url = source
-        .and_then(|s| s.url.as_deref())
-        .map(|u| match reference.anchor {
-            Some(Anchor::Time { t }) if is_youtube(u) => youtube_at(u, t),
-            _ => u.to_owned(),
-        });
-    match url {
-        Some(u) => Span::link(text, u),
-        None => Span::italic(text),
+fn action_block(action: &ActionItem, labels: &Labels) -> Block {
+    let mut text = action.what.trim().to_owned();
+    let mut details = Vec::new();
+    if let Some(owner) = action.owner.as_deref().filter(|o| !o.trim().is_empty()) {
+        details.push(format!("{} : {}", labels.owner, owner.trim()));
+    }
+    if let Some(due) = action.due.as_deref().filter(|d| !d.trim().is_empty()) {
+        details.push(format!("{} : {}", labels.due, due.trim()));
+    }
+    if !details.is_empty() {
+        text.push_str(&format!(" ({})", details.join(", ")));
+    }
+    Block::ToDo {
+        spans: vec![Span::plain(text)],
+        checked: false,
     }
 }
 
-/// The page of a project report. `date` is already formatted.
-pub fn project_report(
-    title: &str,
-    synthesis: &ProjectSynthesis,
-    sources: &[ReportSource],
+fn speaker_name(transcript: &Transcript, id: SpeakerId) -> Option<&str> {
+    transcript
+        .speakers
+        .iter()
+        .find(|s| s.id == id)
+        .map(|s| s.name.as_deref().unwrap_or(&s.label))
+        .filter(|n| !n.trim().is_empty())
+}
+
+fn segment_block(transcript: &Transcript, segment: &Segment) -> Option<Block> {
+    let text = segment.clean();
+    if text.trim().is_empty() {
+        return None;
+    }
+    let mut head = Vec::new();
+    if let Some(t0) = segment.t0() {
+        head.push(clock(t0));
+    }
+    if let Some(name) = segment.speaker.and_then(|id| speaker_name(transcript, id)) {
+        head.push(name.to_owned());
+    }
+    let mut spans = Vec::new();
+    if !head.is_empty() {
+        spans.push(Span::bold(head.join(" · ")));
+        spans.push(Span::plain(" "));
+    }
+    spans.push(Span::plain(text.trim()));
+    Some(Block::Paragraph(spans))
+}
+
+/// The page of a library item. `date` is already formatted. The summary
+/// part is absent when the item has no summary; `include_transcript` adds
+/// the transcript after it.
+pub fn transcript_report(
+    transcript: &Transcript,
     date: &str,
+    include_transcript: bool,
     labels: &Labels,
 ) -> Document {
-    let mut blocks = Vec::new();
-    let cited: Vec<&ReportSource> = sources
-        .iter()
-        .filter(|s| synthesis.source_ids.contains(&s.id))
-        .collect();
-    blocks.push(Block::Paragraph(vec![Span::italic(
-        labels
-            .generated
-            .replace("{count}", &cited.len().to_string())
-            .replace("{date}", date),
-    )]));
-    if synthesis.fallback {
-        blocks.push(Block::Paragraph(vec![Span::italic(labels.fallback)]));
-    }
-    if !synthesis.overview.trim().is_empty() {
-        blocks.push(Block::Heading2(vec![Span::plain(labels.overview)]));
-        blocks.push(Block::Paragraph(vec![Span::plain(
-            synthesis.overview.trim(),
-        )]));
-    }
-    if !synthesis.themes.is_empty() {
-        blocks.push(Block::Heading2(vec![Span::plain(labels.themes)]));
-    }
-    for theme in &synthesis.themes {
-        blocks.push(Block::Heading3(vec![Span::plain(theme.title.trim())]));
-        if !theme.summary.trim().is_empty() {
-            blocks.push(Block::Paragraph(vec![Span::plain(theme.summary.trim())]));
+    let mut blocks = vec![Block::Paragraph(vec![Span::italic(
+        labels.generated.replace("{date}", date),
+    )])];
+    if let Some(summary) = &transcript.summary {
+        if !summary.overview.trim().is_empty() {
+            blocks.push(Block::Heading2(vec![Span::plain(labels.overview)]));
+            blocks.push(Block::Paragraph(vec![Span::plain(summary.overview.trim())]));
         }
-        for point in &theme.points {
-            let mut spans = vec![Span::plain(point.text.trim())];
-            for (i, r) in point.refs.iter().enumerate() {
-                spans.push(Span::plain(if i == 0 { " — " } else { ", " }));
-                spans.push(citation(r, sources));
-            }
-            blocks.push(Block::bullet(spans));
-        }
-    }
-    if !synthesis.outline.is_empty() {
-        blocks.push(Block::Heading2(vec![Span::plain(labels.outline)]));
-        for item in &synthesis.outline {
-            blocks.push(Block::Numbered {
-                spans: vec![Span::bold(item.title.trim())],
-                children: item
-                    .points
+        plain_list(&mut blocks, labels.key_points, &summary.key_points);
+        plain_list(&mut blocks, labels.decisions, &summary.decisions);
+        if summary.actions.iter().any(|a| !a.what.trim().is_empty()) {
+            blocks.push(Block::Heading2(vec![Span::plain(labels.actions)]));
+            blocks.extend(
+                summary
+                    .actions
                     .iter()
-                    .map(|p| Block::bullet(vec![Span::plain(p.trim())]))
-                    .collect(),
-            });
+                    .filter(|a| !a.what.trim().is_empty())
+                    .map(|a| action_block(a, labels)),
+            );
         }
+        plain_list(&mut blocks, labels.open_questions, &summary.open_questions);
     }
-    if !cited.is_empty() {
-        blocks.push(Block::Heading2(vec![Span::plain(labels.sources)]));
-        for s in cited {
-            blocks.push(Block::bullet(vec![match &s.url {
-                Some(u) => Span::link(s.title.clone(), u.clone()),
-                None => Span::plain(s.title.clone()),
-            }]));
+    if include_transcript {
+        let paragraphs: Vec<Block> = transcript
+            .segments
+            .iter()
+            .filter_map(|s| segment_block(transcript, s))
+            .collect();
+        if !paragraphs.is_empty() {
+            blocks.push(Block::Divider);
+            blocks.push(Block::Heading2(vec![Span::plain(labels.transcript)]));
+            blocks.extend(paragraphs);
         }
     }
     Document {
-        title: title.trim().to_owned(),
+        title: transcript.title.trim().to_owned(),
         blocks,
     }
 }

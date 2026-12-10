@@ -1,6 +1,6 @@
 [package]
 name = "ta-media"
-description = "ffmpeg and yt-dlp sidecars, audio extraction"
+description = "ffmpeg sidecar, audio extraction"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -12,14 +12,14 @@ ta-core.workspace = true
 # Downloader (host allow-list, resume, SHA-256) shared with the models.
 ta-models = { path = "../ta-models" }
 thiserror.workspace = true
-# Reads the ffmpeg / Deno release archives (MIT). Inflate only, pure Rust
+# Reads the ffmpeg release archive (MIT). Inflate only, pure Rust
 # (flate2 + zlib-rs, MIT OR Apache-2.0 / Zlib).
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 ta-models = { path = "../ta-models", features = ["testing"] }
 
-# Fake ffmpeg / yt-dlp / Deno used by the lifecycle tests (no real sidecar,
+# Fake ffmpeg Deno used by the lifecycle tests (no real sidecar,
 # no network).
 [[bin]]
 name = "ta-fake-sidecar"
@@ -33,7 +33,7 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 # Job Object: cancelling or dropping a sidecar kills its whole process tree
-# (PyInstaller yt-dlp.exe re-spawns itself, and spawns ffmpeg / Deno).
+# (PyInstaller yt-dlp.exe re-spawns itself, and spawns ffmpeg).
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Security",

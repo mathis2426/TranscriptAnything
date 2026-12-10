@@ -197,10 +197,8 @@ fn snapshots_en_verbatim() {
 #[test]
 fn markdown_shows_the_outline_and_where_the_text_comes_from() {
     let mut t = fixture();
-    t.provenance = Some(Provenance::Subtitles {
-        engine: ta_core::transcript::SUBTITLES_ENGINE.into(),
-        automatic: true,
-        lang: "fr".into(),
+    t.provenance = Some(Provenance::Asr {
+        model: "parakeet-tdt-0.6b-v3".into(),
     });
     let summary = t.summary.as_mut().unwrap();
     summary.sections = vec![
@@ -218,10 +216,7 @@ fn markdown_shows_the_outline_and_where_the_text_comes_from() {
         },
     ];
     let md = export(&t, Format::Markdown, &ExportOptions::default());
-    assert!(
-        md.contains("- **Texte :** sous-titres automatiques de YouTube, fr\n"),
-        "{md}"
-    );
+    assert!(md.contains("- **Texte :** transcription locale\n"), "{md}");
     assert!(
         md.contains(
             "### Déroulé\n\n- `00:00` **Roadmap · export** : On fait le point sur l'export.\n- `10:00` Le \\*budget\\* est revu.\n"

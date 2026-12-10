@@ -1,29 +1,23 @@
-//! Sidecars downloaded on demand (ADR-010): yt-dlp, ffmpeg (LGPL build) and
-//! Deno (JavaScript runtime required by yt-dlp for YouTube).
+//! The ffmpeg sidecar (LGPL build), downloaded on demand (ADR-010) to decode
+//! local audio and video files.
 //!
-//! Official sources (Windows x64, the reference platform):
+//! Official source (Windows, the reference platform): `github.com/FFmpeg-Builds/FFmpeg-Builds`
+//! (BtbN auto-builds), `latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip`,
+//! checksum `checksums.sha256` of the release, LGPL-2.1-or-later (`lgpl`
+//! variant: no GPL-only or non-free library). Linux and macOS use the
+//! system ffmpeg found on the `PATH`.
 //!
-//! | Sidecar | Asset | Checksum | Licence |
-//! |---|---|---|---|
-//! | yt-dlp | `github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe` | `SHA2-256SUMS` of the release | Unlicense (+ bundled Python deps, see `THIRD_PARTY_LICENSES.txt`) |
-//! | ffmpeg | `github.com/FFmpeg-Builds/FFmpeg-Builds` (BtbN auto-builds), `latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip` | `checksums.sha256` of the release | LGPL-2.1-or-later (`lgpl` variant: no GPL-only or non-free library) |
-//! | Deno | `github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip` | `<asset>.sha256sum` | MIT |
-//!
-//! Every download goes through [`Downloader`] (host allow-list, resume,
+//! The download goes through [`Downloader`] (host allow-list, resume,
 //! SHA-256). The checksum file comes from the same release: it detects
 //! corruption and truncation, not a compromised release (pin a `sha256` with
 //! [`SidecarSource::with_sha256`] for that).
 //!
 //! Layout of the sidecar directory:
 //! ```text
-//! <dir>/yt-dlp/yt-dlp.exe
 //! <dir>/ffmpeg/ffmpeg.exe, ffprobe.exe, *.dll, LICENSE.txt
-//! <dir>/deno/deno.exe
 //! <dir>/sidecars.json        (installed versions)
 //! <dir>/.downloads/          (resumable downloads)
 //! ```
-//! Updating yt-dlp is independent of the app: [`SidecarManager::install`]
-//! again (latest release), or `yt-dlp -U` ([`SidecarManager::self_update_ytdlp`]).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -33,13 +27,10 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use ta_models::download::{
-    CancelToken, Downloader, Expected, Progress, parse_checksum_file, sha256_file,
-};
+use ta_models::download::{CancelToken, Downloader, Expected, Progress, parse_checksum_file};
 
 use crate::error::MediaError;
 use crate::ffmpeg::{Ffmpeg, first_line};
-use crate::youtube::{YtDlp, YtDlpOptions};
 
 /// Manifest of installed sidecars.
 pub const SIDECAR_MANIFEST: &str = "sidecars.json";
@@ -51,20 +42,16 @@ const CHECKSUM_FILE_LIMIT: u64 = 1024 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SidecarKind {
-    YtDlp,
     Ffmpeg,
-    Deno,
 }
 
 impl SidecarKind {
-    pub const ALL: [SidecarKind; 3] = [SidecarKind::YtDlp, SidecarKind::Ffmpeg, SidecarKind::Deno];
+    pub const ALL: [SidecarKind; 1] = [SidecarKind::Ffmpeg];
 
     /// Directory name and program name.
     pub fn name(self) -> &'static str {
         match self {
-            SidecarKind::YtDlp => "yt-dlp",
             SidecarKind::Ffmpeg => "ffmpeg",
-            SidecarKind::Deno => "deno",
         }
     }
 
@@ -77,18 +64,15 @@ impl SidecarKind {
     fn version_args(self) -> &'static [&'static str] {
         match self {
             SidecarKind::Ffmpeg => &["-hide_banner", "-version"],
-            SidecarKind::YtDlp | SidecarKind::Deno => &["--version"],
         }
     }
 
     /// Licence of the official build (for the About screen).
     pub fn license(self) -> &'static str {
         match self {
-            SidecarKind::YtDlp => "Unlicense (binaire PyInstaller : voir THIRD_PARTY_LICENSES.txt)",
             SidecarKind::Ffmpeg => {
                 "LGPL-2.1-or-later (build « lgpl » sans --enable-gpl ni --enable-nonfree)"
             }
-            SidecarKind::Deno => "MIT",
         }
     }
 }
@@ -139,23 +123,6 @@ impl SidecarSource {
             platform: format!("{os}-{arch}"),
         };
         let (url, asset, checksums_url, packaging) = match kind {
-            SidecarKind::YtDlp => {
-                let asset = match (os, arch) {
-                    ("windows", "x86_64") => "yt-dlp.exe",
-                    ("windows", "aarch64") => "yt-dlp_arm64.exe",
-                    ("linux", "x86_64") => "yt-dlp_linux",
-                    ("linux", "aarch64") => "yt-dlp_linux_aarch64",
-                    ("macos", _) => "yt-dlp_macos",
-                    _ => return Err(unsupported()),
-                };
-                let base = format!("{GITHUB}/yt-dlp/yt-dlp/releases/latest/download");
-                (
-                    format!("{base}/{asset}"),
-                    asset.to_owned(),
-                    Some(format!("{base}/SHA2-256SUMS")),
-                    Packaging::Executable,
-                )
-            }
             SidecarKind::Ffmpeg => {
                 // Static Linux / macOS LGPL builds are not zips (tar.xz) or do
                 // not exist: use the system ffmpeg there (see `locate`).
@@ -175,25 +142,6 @@ impl SidecarSource {
                     Packaging::Zip,
                 )
             }
-            SidecarKind::Deno => {
-                let triple = match (os, arch) {
-                    ("windows", "x86_64") => "x86_64-pc-windows-msvc",
-                    ("windows", "aarch64") => "aarch64-pc-windows-msvc",
-                    ("linux", "x86_64") => "x86_64-unknown-linux-gnu",
-                    ("linux", "aarch64") => "aarch64-unknown-linux-gnu",
-                    ("macos", "x86_64") => "x86_64-apple-darwin",
-                    ("macos", "aarch64") => "aarch64-apple-darwin",
-                    _ => return Err(unsupported()),
-                };
-                let asset = format!("deno-{triple}.zip");
-                let url = format!("{GITHUB}/denoland/deno/releases/latest/download/{asset}");
-                (
-                    url.clone(),
-                    asset,
-                    Some(format!("{url}.sha256sum")),
-                    Packaging::Zip,
-                )
-            }
         };
         Ok(Self {
             kind,
@@ -203,17 +151,6 @@ impl SidecarSource {
             sha256: None,
             packaging,
         })
-    }
-
-    /// Pins a GitHub release tag instead of `latest` (yt-dlp `2026.12.06`,
-    /// Deno `v2.6.0`). Not applicable to the ffmpeg auto-builds, whose asset
-    /// names change with each build.
-    pub fn with_tag(mut self, tag: &str) -> Self {
-        let pinned = format!("releases/download/{tag}/");
-        for url in std::iter::once(&mut self.url).chain(self.checksums_url.as_mut()) {
-            *url = url.replace("releases/latest/download/", &pinned);
-        }
-        self
     }
 
     /// Pins the expected SHA-256 of the asset.
@@ -439,49 +376,11 @@ impl SidecarManager {
         Ok(())
     }
 
-    /// `yt-dlp -U` on the managed copy, then refreshes its record.
-    pub fn self_update_ytdlp(&self, cancel: &CancelToken) -> Result<SidecarRecord, MediaError> {
-        let exe = self.managed_path(SidecarKind::YtDlp);
-        if !exe.is_file() {
-            return Err(MediaError::SidecarMissing(SidecarKind::YtDlp));
-        }
-        YtDlp::new(&exe, YtDlpOptions::default()).self_update(cancel)?;
-        let mut manifest = self.read_manifest();
-        let previous = manifest.remove(&SidecarKind::YtDlp);
-        let record = SidecarRecord {
-            kind: SidecarKind::YtDlp,
-            version: probe_version(SidecarKind::YtDlp, &exe)?,
-            sha256: sha256_file(&exe, cancel)?,
-            source_url: previous.map(|p| p.source_url).unwrap_or_default(),
-            installed_at: unix_now(),
-            files: vec![SidecarKind::YtDlp.exe_name()],
-        };
-        manifest.insert(SidecarKind::YtDlp, record.clone());
-        self.write_manifest(&manifest)?;
-        Ok(record)
-    }
-
     /// ffmpeg wrapper, if available.
     pub fn ffmpeg(&self) -> Result<Ffmpeg, MediaError> {
         self.locate(SidecarKind::Ffmpeg)
             .map(Ffmpeg::new)
             .ok_or(MediaError::SidecarMissing(SidecarKind::Ffmpeg))
-    }
-
-    /// yt-dlp wrapper wired to the ffmpeg and Deno sidecars and to a cache
-    /// directory inside the sidecar directory.
-    pub fn ytdlp(&self) -> Result<YtDlp, MediaError> {
-        let exe = self
-            .locate(SidecarKind::YtDlp)
-            .ok_or(MediaError::SidecarMissing(SidecarKind::YtDlp))?;
-        Ok(YtDlp::new(
-            exe,
-            YtDlpOptions {
-                ffmpeg: self.locate(SidecarKind::Ffmpeg),
-                deno: self.locate(SidecarKind::Deno),
-                cache_dir: Some(self.dir.join("yt-dlp-cache")),
-            },
-        ))
     }
 
     fn read_manifest(&self) -> BTreeMap<SidecarKind, SidecarRecord> {
@@ -519,8 +418,6 @@ fn wanted_entry(kind: SidecarKind, path: &Path) -> Option<String> {
             (in_bin && !name.to_ascii_lowercase().starts_with("ffplay"))
                 || name.eq_ignore_ascii_case("LICENSE.txt")
         }
-        SidecarKind::Deno => name == "deno" || name == "deno.exe",
-        SidecarKind::YtDlp => name == "yt-dlp" || name == "yt-dlp.exe",
     };
     keep.then_some(name)
 }
@@ -621,51 +518,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn official_windows_sources() {
-        let y = SidecarSource::official_for(SidecarKind::YtDlp, "windows", "x86_64").unwrap();
-        assert_eq!(
-            y.url,
-            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
-        );
-        assert_eq!(y.asset, "yt-dlp.exe");
-        assert_eq!(
-            y.checksums_url.as_deref(),
-            Some("https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS")
-        );
+    fn official_windows_source() {
         let f = SidecarSource::official_for(SidecarKind::Ffmpeg, "windows", "x86_64").unwrap();
         assert!(f.url.contains("-win64-lgpl-shared-"), "{}", f.url);
         assert!(!f.url.contains("-gpl"), "never the GPL variant");
         assert_eq!(f.packaging, Packaging::Zip);
-        let d = SidecarSource::official_for(SidecarKind::Deno, "windows", "x86_64").unwrap();
-        assert_eq!(
-            d.checksums_url.as_deref(),
-            Some(
-                "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip.sha256sum"
-            )
-        );
         let policy = ta_models::download::HostPolicy::official();
-        for s in [&y, &f, &d] {
-            policy.check(&s.url).unwrap();
-            policy.check(s.checksums_url.as_ref().unwrap()).unwrap();
-        }
+        policy.check(&f.url).unwrap();
+        policy.check(f.checksums_url.as_ref().unwrap()).unwrap();
         assert!(SidecarSource::official_for(SidecarKind::Ffmpeg, "linux", "x86_64").is_err());
-        assert!(SidecarSource::official_for(SidecarKind::YtDlp, "freebsd", "x86_64").is_err());
-    }
-
-    #[test]
-    fn tags_pin_both_urls() {
-        let y = SidecarSource::official_for(SidecarKind::YtDlp, "windows", "x86_64")
-            .unwrap()
-            .with_tag("2026.12.06");
-        assert_eq!(
-            y.url,
-            "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp.exe"
-        );
-        assert!(
-            y.checksums_url
-                .unwrap()
-                .ends_with("/releases/download/2026.12.06/SHA2-256SUMS")
-        );
     }
 
     #[test]
@@ -680,8 +541,5 @@ mod tests {
         assert_eq!(f("x/LICENSE.txt").as_deref(), Some("LICENSE.txt"));
         assert_eq!(f("x/doc/ffmpeg.html"), None);
         assert_eq!(f("x/include/libavcodec/avcodec.h"), None);
-        let d = |p: &str| wanted_entry(SidecarKind::Deno, Path::new(p));
-        assert_eq!(d("deno.exe").as_deref(), Some("deno.exe"));
-        assert_eq!(d("other.exe"), None);
     }
 }

@@ -8,7 +8,6 @@
 //! has no edits), like the app shows it; [`TextLayer::Verbatim`] exports the
 //! raw words. DOCX is not implemented yet.
 
-pub mod course;
 mod subtitles;
 mod text;
 
