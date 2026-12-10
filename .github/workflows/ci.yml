@@ -314,6 +314,14 @@ jobs:
           command: check
           arguments: --all-features
 
+      - name: llama.cpp release assets can be downloaded
+        run: |
+          tag=$(grep -oP 'LLAMA_CPP_TAG: &str = "\K[^"]+' crates/ta-llm/src/runtime.rs)
+          base="https://github.com/ggml-org/llama.cpp/releases/download/$tag"
+          for a in "llama-$tag-bin-win-cpu-x64.zip" "llama-$tag-bin-win-cuda-12.4-x64.zip" "cudart-llama-bin-win-cuda-12.4-x64.zip"; do
+            curl -fsSL -r 0-0 -o /dev/null "$base/$a" || { echo "::error::missing llama.cpp asset $a (tag $tag)"; exit 1; }
+          done
+
   bench-tools:
     name: Bench tools (pytest)
     runs-on: ubuntu-22.04

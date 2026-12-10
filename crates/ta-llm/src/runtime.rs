@@ -26,9 +26,10 @@
 
 use std::path::{Path, PathBuf};
 
-/// Pinned llama.cpp release (tag `b<build>`). A tag only exists once its
-/// release has been published with all its assets.
-pub const LLAMA_CPP_TAG: &str = "b13119";
+/// Pinned llama.cpp release (tag `b<build>`). Some tags have no published
+/// release (its build failed upstream): the CI job `licenses` checks that
+/// the Windows assets of this tag can be downloaded.
+pub const LLAMA_CPP_TAG: &str = "b13115";
 
 /// Base URL of the release assets.
 pub fn release_base(tag: &str) -> String {
