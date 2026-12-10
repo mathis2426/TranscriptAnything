@@ -67,6 +67,38 @@ pub enum Block {
         children: Vec<Block>,
     },
     Divider,
+    /// Highlighted text with an emoji (`color`: a Notion color such as
+    /// `yellow_background`).
+    Callout {
+        spans: Vec<Span>,
+        emoji: String,
+        color: String,
+    },
+    /// Collapsed block whose children show on click.
+    Toggle {
+        spans: Vec<Span>,
+        children: Vec<Block>,
+    },
+    /// Checkbox item.
+    ToDo {
+        spans: Vec<Span>,
+        checked: bool,
+    },
+    /// An image: a local file to upload first ([`ImageSource::File`]),
+    /// or a file already uploaded.
+    Image {
+        source: ImageSource,
+        caption: Vec<Span>,
+    },
+}
+
+/// Where the bytes of an image come from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ImageSource {
+    /// A local file, uploaded by [`crate::Client::export`].
+    File(std::path::PathBuf),
+    /// The id of a File Upload object.
+    Uploaded(String),
 }
 
 impl Block {
@@ -107,8 +139,57 @@ impl Block {
             Block::Bullet { spans, children } => list("bulleted_list_item", spans, children),
             Block::Numbered { spans, children } => list("numbered_list_item", spans, children),
             Block::Divider => json!({ "object": "block", "type": "divider", "divider": {} }),
+            Block::Callout {
+                spans,
+                emoji,
+                color,
+            } => json!({ "object": "block", "type": "callout", "callout": {
+                "rich_text": rich_text(spans),
+                "icon": { "type": "emoji", "emoji": emoji },
+                "color": color,
+            } }),
+            Block::Toggle { spans, children } => list("toggle", spans, children),
+            Block::ToDo { spans, checked } => {
+                json!({ "object": "block", "type": "to_do", "to_do": {
+                "rich_text": rich_text(spans),
+                "checked": checked,
+            } })
+            }
+            Block::Image { source, caption } => match source {
+                ImageSource::Uploaded(id) => json!({ "object": "block", "type": "image", "image": {
+                    "type": "file_upload",
+                    "file_upload": { "id": id },
+                    "caption": rich_text(caption),
+                } }),
+                // Not uploaded (no file, upload refused): its caption only.
+                ImageSource::File(_) => {
+                    let mut spans = caption.clone();
+                    for s in &mut spans {
+                        s.italic = true;
+                    }
+                    text("paragraph", &spans)
+                }
+            },
         }
     }
+}
+
+/// Spans of a text where `**word**` is bold (the course sheet's keywords).
+pub fn spans_of(text: &str) -> Vec<Span> {
+    let mut out = Vec::new();
+    for (i, part) in text.split("**").enumerate() {
+        if part.is_empty() {
+            continue;
+        }
+        // An odd number of `**`: the last part stays plain.
+        let bold = i % 2 == 1 && text.split("**").count() > i + 1;
+        out.push(if bold {
+            Span::bold(part)
+        } else {
+            Span::plain(part)
+        });
+    }
+    out
 }
 
 /// A document to send: the page title and its blocks.

@@ -6,6 +6,7 @@ use ta_core::project::{Anchor, KeyPoint, OutlineItem, ProjectSynthesis, SourceRe
 
 use crate::blocks::{MAX_TEXT_CHARS, rich_text};
 use crate::*;
+use std::path::Path;
 
 type Handler = Box<dyn Fn(&Request, usize) -> Response + Send + Sync>;
 
@@ -312,6 +313,7 @@ fn the_report_cites_its_sources_with_links_and_places() {
         generated_at: "2026-12-10T10:00:00Z".into(),
         source_ids: vec!["v".into(), "d".into()],
         fallback: false,
+        course: None,
     };
     let sources = [
         ReportSource {
@@ -366,3 +368,5 @@ fn the_report_cites_its_sources_with_links_and_places() {
         .collect();
     assert_eq!(headings, ["Vue d'ensemble", "Thèmes", "Trame", "Sources"]);
 }
+
+mod course;
