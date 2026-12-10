@@ -178,8 +178,8 @@ fn video(minutes: usize, profile: LanguageProfile) -> Transcript {
     Transcript {
         id: "t-video".into(),
         title: "Une vidéo".into(),
-        source: SourceKind::Url {
-            url: "https://www.youtube.com/watch?v=abc".into(),
+        source: SourceKind::File {
+            path: "C:\\reunions\\point.mp4".into(),
         },
         created_at: "2026-12-09T10:00:00Z".into(),
         duration: minutes as f64 * 60.0,
@@ -188,10 +188,8 @@ fn video(minutes: usize, profile: LanguageProfile) -> Transcript {
         segments,
         chapters: vec![],
         summary: None,
-        provenance: Some(Provenance::Subtitles {
-            engine: ta_core::transcript::SUBTITLES_ENGINE.into(),
-            automatic: true,
-            lang: "fr".into(),
+        provenance: Some(Provenance::Asr {
+            model: "parakeet-tdt-0.6b-v3".into(),
         }),
     }
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notion-export-summary"
+description = "Enables the notion_export_summary command without any pre-configured scope."
+commands.allow = ["notion_export_summary"]
+
+[[permission]]
+identifier = "deny-notion-export-summary"
+description = "Denies the notion_export_summary command without any pre-configured scope."
+commands.deny = ["notion_export_summary"]

@@ -1,12 +1,10 @@
-//! « Un fichier ou une vidéo » (lots 2.2 / 2.3): an audio or video file, or
-//! a YouTube URL, transcribed on this computer.
+//! « Un fichier audio ou vidéo »: a local audio or video file transcribed on
+//! this computer.
 //!
-//! Network: only the downloads the user starts with « Transcrire » — the
-//! missing tools (ffmpeg, yt-dlp, Deno; `ta-media`), the YouTube subtitles
-//! (tried first, [`ImportOptions::use_subtitles`]) and the YouTube audio
-//! when there are none. Models are never downloaded here: when one is
-//! missing (and the video has no subtitles) the job fails with
-//! `missing_models` and the UI offers the « Modèles » screen.
+//! Network: only the download of the missing ffmpeg (`ta-media`), started by
+//! the user's « Transcrire » click. Models are never downloaded here: when
+//! one is missing the job fails with `missing_models` and the UI offers the
+//! « Modèles » screen.
 //!
 //! Every finished transcript starts (or queues) its local AI summary
 //! ([`crate::summary::auto_start`]) once saved.
@@ -38,17 +36,12 @@ use ta_core::cancel::CancelToken;
 use ta_core::job::JobEvent;
 use ta_core::lang::LanguageProfile;
 use ta_core::transcript::Transcript;
-use ta_media::{
-    MediaError, MediaInput, PrepareEvent, PreparedAudio, SidecarKind, SidecarManager,
-    SubtitleFetch, VideoInfo,
-};
+use ta_media::{MediaError, PrepareEvent, PreparedAudio, SidecarKind, SidecarManager};
 use ta_models::{Downloader, DownloaderConfig};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use engines::{ImportModel, ImportPlan, LoadedImport};
-pub use job::{
-    ImportBackend, ImportOptions, ImportOutput, ImportPhase, ImportSource, ImportStatus, StatusCell,
-};
+pub use job::{ImportBackend, ImportOutput, ImportPhase, ImportSource, ImportStatus, StatusCell};
 
 pub const STATUS_EVENT: &str = "import://status";
 pub const JOB_EVENT: &str = "import://job-event";
@@ -109,7 +102,6 @@ impl ImportManager {
         &self,
         source: ImportSource,
         profile: LanguageProfile,
-        options: ImportOptions,
     ) -> Result<ImportStatus, String> {
         let mut running = lock(&self.running);
         if self.is_running() {
@@ -120,14 +112,9 @@ impl ImportManager {
         if let Some(message) = engines::unsupported_profile(&profile) {
             return Err(message);
         }
-        match &source {
-            ImportSource::Url { url } => {
-                ta_media::validate_youtube_url(url).map_err(|e| job::media_message(&e))?;
-            }
-            ImportSource::File { path } if path.trim().is_empty() => {
-                return Err("Choisissez un fichier.".into());
-            }
-            ImportSource::File { .. } => {}
+        let ImportSource::File { path } = &source;
+        if path.trim().is_empty() {
+            return Err("Choisissez un fichier.".into());
         }
         let job_id = new_job_id();
         let cancel = CancelToken::new();
@@ -142,7 +129,6 @@ impl ImportManager {
             job_id,
             source,
             profile,
-            options,
             backend: Arc::clone(&self.backend),
             status: Arc::clone(&self.status),
             cancel,
@@ -194,34 +180,18 @@ impl ImportBackend for DiskBackend {
         Ok((plan, models))
     }
 
-    fn missing_tools(&self, input: &MediaInput) -> Vec<SidecarKind> {
-        ta_media::missing_sidecars(&self.sidecars, input)
-    }
-
-    fn missing_subtitle_tools(&self) -> Vec<SidecarKind> {
-        ta_media::missing_subtitle_sidecars(&self.sidecars)
-    }
-
-    fn fetch_subtitles(
-        &self,
-        url: &str,
-        work_dir: &Path,
-        langs: &[String],
-        on_event: &mut dyn FnMut(PrepareEvent),
-        cancel: &CancelToken,
-    ) -> Result<SubtitleFetch, MediaError> {
-        ta_media::prepare_subtitles(&self.sidecars, url, work_dir, langs, on_event, cancel)
+    fn missing_tools(&self) -> Vec<SidecarKind> {
+        ta_media::missing_sidecars(&self.sidecars)
     }
 
     fn prepare(
         &self,
-        input: &MediaInput,
+        input: &Path,
         work_dir: &Path,
-        known: Option<VideoInfo>,
         on_event: &mut dyn FnMut(PrepareEvent),
         cancel: &CancelToken,
     ) -> Result<PreparedAudio, MediaError> {
-        ta_media::prepare_audio_with(&self.sidecars, input, work_dir, known, on_event, cancel)
+        ta_media::prepare_audio(&self.sidecars, input, work_dir, on_event, cancel)
     }
 
     fn load(&self, plan: &ImportPlan, profile: &LanguageProfile) -> Result<LoadedImport, String> {
@@ -261,8 +231,7 @@ impl<R: Runtime> ImportOutput for TauriOutput<R> {
         if let Err(e) = &saved {
             eprintln!("import: cannot save the transcript in the library: {e}");
         }
-        // Importing a video means « summarise it »: every import (subtitles
-        // or local transcription, standalone or for a project) queues its
+        // Importing a file means « summarise it »: every import queues its
         // summary, started now or once the local AI model is downloaded.
         // Queued before the front end hears about it, so the Compte rendu
         // opens on a running (or waiting) summary.
@@ -333,16 +302,14 @@ pub async fn import_models(
         .map_err(|e| e.to_string())?
 }
 
-/// Starts a transcription (user click). Downloads the missing tools and the
-/// YouTube audio if needed.
+/// Starts a transcription (user click). Downloads ffmpeg if needed.
 #[tauri::command]
 pub fn import_start(
     state: State<'_, ImportManager>,
     source: ImportSource,
     profile: LanguageProfile,
-    options: Option<ImportOptions>,
 ) -> Result<ImportStatus, String> {
-    state.start(source, profile, options.unwrap_or_default())
+    state.start(source, profile)
 }
 
 #[tauri::command]

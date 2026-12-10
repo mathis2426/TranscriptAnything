@@ -60,16 +60,14 @@ ta-store = { path = "../../../crates/ta-store" }
 ta-export = { path = "../../../crates/ta-export" }
 # MIT OR Apache-2.0 (with rfd, MIT): native « save as » dialog of the export,
 # opened from Rust (the front end gets no file-system permission).
-# « Un fichier ou une vidéo »: sidecars (ffmpeg, yt-dlp, Deno) downloaded on
-# the user's request and audio extraction (internal crate).
+# « Un fichier audio ou vidéo »: the ffmpeg sidecar, downloaded on the
+# user's request, and audio extraction (internal crate).
 ta-media = { path = "../../../crates/ta-media" }
 # MIT OR Apache-2.0. Native « open file » dialog of the import screen (only
 # through the app's own `import_pick_file` command, no JS permission).
 tauri-plugin-dialog = "2"
-# « Projets »: documents read locally (internal crate) and web pages the
-# user adds, downloaded with the same HTTPS client as the models (ureq,
-# already in the tree; TLS from ta-models).
-ta-docs = { path = "../../../crates/ta-docs" }
+# HTTPS client of the Notion export, the same as the models' (ureq, TLS from
+# ta-models).
 ureq = { version = "3.6", default-features = false }
 ta-notion = { path = "../../../crates/ta-notion" }
 # OS keychain for the Notion token (Windows Credential Manager, macOS

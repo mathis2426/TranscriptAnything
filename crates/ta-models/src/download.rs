@@ -2318,7 +2318,7 @@ mod tests {
             "https://cdn-lfs-us-1.huggingface.co/x",
             "https://cdn-lfs.hf.co/x",
             "https://cas-bridge.xethub.hf.co/x?sig=1",
-            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe",
+            "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip",
             "https://objects.githubusercontent.com/x",
             "https://release-assets.githubusercontent.com/x",
             "https://raw.githubusercontent.com/snakers4/silero-vad/v6.3/src/silero_vad/data/silero_vad.onnx",
@@ -2439,18 +2439,18 @@ mod tests {
     fn checksum_files() {
         let h = "a".repeat(64);
         let other = "b".repeat(64);
-        let gnu = format!("{other}  yt-dlp\n{h}  yt-dlp.exe\n");
-        assert_eq!(parse_checksum_file(&gnu, "yt-dlp.exe"), Some(h.clone()));
-        assert_eq!(parse_checksum_file(&gnu, "yt-dlp"), Some(other.clone()));
+        let gnu = format!("{other}  ffmpeg\n{h}  ffmpeg.exe\n");
+        assert_eq!(parse_checksum_file(&gnu, "ffmpeg.exe"), Some(h.clone()));
+        assert_eq!(parse_checksum_file(&gnu, "ffmpeg"), Some(other.clone()));
         let star = format!("{h} *ffmpeg.zip\n");
         assert_eq!(parse_checksum_file(&star, "ffmpeg.zip"), Some(h.clone()));
-        let bsd = format!("SHA256 (deno.zip) = {h}\n");
-        assert_eq!(parse_checksum_file(&bsd, "deno.zip"), Some(h.clone()));
+        let bsd = format!("SHA256 (tool.zip) = {h}\n");
+        assert_eq!(parse_checksum_file(&bsd, "tool.zip"), Some(h.clone()));
         let ps = format!(
-            "\nAlgorithm       Hash        Path\n---------       ----        ----\nSHA256          {}       D:\\a\\deno\\target\\release\\deno.zip\n",
+            "\nAlgorithm       Hash        Path\n---------       ----        ----\nSHA256          {}       D:\\a\\tool\\target\\release\\tool.zip\n",
             h.to_uppercase()
         );
-        assert_eq!(parse_checksum_file(&ps, "deno.zip"), Some(h.clone()));
+        assert_eq!(parse_checksum_file(&ps, "tool.zip"), Some(h.clone()));
         let single = format!("{h}\n");
         assert_eq!(parse_checksum_file(&single, "whatever"), Some(h.clone()));
         assert_eq!(parse_checksum_file(&gnu, "missing.exe"), None);
