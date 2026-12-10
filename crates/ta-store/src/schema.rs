@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use crate::{Error, Result};
 
 /// Migration `i` brings the schema from version `i` to `i + 1`.
-const MIGRATIONS: &[&str] = &[
+pub(crate) const MIGRATIONS: &[&str] = &[
     // 1 — transcripts, segments and their full-text indexes.
     r#"
     CREATE TABLE transcripts (
@@ -97,6 +97,79 @@ const MIGRATIONS: &[&str] = &[
     // NULL for older entries).
     r#"
     ALTER TABLE transcripts ADD COLUMN provenance TEXT;
+    "#,
+    // 3 — projects, their sources, and the documents added to them (text
+    // split into anchored chunks, indexed like the segments).
+    r#"
+    CREATE TABLE documents (
+        pk          INTEGER PRIMARY KEY,
+        id          TEXT NOT NULL UNIQUE,
+        title       TEXT NOT NULL,
+        -- 'pdf' | 'docx' | 'text' | 'markdown' | 'web'
+        kind        TEXT NOT NULL,
+        -- file path or URL
+        origin      TEXT NOT NULL,
+        created_at  TEXT NOT NULL,
+        created_ms  INTEGER NOT NULL,
+        char_count  INTEGER NOT NULL,
+        page_count  INTEGER,
+        -- ta_core::project::SourceDigest, JSON
+        digest      TEXT
+    );
+    CREATE TABLE document_chunks (
+        id          INTEGER PRIMARY KEY,
+        document_pk INTEGER NOT NULL REFERENCES documents (pk) ON DELETE CASCADE,
+        idx         INTEGER NOT NULL,
+        -- ta_core::project::Anchor, JSON
+        anchor      TEXT,
+        text        TEXT NOT NULL,
+        UNIQUE (document_pk, idx)
+    );
+    CREATE VIRTUAL TABLE document_chunks_fts USING fts5 (
+        text,
+        content = 'document_chunks',
+        content_rowid = 'id',
+        tokenize = 'unicode61 remove_diacritics 2'
+    );
+    INSERT INTO document_chunks_fts (document_chunks_fts, rank) VALUES ('secure-delete', 1);
+    CREATE TRIGGER document_chunks_ai AFTER INSERT ON document_chunks BEGIN
+        INSERT INTO document_chunks_fts (rowid, text) VALUES (new.id, new.text);
+    END;
+    CREATE TRIGGER document_chunks_ad AFTER DELETE ON document_chunks BEGIN
+        INSERT INTO document_chunks_fts (document_chunks_fts, rowid, text)
+            VALUES ('delete', old.id, old.text);
+    END;
+
+    CREATE TABLE projects (
+        pk          INTEGER PRIMARY KEY,
+        id          TEXT NOT NULL UNIQUE,
+        title       TEXT NOT NULL,
+        created_at  TEXT NOT NULL,
+        created_ms  INTEGER NOT NULL,
+        updated_ms  INTEGER NOT NULL,
+        -- ta_core::project::ProjectSynthesis, JSON
+        synthesis   TEXT,
+        -- the sources changed since the synthesis was written
+        stale       INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE project_sources (
+        pk            INTEGER PRIMARY KEY,
+        id            TEXT NOT NULL UNIQUE,
+        project_pk    INTEGER NOT NULL REFERENCES projects (pk) ON DELETE CASCADE,
+        -- ta_store::SourceInput, JSON
+        input         TEXT NOT NULL,
+        title         TEXT NOT NULL,
+        -- ta_store::SourceStatus
+        status        TEXT NOT NULL,
+        error         TEXT,
+        transcript_id TEXT,
+        document_id   TEXT,
+        -- Vec<ta_core::project::Theme>, JSON
+        themes        TEXT,
+        added_ms      INTEGER NOT NULL
+    );
+    CREATE INDEX project_sources_project ON project_sources (project_pk, pk);
+    CREATE INDEX project_sources_status ON project_sources (status, pk);
     "#,
 ];
 

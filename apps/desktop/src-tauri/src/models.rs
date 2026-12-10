@@ -578,6 +578,8 @@ pub async fn models_download(
     if let Err(e) = app.emit(FINISHED_EVENT, payload) {
         eprintln!("models: cannot emit {FINISHED_EVENT}: {e}");
     }
+    // Summaries waiting for the local AI model can start now.
+    crate::summary::on_model_downloaded(&app);
     Ok(outcome)
 }
 

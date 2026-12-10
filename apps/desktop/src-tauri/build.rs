@@ -48,6 +48,18 @@ fn main() {
             "library_summarize",
             "summary_status",
             "summary_cancel",
+            "projects_list",
+            "project_create",
+            "project_rename",
+            "project_delete",
+            "project_get",
+            "project_add",
+            "project_remove_source",
+            "project_retry_source",
+            "project_regenerate",
+            "project_queue_status",
+            "project_cancel",
+            "project_pick_files",
         ]),
     ))
     .expect("failed to run tauri-build");

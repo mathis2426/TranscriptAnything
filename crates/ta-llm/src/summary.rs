@@ -147,7 +147,7 @@ pub fn format_timestamp(t: f64) -> String {
     }
 }
 
-fn parse_timestamp(s: &str) -> Option<f64> {
+pub(crate) fn parse_timestamp(s: &str) -> Option<f64> {
     let parts: Vec<f64> = s
         .trim()
         .trim_matches(['[', ']'])
@@ -182,7 +182,7 @@ pub fn render_chunk(segments: &[Segment], speakers: &[Speaker]) -> String {
     out
 }
 
-fn language_instruction(lang: Option<&str>) -> &'static str {
+pub(crate) fn language_instruction(lang: Option<&str>) -> &'static str {
     match lang {
         Some("fr") => {
             "Rédige en français. Garde tels quels les termes anglais et les noms propres."
@@ -212,7 +212,7 @@ pub const REDUCE_SYSTEM_PROMPT: &str = "Tu reçois, dans l'ordre chronologique, 
 - open_questions : questions toujours ouvertes ; retire celles auxquelles un bloc suivant répond.
 N'ajoute aucune information absente des analyses. Réponds uniquement en JSON.";
 
-fn string_list(max: usize) -> Value {
+pub(crate) fn string_list(max: usize) -> Value {
     json!({ "type": "array", "items": { "type": "string" }, "maxItems": max })
 }
 
@@ -305,7 +305,7 @@ struct ReduceOutput {
 
 const MAX_ITEM_CHARS: usize = 400;
 
-fn clean_text(s: &str) -> String {
+pub(crate) fn clean_text(s: &str) -> String {
     let s = s.trim();
     if s.chars().count() > MAX_ITEM_CHARS {
         s.chars().take(MAX_ITEM_CHARS).collect::<String>() + "…"
@@ -314,7 +314,7 @@ fn clean_text(s: &str) -> String {
     }
 }
 
-fn clean_list(items: Vec<String>, max: usize) -> Vec<String> {
+pub(crate) fn clean_list(items: Vec<String>, max: usize) -> Vec<String> {
     let mut seen = HashSet::new();
     items
         .iter()
@@ -397,13 +397,13 @@ fn validate_reduce(answer: &str) -> std::result::Result<Summary, String> {
 }
 
 /// Why [`call_validated`] gave up.
-enum CallError {
+pub(crate) enum CallError {
     Cancelled,
     Invalid(String),
 }
 
 /// Calls the LLM, validating the answer, with `retries` corrective retries.
-fn call_validated<T>(
+pub(crate) fn call_validated<T>(
     llm: &dyn LlmClient,
     mut req: LlmRequest,
     retries: u32,

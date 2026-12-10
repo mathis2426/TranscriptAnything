@@ -39,7 +39,8 @@ import {
   stepStates,
   transcriptText,
 } from "@/lib/importJob";
-import { hrefOfTranscript } from "@/lib/routes";
+import { SummaryReadiness } from "@/components/SummaryReadiness";
+import { hrefOfTranscript, hrefOfTranscriptAt } from "@/lib/routes";
 import { useImportJob } from "@/lib/useImportJob";
 import { useT } from "@/lib/preferences";
 import { hrefOf } from "@/lib/routes";
@@ -76,13 +77,14 @@ export function ImportScreen() {
     api.reset();
   };
 
-  // Subtitles took seconds: the user's goal is the summary, written on the
-  // Compte rendu screen (started by the app when a model is installed).
-  const finishedId = phase === "finished" && status?.provenance?.kind === "subtitles" ? status.job_id : null;
+  // Importing means « summarise it »: once the text is there (subtitles or
+  // local transcription), the Compte rendu opens on its Résumé tab, where
+  // the summary the app started (or queued) shows its progress.
+  const finishedId = phase === "finished" ? (status?.job_id ?? null) : null;
   const { demo, reset } = api;
   useEffect(() => {
     if (finishedId === null || demo) return;
-    window.location.hash = hrefOfTranscript(finishedId);
+    window.location.hash = hrefOfTranscriptAt(finishedId, { tab: "summary" });
     reset();
   }, [finishedId, demo, reset]);
 
@@ -97,7 +99,9 @@ export function ImportScreen() {
       {status === null ? (
         <LoaderCircle className="mx-auto size-6 animate-spin text-muted-foreground" aria-hidden />
       ) : phase === "idle" ? (
-        <ImportForm
+        <div className="flex flex-col gap-6">
+          {!api.demo && <SummaryReadiness />}
+          <ImportForm
           t={t}
           status={status}
           file={file}
@@ -115,6 +119,7 @@ export function ImportScreen() {
           start={api.start}
           demo={api.demo}
         />
+        </div>
       ) : phase === "running" ? (
         <RunningView t={t} state={api.state} status={status} onCancel={() => void api.cancel()} />
       ) : phase === "finished" ? (

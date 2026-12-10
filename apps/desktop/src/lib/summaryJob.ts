@@ -17,6 +17,8 @@ export type SummaryStep = "loading_model" | "analysing" | "merging" | "saving";
 export interface MissingModel {
   id: string;
   name: string;
+  /** Download size, when the catalog knows it. */
+  size_mb?: number | null;
 }
 
 /** Mirror of `summary::SummaryStatus`. */
@@ -36,6 +38,8 @@ export interface SummaryStatus {
   error: string | null;
   missing: MissingModel[];
   summary: Summary | null;
+  /** Transcripts waiting for their summary (model missing, or another one running). */
+  queued?: string[];
 }
 
 /** Mirror of `summary::SummaryAvailability`. */
@@ -91,6 +95,7 @@ export const idleSummaryStatus: SummaryStatus = {
   error: null,
   missing: [],
   summary: null,
+  queued: [],
 };
 
 /** What the screen needs from the back end (Tauri or the browser mock). */
@@ -216,6 +221,8 @@ export function summaryPercent(status: SummaryStatus): number {
 export interface SummaryJob {
   /** Status of the job when it concerns this transcript, else `null`. */
   status: SummaryStatus | null;
+  /** This transcript waits for its summary (started automatically later). */
+  queued: boolean;
   availability: SummaryAvailability | null;
   start(): Promise<void>;
   cancel(): Promise<void>;
@@ -230,11 +237,14 @@ export function useSummaryJob(
 ): SummaryJob {
   const [status, setStatus] = useState<SummaryStatus | null>(null);
   const [availability, setAvailability] = useState<SummaryAvailability | null>(null);
+  const [queued, setQueued] = useState(false);
 
   useEffect(() => {
     let current = true;
     const take = (s: SummaryStatus) => {
-      if (current && s.transcript_id === id) setStatus(s);
+      if (!current) return;
+      setQueued((s.queued ?? []).includes(id));
+      if (s.transcript_id === id) setStatus(s);
     };
     const un = api.subscribe(take);
     api
@@ -264,5 +274,5 @@ export function useSummaryJob(
     await api.cancel().catch(() => undefined);
   }, [api]);
 
-  return { status, availability, start, cancel, demo: api.demo };
+  return { status, queued, availability, start, cancel, demo: api.demo };
 }

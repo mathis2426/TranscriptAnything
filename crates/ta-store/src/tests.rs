@@ -585,12 +585,9 @@ fn a_version_1_library_is_migrated() {
     let path = dir.path().join("library.sqlite3");
     {
         // A library written by the first release: no provenance column.
-        let mut conn = Connection::open(&path).unwrap();
-        schema::migrate(&mut conn).unwrap();
-        conn.execute_batch(
-            "ALTER TABLE transcripts DROP COLUMN provenance; PRAGMA user_version = 1;",
-        )
-        .unwrap();
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(schema::MIGRATIONS[0]).unwrap();
+        conn.pragma_update(None, "user_version", 1).unwrap();
     }
     let store = Store::open(&path).unwrap();
     assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);

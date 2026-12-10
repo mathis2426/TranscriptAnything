@@ -76,6 +76,8 @@ pub struct MissingModel {
     /// Catalog id (`llama-server` for the runtime).
     pub id: String,
     pub name: String,
+    /// Download size, when the catalog knows it.
+    pub size_mb: Option<u64>,
 }
 
 /// State of the summary job, sent with every change.
@@ -102,6 +104,9 @@ pub struct SummaryStatus {
     pub missing: Vec<MissingModel>,
     /// The summary, once finished (also saved in the library).
     pub summary: Option<Summary>,
+    /// Transcripts waiting for their summary, in order: started one after
+    /// the other, or once the missing model is downloaded.
+    pub queued: Vec<String>,
 }
 
 /// Whether a summary can be written on this computer, without starting it.
@@ -183,12 +188,14 @@ pub fn summary_options(transcript: &Transcript) -> SummaryOptions {
     }
 }
 
-/// The summary job state: one job at a time.
+/// The summary job state: one job at a time, the others queued.
+#[derive(Clone)]
 pub struct SummaryManager {
     backend: Arc<dyn SummaryBackend>,
     output: Arc<dyn SummaryOutput>,
     status: Arc<Mutex<SummaryStatus>>,
     running: Arc<Mutex<Option<RunningJob>>>,
+    queue: Arc<Mutex<std::collections::VecDeque<String>>>,
 }
 
 struct RunningJob {
@@ -203,11 +210,73 @@ impl SummaryManager {
             output,
             status: Arc::default(),
             running: Arc::default(),
+            queue: Arc::default(),
         }
     }
 
+    /// The engine the summaries use (shared with the project queue).
+    pub fn backend(&self) -> Arc<dyn SummaryBackend> {
+        Arc::clone(&self.backend)
+    }
+
     pub fn status(&self) -> SummaryStatus {
-        lock(&self.status).clone()
+        let mut status = lock(&self.status).clone();
+        status.queued = lock(&self.queue).iter().cloned().collect();
+        status
+    }
+
+    fn emit_status(&self) {
+        self.output.status(&self.status());
+    }
+
+    /// A summary the user did not ask for (after an import, for a project):
+    /// started now when possible, else queued until the running summary
+    /// ends or the missing model is downloaded ([`Self::start_next`]).
+    /// Returns `true` when it started now.
+    pub fn enqueue(&self, transcript_id: &str) -> bool {
+        let current = self.status();
+        if current.phase == SummaryPhase::Running
+            && current.transcript_id.as_deref() == Some(transcript_id)
+        {
+            return true;
+        }
+        {
+            let mut queue = lock(&self.queue);
+            if !queue.iter().any(|q| q == transcript_id) {
+                queue.push_back(transcript_id.to_owned());
+            }
+        }
+        if self.start_next() {
+            return self.status().transcript_id.as_deref() == Some(transcript_id)
+                && self.status().phase == SummaryPhase::Running;
+        }
+        self.emit_status();
+        false
+    }
+
+    /// Starts the first queued summary when none is running and a model is
+    /// installed. Returns `true` when one started.
+    pub fn start_next(&self) -> bool {
+        loop {
+            if self.status().phase == SummaryPhase::Running {
+                return false;
+            }
+            if lock(&self.queue).is_empty() || !self.availability().ready {
+                return false;
+            }
+            let Some(next) = lock(&self.queue).pop_front() else {
+                return false;
+            };
+            match self.start(&next, true) {
+                Ok(_) => return true,
+                Err(e) => eprintln!("summary: queued summary not started: {e}"),
+            }
+        }
+    }
+
+    /// Removes a transcript from the queue (deleted, or summarised by hand).
+    pub fn dequeue(&self, transcript_id: &str) {
+        lock(&self.queue).retain(|q| q != transcript_id);
     }
 
     pub fn availability(&self) -> SummaryAvailability {
@@ -247,6 +316,7 @@ impl SummaryManager {
         }
         let job_id = new_job_id();
         let cancel = CancelToken::new();
+        self.dequeue(transcript_id);
         *running = Some(RunningJob {
             cancel: cancel.clone(),
             session: None,
@@ -259,6 +329,7 @@ impl SummaryManager {
             status: Arc::clone(&self.status),
             running: Arc::clone(&self.running),
             cancel,
+            manager: self.clone(),
         };
         let first = SummaryStatus {
             job_id: Some(job_id),
@@ -268,8 +339,8 @@ impl SummaryManager {
             automatic,
             ..SummaryStatus::default()
         };
-        *lock(&self.status) = first.clone();
-        self.output.status(&first);
+        *lock(&self.status) = first;
+        self.emit_status();
         drop(running);
         std::thread::Builder::new()
             .name("ta-summary".into())
@@ -306,6 +377,8 @@ struct Job {
     status: Arc<Mutex<SummaryStatus>>,
     running: Arc<Mutex<Option<RunningJob>>>,
     cancel: CancelToken,
+    /// To start the next queued summary once this one ends.
+    manager: SummaryManager,
 }
 
 /// How a job ended before its summary.
@@ -333,7 +406,9 @@ impl Job {
             } else {
                 (s.done as f32 / s.total as f32).clamp(0.0, 1.0)
             };
-            s.clone()
+            let mut s = s.clone();
+            s.queued = lock(&self.manager.queue).iter().cloned().collect();
+            s
         };
         self.output.status(&status);
     }
@@ -373,6 +448,7 @@ impl Job {
                 s.missing = missing;
             }),
         }
+        self.manager.start_next();
     }
 
     fn summarize(&self) -> Result<Summary, Stop> {
@@ -460,10 +536,11 @@ impl Job {
 
 // --- Model choice --------------------------------------------------------
 
-fn runtime_missing() -> MissingModel {
+fn runtime_missing(runtime: &ModelEntry) -> MissingModel {
     MissingModel {
         id: crate::llm::RUNTIME_ID.into(),
         name: crate::llm::RUNTIME_NAME.into(),
+        size_mb: runtime.size_mb(),
     }
 }
 
@@ -471,6 +548,7 @@ fn missing_of(entry: &ModelEntry) -> MissingModel {
     MissingModel {
         id: entry.id.clone(),
         name: entry.name.clone(),
+        size_mb: entry.size_mb(),
     }
 }
 
@@ -594,7 +672,7 @@ pub fn plan_model(
         (server, installed) => {
             let mut missing = Vec::new();
             if server.is_err() {
-                missing.push(runtime_missing());
+                missing.push(runtime_missing(runtime));
             }
             if installed.is_none() {
                 // The first candidate: the chosen model, else Qwen3.5 2B.
@@ -618,13 +696,43 @@ pub fn plan_model(
 // --- The app backend -----------------------------------------------------
 
 /// Real backend: the library, the models folder, llama-server.
+#[derive(Clone)]
 pub struct DiskBackend<R: Runtime> {
     app: AppHandle<R>,
     models_root: Option<PathBuf>,
     config_dir: Option<PathBuf>,
 }
 
-struct EngineSession(crate::llm::SummaryEngine);
+/// One local AI engine at a time (a 6 GB card holds one model): the
+/// summaries and the project queue take turns.
+pub mod gate {
+    use std::sync::{Condvar, Mutex};
+
+    static BUSY: Mutex<bool> = Mutex::new(false);
+    static FREED: Condvar = Condvar::new();
+
+    /// Held while an engine runs; released on drop.
+    pub struct Pass(());
+
+    /// Waits until no other engine runs.
+    pub fn acquire() -> Pass {
+        let mut busy = BUSY.lock().unwrap_or_else(|e| e.into_inner());
+        while *busy {
+            busy = FREED.wait(busy).unwrap_or_else(|e| e.into_inner());
+        }
+        *busy = true;
+        Pass(())
+    }
+
+    impl Drop for Pass {
+        fn drop(&mut self) {
+            *BUSY.lock().unwrap_or_else(|e| e.into_inner()) = false;
+            FREED.notify_one();
+        }
+    }
+}
+
+struct EngineSession(crate::llm::SummaryEngine, #[allow(dead_code)] gate::Pass);
 
 impl SummarySession for EngineSession {
     fn client(&self) -> Arc<dyn LlmClient> {
@@ -660,8 +768,9 @@ impl<R: Runtime> SummaryBackend for DiskBackend<R> {
             .launch
             .as_ref()
             .ok_or("Modèle de résumé introuvable.")?;
+        let pass = gate::acquire();
         crate::llm::start_summary(launch)
-            .map(|engine| Arc::new(EngineSession(engine)) as Arc<dyn SummarySession>)
+            .map(|engine| Arc::new(EngineSession(engine, pass)) as Arc<dyn SummarySession>)
             .map_err(|e| format!("Le résumé n'a pas pu démarrer : {e}."))
     }
 
@@ -700,27 +809,22 @@ pub fn setup<R: Runtime>(app: &AppHandle<R>) {
     ));
 }
 
-/// Starts the summary of a transcript that was just imported, when a model
-/// is installed; silently does nothing otherwise (the Compte rendu screen
-/// then offers the download).
+/// Summarises a transcript that was just imported (every import: the user
+/// imports a video to get its summary): started now, or queued until the
+/// running summary ends or the missing model is downloaded.
 pub fn auto_start<R: Runtime>(app: &AppHandle<R>, transcript_id: &str) {
-    let Some(manager) = app.try_state::<SummaryManager>() else {
-        return;
-    };
-    start_if_available(&manager, transcript_id);
+    if let Some(manager) = app.try_state::<SummaryManager>() {
+        manager.enqueue(transcript_id);
+    }
 }
 
-fn start_if_available(manager: &SummaryManager, transcript_id: &str) -> Option<SummaryStatus> {
-    if !manager.availability().ready {
-        return None;
+/// A model finished downloading: start the queued summaries, and wake the
+/// project queue.
+pub fn on_model_downloaded<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(manager) = app.try_state::<SummaryManager>() {
+        manager.start_next();
     }
-    match manager.start(transcript_id, true) {
-        Ok(status) => Some(status),
-        Err(e) => {
-            eprintln!("summary: not started after the import: {e}");
-            None
-        }
-    }
+    crate::project::wake(app);
 }
 
 #[tauri::command]

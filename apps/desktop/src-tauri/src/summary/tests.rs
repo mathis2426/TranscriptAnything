@@ -91,8 +91,8 @@ impl SummarySession for FakeSession {
 }
 
 struct FakeBackend {
-    transcript: Mutex<Option<Transcript>>,
-    plan: Result<(), Unavailable>,
+    transcripts: Mutex<Vec<Transcript>>,
+    plan: Mutex<Result<(), Unavailable>>,
     llm: Arc<ScriptLlm>,
     saved: Mutex<Vec<(String, Summary)>>,
     plans: Mutex<Vec<LanguageProfile>>,
@@ -101,8 +101,8 @@ struct FakeBackend {
 impl FakeBackend {
     fn new(transcript: Transcript, llm: ScriptLlm) -> Self {
         Self {
-            transcript: Mutex::new(Some(transcript)),
-            plan: Ok(()),
+            transcripts: Mutex::new(vec![transcript]),
+            plan: Mutex::new(Ok(())),
             llm: Arc::new(llm),
             saved: Mutex::default(),
             plans: Mutex::default(),
@@ -112,17 +112,18 @@ impl FakeBackend {
 
 impl SummaryBackend for FakeBackend {
     fn load(&self, transcript_id: &str) -> Result<Transcript, String> {
-        self.transcript
+        self.transcripts
             .lock()
             .unwrap()
-            .clone()
-            .filter(|t| t.id == transcript_id)
+            .iter()
+            .find(|t| t.id == transcript_id)
+            .cloned()
             .ok_or_else(|| "Cette transcription n'est plus dans la bibliothèque.".into())
     }
 
     fn plan(&self, profile: &LanguageProfile) -> Result<SummaryModel, Unavailable> {
         self.plans.lock().unwrap().push(profile.clone());
-        self.plan.clone().map(|()| SummaryModel {
+        self.plan.lock().unwrap().clone().map(|()| SummaryModel {
             id: "qwen3.5-2b-q4_k_m".into(),
             name: "Qwen3.5 2B".into(),
             placement: "carte graphique".into(),
@@ -131,6 +132,8 @@ impl SummaryBackend for FakeBackend {
     }
 
     fn start(&self, _model: &SummaryModel) -> Result<Arc<dyn SummarySession>, String> {
+        // A new engine: the previous one was stopped.
+        self.llm.aborted.store(false, Ordering::SeqCst);
         Ok(Arc::new(FakeSession(Arc::clone(&self.llm))))
     }
 
@@ -308,20 +311,16 @@ fn one_summary_at_a_time() {
 
 #[test]
 fn a_missing_model_fails_with_what_to_download() {
-    let mut backend = FakeBackend::new(video(5, LanguageProfile::French), ScriptLlm::default());
-    backend.plan = Err(Unavailable {
-        message: "Pour écrire le résumé…".into(),
-        missing: vec![MissingModel {
-            id: "qwen3.5-2b-q4_k_m".into(),
-            name: "Qwen3.5 2B".into(),
-        }],
-    });
+    let backend = FakeBackend::new(video(5, LanguageProfile::French), ScriptLlm::default());
+    *backend.plan.lock().unwrap() = Err(missing_model());
     let backend = Arc::new(backend);
     let (m, _out) = manager(backend.clone());
     assert!(!m.availability().ready);
-    // Not started on its own after an import.
-    assert_eq!(start_if_available(&m, "t-video"), None);
+    // After an import: queued, not failed.
+    assert!(!m.enqueue("t-video"));
     assert_eq!(m.status().phase, SummaryPhase::Idle);
+    assert_eq!(m.status().queued, ["t-video"]);
+    m.dequeue("t-video");
     // A click: fails with the list.
     m.start("t-video", false).unwrap();
     let end = wait_end(&m);
@@ -344,8 +343,74 @@ fn unknown_and_empty_transcripts_fail_in_french() {
     m.start("t-video", false).unwrap();
     let end = wait_end(&m);
     assert!(end.error.unwrap().contains("vide"));
-    // Auto start after an import: only when a model is installed.
-    assert!(start_if_available(&m, "t-video").is_some());
+    // Auto start after an import: at once when a model is installed.
+    assert!(m.enqueue("t-video"));
+    assert_eq!(wait_end(&m).phase, SummaryPhase::Failed);
+}
+
+fn missing_model() -> Unavailable {
+    Unavailable {
+        message: "Pour écrire le résumé…".into(),
+        missing: vec![MissingModel {
+            id: "qwen3.5-2b-q4_k_m".into(),
+            name: "Qwen3.5 2B".into(),
+            size_mb: Some(1400),
+        }],
+    }
+}
+
+#[test]
+fn imports_queue_their_summaries_until_the_model_is_downloaded() {
+    let backend = FakeBackend::new(video(5, LanguageProfile::French), ScriptLlm::default());
+    let mut second = video(5, LanguageProfile::French);
+    second.id = "t-second".into();
+    backend.transcripts.lock().unwrap().push(second);
+    *backend.plan.lock().unwrap() = Err(missing_model());
+    let backend = Arc::new(backend);
+    let (m, out) = manager(backend.clone());
+    // Two imports while the model is missing: both wait, nothing fails.
+    assert!(!m.enqueue("t-video"));
+    assert!(!m.enqueue("t-second"));
+    assert!(!m.enqueue("t-video"), "no duplicate");
+    assert_eq!(m.status().queued, ["t-video", "t-second"]);
+    assert_eq!(out.0.lock().unwrap().last().unwrap().queued.len(), 2);
+    assert!(!m.start_next(), "still no model");
+
+    // The download finished: the first starts, the second follows on its own.
+    *backend.plan.lock().unwrap() = Ok(());
+    assert!(m.start_next());
+    wait_until("both summaries", || {
+        backend.saved.lock().unwrap().len() == 2
+    });
+    let saved: Vec<String> = backend
+        .saved
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(id, _)| id.clone())
+        .collect();
+    assert_eq!(saved, ["t-video", "t-second"]);
+    wait_until("the end", || m.status().phase == SummaryPhase::Finished);
+    assert!(m.status().queued.is_empty());
+    assert!(out.0.lock().unwrap().iter().any(|s| s.automatic));
+}
+
+#[test]
+fn an_import_during_a_summary_waits_its_turn() {
+    let backend = FakeBackend::new(video(5, LanguageProfile::French), ScriptLlm::gated());
+    let mut second = video(5, LanguageProfile::French);
+    second.id = "t-second".into();
+    backend.transcripts.lock().unwrap().push(second);
+    let backend = Arc::new(backend);
+    let (m, _out) = manager(backend.clone());
+    m.start("t-video", false).unwrap();
+    assert!(!m.enqueue("t-second"));
+    assert!(m.enqueue("t-video"), "already running");
+    assert_eq!(m.status().queued, ["t-second"]);
+    backend.llm.release();
+    wait_until("both summaries", || {
+        backend.saved.lock().unwrap().len() == 2
+    });
 }
 
 // --- Model choice --------------------------------------------------------

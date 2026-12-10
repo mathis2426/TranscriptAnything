@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { NAV_IDS, SCREEN_IDS, hrefOf, navFor, parentOf, screenFromHash } from "./routes";
+import {
+  NAV_IDS,
+  SCREEN_IDS,
+  hrefOf,
+  hrefOfProject,
+  hrefOfTranscriptAt,
+  navFor,
+  parentOf,
+  projectIdFromHash,
+  screenFromHash,
+  transcriptIdFromHash,
+  transcriptQueryFromHash,
+} from "./routes";
 
 describe("screenFromHash", () => {
   it("opens the home screen by default", () => {
@@ -26,8 +38,8 @@ describe("screenFromHash", () => {
 });
 
 describe("navigation tree", () => {
-  it("has three sidebar entries", () => {
-    expect(NAV_IDS).toEqual(["home", "library", "settings"]);
+  it("has four sidebar entries", () => {
+    expect(NAV_IDS).toEqual(["home", "projects", "library", "settings"]);
   });
 
   it("puts every screen under a sidebar entry", () => {
@@ -47,5 +59,26 @@ describe("navigation tree", () => {
     expect(parentOf("dictation")).toBe("home");
     expect(parentOf("summary")).toBe("library");
     for (const id of NAV_IDS) expect(parentOf(id)).toBeNull();
+  });
+});
+
+describe("projects and timed links", () => {
+  it("hangs a project under « Projets »", () => {
+    expect(navFor("project")).toBe("projects");
+    expect(parentOf("project")).toBe("projects");
+    expect(screenFromHash(hrefOfProject("pj 1"))).toBe("project");
+    expect(projectIdFromHash(hrefOfProject("pj 1"))).toBe("pj 1");
+    expect(projectIdFromHash("#projects")).toBeNull();
+  });
+
+  it("opens a transcript at a time or on a tab", () => {
+    const href = hrefOfTranscriptAt("tr-1", { t: 754.6, tab: "transcript" });
+    expect(href).toBe("#summary/tr-1?tab=transcript&t=754");
+    expect(screenFromHash(href)).toBe("summary");
+    expect(transcriptIdFromHash(href)).toBe("tr-1");
+    expect(transcriptQueryFromHash(href)).toEqual({ t: 754, tab: "transcript" });
+    expect(transcriptQueryFromHash("#summary/tr-1")).toEqual({ t: null, tab: null });
+    expect(transcriptQueryFromHash("#summary/tr-1?t=-3&tab=x")).toEqual({ t: null, tab: null });
+    expect(hrefOfTranscriptAt("tr-1", {})).toBe("#summary/tr-1");
   });
 });

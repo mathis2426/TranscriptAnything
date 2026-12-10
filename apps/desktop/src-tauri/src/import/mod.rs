@@ -8,7 +8,7 @@
 //! missing (and the video has no subtitles) the job fails with
 //! `missing_models` and the UI offers the « Modèles » screen.
 //!
-//! A transcript made of subtitles starts the local AI summary
+//! Every finished transcript starts (or queues) its local AI summary
 //! ([`crate::summary::auto_start`]) once saved.
 //!
 //! Commands: `import_status`, `import_models`, `import_start`,
@@ -37,7 +37,7 @@ use serde::Serialize;
 use ta_core::cancel::CancelToken;
 use ta_core::job::JobEvent;
 use ta_core::lang::LanguageProfile;
-use ta_core::transcript::{Provenance, Transcript};
+use ta_core::transcript::Transcript;
 use ta_media::{
     MediaError, MediaInput, PrepareEvent, PreparedAudio, SidecarKind, SidecarManager,
     SubtitleFetch, VideoInfo,
@@ -261,13 +261,15 @@ impl<R: Runtime> ImportOutput for TauriOutput<R> {
         if let Err(e) = &saved {
             eprintln!("import: cannot save the transcript in the library: {e}");
         }
-        self.emit(FINISHED_EVENT, transcript);
-        // Subtitles took seconds: the user's goal is the summary, started
-        // right away when a local AI model is installed (silently skipped
-        // otherwise; the Compte rendu screen offers the download).
-        if saved.is_ok() && matches!(transcript.provenance, Some(Provenance::Subtitles { .. })) {
+        // Importing a video means « summarise it »: every import (subtitles
+        // or local transcription, standalone or for a project) queues its
+        // summary, started now or once the local AI model is downloaded.
+        // Queued before the front end hears about it, so the Compte rendu
+        // opens on a running (or waiting) summary.
+        if saved.is_ok() {
             crate::summary::auto_start(&self.0, &transcript.id);
         }
+        self.emit(FINISHED_EVENT, transcript);
     }
 }
 

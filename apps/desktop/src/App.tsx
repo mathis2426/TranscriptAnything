@@ -1,4 +1,4 @@
-import { House, LibraryBig, type LucideIcon, Settings, ShieldCheck } from "lucide-react";
+import { FolderKanban, House, LibraryBig, type LucideIcon, Settings, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Toaster } from "sonner";
 import type { MessageKey } from "@/i18n/messages";
@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { DictationScreen } from "@/screens/DictationScreen";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { ModelsScreen } from "@/screens/ModelsScreen";
+import { ProjectScreen } from "@/screens/ProjectScreen";
+import { ProjectsScreen } from "@/screens/ProjectsScreen";
 import { ImportScreen } from "@/screens/ImportScreen";
 import { LibraryScreen } from "@/screens/LibraryScreen";
 import { MeetingScreen } from "@/screens/PlaceholderScreens";
@@ -16,12 +18,15 @@ import { TranscriptScreen } from "@/screens/TranscriptScreen";
 
 const NAV: Record<NavId, { label: MessageKey; icon: LucideIcon }> = {
   home: { label: "nav.home", icon: House },
+  projects: { label: "nav.projects", icon: FolderKanban },
   library: { label: "nav.library", icon: LibraryBig },
   settings: { label: "nav.settings", icon: Settings },
 };
 
 const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
   home: HomeScreen,
+  projects: ProjectsScreen,
+  project: ProjectScreen,
   library: LibraryScreen,
   summary: TranscriptScreen,
   meeting: MeetingScreen,

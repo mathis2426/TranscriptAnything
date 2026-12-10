@@ -5,7 +5,7 @@
 // « Exporter » button. Without an id (`#summary`), the mockup's example is
 // shown, marked as such.
 
-import { Download, FileText, LoaderCircle, MoreHorizontal, Pencil, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { FileText, LoaderCircle, MoreHorizontal, Pencil, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { ExportMenu } from "@/components/library/ExportMenu";
@@ -22,7 +22,8 @@ import type { MessageKey } from "@/i18n/messages";
 import { errorMessage, libraryApi } from "@/lib/libraryApi";
 import { clock, durationLabel, longDate, speakerNames, transcriptLines } from "@/lib/libraryView";
 import { type TFunction, usePreferences, useT } from "@/lib/preferences";
-import { hrefOf, transcriptIdFromHash } from "@/lib/routes";
+import { hrefOf, transcriptIdFromHash, transcriptQueryFromHash } from "@/lib/routes";
+import { SummaryReadiness } from "@/components/SummaryReadiness";
 import { type SummaryJob, summaryPercent, useSummaryJob } from "@/lib/summaryJob";
 import { useHash, useLibraryVersion } from "@/lib/useLibrary";
 import { cn } from "@/lib/utils";
@@ -39,8 +40,9 @@ const TONES = ["text-primary", "text-amber", "text-cleaned", "text-recording"];
 export function TranscriptScreen() {
   const hash = useHash();
   const id = transcriptIdFromHash(hash);
+  const query = transcriptQueryFromHash(hash);
   if (id === null) return <SummaryPreview />;
-  return <TranscriptView key={id} id={id} />;
+  return <TranscriptView key={id} id={id} at={query.t} initialTab={query.tab} />;
 }
 
 function speakersLine(t: TFunction, names: string[]): string | null {
@@ -62,17 +64,32 @@ function sourceLine(t: TFunction, transcript: Transcript): string | null {
   return null;
 }
 
-function TranscriptView({ id }: { id: string }) {
+function TranscriptView({
+  id,
+  at,
+  initialTab,
+}: {
+  id: string;
+  /** Time to show (a source chip of a project report). */
+  at: number | null;
+  initialTab: Tab | null;
+}) {
   const t = useT();
   const { locale } = usePreferences();
   const version = useLibraryVersion();
   const [stored, setStored] = useState<StoredTranscript | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab | null>(null);
+  const [tab, setTab] = useState<Tab | null>(at !== null ? "transcript" : initialTab);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   // Time to show in the transcript (a clicked timestamp of the summary).
-  const [jump, setJump] = useState<{ t: number } | null>(null);
+  const [jump, setJump] = useState<{ t: number } | null>(at !== null ? { t: at } : null);
+  // Another chip of the same transcript: the hash changes, not the id.
+  useEffect(() => {
+    if (at === null) return;
+    setJump({ t: at });
+    setTab("transcript");
+  }, [at]);
   const tabsId = useId();
   const onSummaryError = useCallback((message: string) => toast.error(message), []);
   const job = useSummaryJob(id, onSummaryError);
@@ -215,7 +232,16 @@ function TranscriptView({ id }: { id: string }) {
             {summary ? (
               <SummaryPanel summary={summary} transcript={transcript} onJump={goTo} />
             ) : (
-              !summaryRunning && (
+              !summaryRunning &&
+              (job.queued ? (
+                <div className="flex flex-col gap-4">
+                  <p role="status" className="flex items-center gap-2 rounded-2xl bg-surface px-6 py-5 font-semibold">
+                    <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden />
+                    {t("summary.queued")}
+                  </p>
+                  {!job.demo && <SummaryReadiness />}
+                </div>
+              ) : (
                 <div className="flex flex-col items-start gap-4 rounded-2xl bg-surface px-6 py-7">
                   <span className="flex size-12 items-center justify-center rounded-full bg-card text-primary shadow-soft">
                     <Sparkles className="size-5" strokeWidth={1.8} aria-hidden />
@@ -234,11 +260,9 @@ function TranscriptView({ id }: { id: string }) {
                       {t("transcript.readTranscript")}
                     </Button>
                   </div>
-                  {job.availability?.ready === false && job.status?.phase !== "failed" && (
-                    <MissingModel message={job.availability.message} canDownload={job.availability.missing.length > 0} />
-                  )}
+                  {job.availability?.ready === false && job.status?.phase !== "failed" && <SummaryReadiness />}
                 </div>
-              )
+              ))
             )}
           </>
         ) : (
@@ -259,24 +283,6 @@ function TranscriptView({ id }: { id: string }) {
         }}
       />
     </ScreenFrame>
-  );
-}
-
-/** Why no summary can be written, and the way to the « Modèles » screen. */
-function MissingModel({ message, canDownload }: { message: string | null; canDownload: boolean }) {
-  const t = useT();
-  return (
-    <div className="flex flex-col items-start gap-3">
-      {message && <p className="text-[15px] leading-relaxed text-soft-foreground">{message}</p>}
-      {canDownload && (
-        <Button asChild variant="secondary">
-          <a href={hrefOf("models")} className="no-underline">
-            <Download aria-hidden />
-            {t("transcript.downloadModel")}
-          </a>
-        </Button>
-      )}
-    </div>
   );
 }
 
@@ -319,7 +325,7 @@ function SummaryJobView({ job, hasSummary }: { job: SummaryJob; hasSummary: bool
       {s?.phase === "failed" && (
         <div role="alert" className="flex flex-col items-start gap-3 rounded-lg bg-recording-soft px-4 py-3">
           <p className="text-recording">{t("transcript.summaryFailed", { error: s.error ?? "" })}</p>
-          {s.missing.length > 0 && <MissingModel message={null} canDownload />}
+          {s.missing.length > 0 && !job.demo && <SummaryReadiness />}
         </div>
       )}
       {s?.phase === "cancelled" && <p className="text-sm text-muted-foreground">{t("transcript.summaryCancelled")}</p>}

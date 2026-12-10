@@ -11,6 +11,7 @@
 //! FTS5 and the whole `Segment` (words, edits) as JSON. Audio is never stored
 //! here: only an optional reference to a retained file.
 
+mod projects;
 mod schema;
 mod search;
 pub mod time;
@@ -24,6 +25,10 @@ use serde::{Deserialize, Serialize};
 use ta_core::lang::LanguageProfile;
 use ta_core::transcript::{Segment, SourceKind, SpeakerId, Summary, Transcript};
 
+pub use projects::{
+    DocumentChunk, DocumentHit, DocumentItem, DocumentKind, NewDocument, ProjectDetail,
+    ProjectItem, ProjectSource, SourceInput, SourceStatus, StoredDocument,
+};
 pub use schema::SCHEMA_VERSION;
 pub use search::{Highlight, fts_query};
 
@@ -770,5 +775,7 @@ fn overwrite_with_zeros(path: &Path) -> std::io::Result<()> {
     file.sync_all()
 }
 
+#[cfg(test)]
+mod projects_tests;
 #[cfg(test)]
 mod tests;

@@ -11,6 +11,7 @@ mod live;
 mod llm;
 mod models;
 mod overlay;
+mod project;
 mod summary;
 
 /// Live parameters for a position of the latency slider (`0` = Instant,
@@ -32,6 +33,7 @@ pub fn run() {
             live::setup(app.handle());
             import::setup(app.handle());
             summary::setup(app.handle());
+            project::setup(app.handle());
             if gpu::BuildGpu::current().cuda
                 && let Some(window) = app.get_webview_window("main")
             {
@@ -86,6 +88,18 @@ pub fn run() {
             summary::library_summarize,
             summary::summary_status,
             summary::summary_cancel,
+            project::projects_list,
+            project::project_create,
+            project::project_rename,
+            project::project_delete,
+            project::project_get,
+            project::project_add,
+            project::project_remove_source,
+            project::project_retry_source,
+            project::project_regenerate,
+            project::project_queue_status,
+            project::project_cancel,
+            project::project_pick_files,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

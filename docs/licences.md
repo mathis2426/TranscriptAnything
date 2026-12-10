@@ -268,3 +268,16 @@ L'application de bureau dépend désormais aussi de `ta-llm` (crate interne : cl
 | Cohere Transcribe (14 langues, int8) | Non vérifiée | Non retenu ; à vérifier avant toute intégration |
 | Meta Omnilingual ASR 1B CTC v2 (int8) | Apache-2.0 (LICENSE de l'archive lu) | Non retenu |
 | Voix Piper fr_FR (siwis, upmc, tom) et en_US (lessac), via `piper-tts` 1.9.0 (GPL-3.0, espeak-ng) | Voix : CC-BY-4.0 / CC-BY-SA / MIT selon la voix (non vérifiées une à une) ; `piper-tts` : GPL-3.0 | Synthèse du petit corpus de dictée du banc d'essai uniquement, dans un environnement jetable : **ni code ni voix dans l'application ni dans le dépôt** |
+
+## Dépendances ajoutées pour les « Projets » (documents, pages web)
+| Composant | Licence | Usage |
+|---|---|---|
+| **lopdf** 0.42 (`default-features = false`) | MIT | Lecture du texte des PDF, page par page (`ta-docs`). Choisi plutôt que `pdf-extract` (paniques connues sur des PDF mal formés) |
+| encoding_rs | (Apache-2.0 OR MIT) AND BSD-3-Clause | Décodage des encodages des PDF (dépendance de lopdf). **Livré** : la partie BSD-3-Clause (données WHATWG) demande l'avis de copyright dans « À propos » |
+| aes, cbc, ecb, cipher, inout, block-padding, md-5, sha2, digest, block-buffer, crypto-common, generic-array, cpufeatures, chacha20, rand, rand_core | MIT OR Apache-2.0 (ecb, generic-array : MIT) | Déchiffrement des PDF protégés par un mot de passe vide (dépendances de lopdf) |
+| stringprep, unicode-bidi, unicode-normalization, unicode-properties | MIT OR Apache-2.0 (+ Unicode-3.0 pour les tables) | Mots de passe PDF (dépendances de lopdf). Tables Unicode : avis Unicode dans « À propos » |
+| rangemap, ttf-parser, core_detect, multiversion_no_op | MIT OR Apache-2.0 | Dépendances de lopdf. ttf-parser est signalé « non maintenu » (RUSTSEC-2026-0192, aucune faille) : ignoré dans `deny.toml` tant que lopdf en dépend |
+| quick-xml 0.42 | MIT | Lecture du XML des fichiers DOCX (`ta-docs`) ; `zip` (déjà listé) ouvre l'archive |
+| ureq (déjà listé) | MIT OR Apache-2.0 | Désormais aussi dans l'application de bureau : téléchargement d'une page web **seulement quand l'utilisateur l'ajoute à un projet** (8 Mo max., adresses locales/privées refusées) |
+
+L'extraction du texte lisible des pages HTML est écrite à la main dans `ta-docs` (aucune dépendance).

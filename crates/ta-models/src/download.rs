@@ -1242,6 +1242,12 @@ impl Downloader {
     }
 }
 
+/// The TLS setup of the downloads (OS certificate store), for the other
+/// user-requested HTTPS calls of the app (web pages, Notion).
+pub fn https_tls_config() -> TlsConfig {
+    tls_config()
+}
+
 /// Windows: SChannel with the Windows certificate store.
 #[cfg(windows)]
 fn tls_config() -> TlsConfig {

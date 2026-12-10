@@ -49,6 +49,18 @@
     "allow-summary-availability",
     "allow-library-summarize",
     "allow-summary-status",
-    "allow-summary-cancel"
+    "allow-summary-cancel",
+    "allow-projects-list",
+    "allow-project-create",
+    "allow-project-rename",
+    "allow-project-delete",
+    "allow-project-get",
+    "allow-project-add",
+    "allow-project-remove-source",
+    "allow-project-retry-source",
+    "allow-project-regenerate",
+    "allow-project-queue-status",
+    "allow-project-cancel",
+    "allow-project-pick-files"
   ]
 }

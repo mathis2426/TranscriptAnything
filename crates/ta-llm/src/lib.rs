@@ -12,6 +12,8 @@
 //!   deletions validated by [`ta_core::edit::validate_edits`]).
 //! - [`summary`]: map-reduce summary (meeting, video...) into a
 //!   [`ta_core::transcript::Summary`].
+//! - [`project`]: digests of documents, themes of each source and the
+//!   project synthesis ([`ta_core::project`]).
 //!
 //! No network call leaves the machine: requests only go to the validated
 //! endpoint, without proxy or redirects.
@@ -19,6 +21,7 @@
 pub mod clean;
 pub mod client;
 pub mod endpoint;
+pub mod project;
 pub mod runtime;
 pub mod server;
 pub mod summary;
