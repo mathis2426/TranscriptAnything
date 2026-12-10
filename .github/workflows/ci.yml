@@ -5,6 +5,15 @@ on:
     branches: [main, "claude/**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      gpu:
+        description: "Build the GPU installer even if no GPU-related file changed"
+        type: boolean
+        default: false
+      asr_lab_cuda:
+        description: "Build the CUDA ASR lab (asr_lab.exe with Kyutai + Whisper)"
+        type: boolean
+        default: false
 
 # Cancel superseded runs on PR branches; keep every run on main.
 concurrency:
@@ -20,6 +29,36 @@ env:
   RUST_BACKTRACE: short
 
 jobs:
+  # The CUDA builds take ~30 min: build the GPU installer only when a file
+  # that can change its GPU code changed (or on demand).
+  changes:
+    name: Detect GPU-related changes
+    runs-on: ubuntu-22.04
+    outputs:
+      gpu: ${{ steps.filter.outputs.gpu }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            gpu:
+              - 'crates/ta-asr/**'
+              - 'crates/ta-llm/**'
+              - 'crates/ta-models/**'
+              - 'models/catalog.json'
+              - 'apps/desktop/src-tauri/Cargo.toml'
+              - 'apps/desktop/src-tauri/tauri.gpu.conf.json'
+              - 'apps/desktop/src-tauri/src/gpu.rs'
+              - 'apps/desktop/src-tauri/src/engines.rs'
+              - 'apps/desktop/src-tauri/src/llm.rs'
+              - 'apps/desktop/src-tauri/src/live/**'
+              - 'Cargo.lock'
+              - '.cargo/**'
+              - '.github/workflows/ci.yml'
+
   rust:
     name: Rust (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -173,6 +212,8 @@ jobs:
     # Visual Studio 2022: the STL of VS 2026 (windows-latest) refuses CUDA < 13.4,
     # and CUDA 12.x is kept because CUDA 13 dropped pre-Turing GPUs.
     runs-on: windows-2022
+    # On demand only (Actions > CI > Run workflow > asr_lab_cuda).
+    if: github.event_name == 'workflow_dispatch' && inputs.asr_lab_cuda
     continue-on-error: true
     timeout-minutes: 90
     steps:
@@ -225,7 +266,11 @@ jobs:
     name: Windows GPU test installer (CUDA, experimental)
     # Visual Studio 2022: see `windows-asr-cuda`.
     runs-on: windows-2022
-    if: github.event_name != 'pull_request'
+    needs: changes
+    if: >-
+      github.event_name != 'pull_request' &&
+      (needs.changes.outputs.gpu == 'true' ||
+       (github.event_name == 'workflow_dispatch' && inputs.gpu))
     continue-on-error: true
     timeout-minutes: 120
     env:
