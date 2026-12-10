@@ -51,24 +51,6 @@ fn ffmpeg(args: &[String]) -> ExitCode {
         eprintln!("{input}: No such file or directory");
         return ExitCode::from(1);
     }
-    if has(args, "-frames:v") {
-        // One frame: a tiny JPEG; an input named `short` has no frame at
-        // that moment (ffmpeg then succeeds without writing).
-        if !args.windows(2).any(|w| w == ["-frames:v", "1"]) || value_after(args, "-ss").is_none() {
-            eprintln!("bad frame command line {args:?}");
-            return ExitCode::from(3);
-        }
-        if input.contains("short") {
-            return ExitCode::SUCCESS;
-        }
-        return match fs::write(&output, [0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0xFF, 0xD9]) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("{}: {e}", output.display());
-                ExitCode::from(1)
-            }
-        };
-    }
     for pair in [
         ["-ar", "16000"],
         ["-ac", "1"],
