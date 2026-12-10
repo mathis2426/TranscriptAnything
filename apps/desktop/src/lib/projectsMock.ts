@@ -109,7 +109,7 @@ export function createMockProjects(readyAfterMs = 600): ProjectsApi {
     return item;
   };
 
-  const addSource = (p: MockProject, input: SourceInput, title: string) => {
+  const addSource = (p: MockProject, input: SourceInput, title: string, ready = false) => {
     const s: ProjectSource = {
       id: id("ps"),
       project_id: p.item.id,
@@ -123,6 +123,11 @@ export function createMockProjects(readyAfterMs = 600): ProjectsApi {
       added_ms: now(),
     };
     p.sources.push(s);
+    if (ready) {
+      s.status = "ready";
+      s.has_themes = true;
+      return s;
+    }
     setTimeout(() => {
       s.status = "summarizing";
       emit(p.item.id);
@@ -145,8 +150,7 @@ export function createMockProjects(readyAfterMs = 600): ProjectsApi {
       "Every UI/UX Concept Explained in Under 10 Minutes",
     ],
   ] as const) {
-    const s = addSource(demoProject, input, title);
-    s.status = "ready";
+    addSource(demoProject, input, title, true);
   }
   synthesize(demoProject);
 

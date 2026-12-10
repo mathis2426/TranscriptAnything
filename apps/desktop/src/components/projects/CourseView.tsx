@@ -84,7 +84,7 @@ export function CourseView({ projectId, course, prefs, sources, onPrefs }: Cours
   return (
     <div className="flex flex-col gap-5">
       {course.tldr.length > 0 && (
-        <section className="rounded-[18px] bg-primary px-6 py-5 text-primary-foreground">
+        <section className="rounded-[18px] bg-primary px-6 py-5 text-primary-foreground dark:border dark:border-primary/30 dark:bg-primary-soft dark:text-foreground">
           <h2 className="text-xs font-extrabold tracking-[0.08em] uppercase opacity-80">{t("project.course.tldr")}</h2>
           <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-[17px] leading-relaxed">
             {course.tldr.map((s, i) => (
