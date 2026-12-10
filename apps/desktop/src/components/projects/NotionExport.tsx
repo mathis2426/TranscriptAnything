@@ -12,7 +12,16 @@ import { type NotionStatus, notionApi } from "@/lib/notionApi";
 import { usePreferences, useT } from "@/lib/preferences";
 import { hrefOf } from "@/lib/routes";
 
-export function NotionExportButton({ projectId, disabled }: { projectId: string; disabled?: boolean }) {
+export function NotionExportButton({
+  projectId,
+  disabled,
+  primary,
+}: {
+  projectId: string;
+  disabled?: boolean;
+  /** Main action of the screen (filled button). */
+  primary?: boolean;
+}) {
   const t = useT();
   const { locale } = usePreferences();
   const [open, setOpen] = useState(false);
@@ -43,7 +52,7 @@ export function NotionExportButton({ projectId, disabled }: { projectId: string;
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={openDialog} disabled={disabled || sending}>
+      <Button variant={primary ? "default" : "outline"} size="sm" onClick={openDialog} disabled={disabled || sending}>
         {sending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Send aria-hidden />}
         {t("notion.send")}
       </Button>

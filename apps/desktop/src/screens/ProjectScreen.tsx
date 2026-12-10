@@ -1,12 +1,12 @@
-// A project: its sources (YouTube links, files, library transcripts, web
-// pages) with their progress, and the « Synthèse » tab: themes with key
-// points, each citing its sources (video + timestamp, document + page),
-// the overall outline (« Trame ») and « Régénérer ».
+// A project: the « Synthèse » tab (the course sheet: CourseView), « Par
+// source » (the summary of each source) and « Sources » (adding sources,
+// their progress). The header holds the model of the project,
+// « Régénérer » and « Envoyer vers Notion ».
 
 import { isTauri } from "@tauri-apps/api/core";
 import {
   AlertCircle,
-  ExternalLink,
+  FileDown,
   FileText,
   FolderOpen,
   LibraryBig,
@@ -22,7 +22,11 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
+import { CourseView, LevelLegend } from "@/components/projects/CourseView";
+import { ModelPicker } from "@/components/projects/ModelPicker";
 import { NotionExportButton } from "@/components/projects/NotionExport";
+import { SourceChip } from "@/components/projects/SourceChip";
+import { SourceNotesView } from "@/components/projects/SourceNotesView";
 import { SummaryReadiness } from "@/components/SummaryReadiness";
 import {
   AlertDialog,
@@ -47,7 +51,8 @@ import { Progress } from "@/components/ui/progress";
 import type { MessageKey } from "@/i18n/messages";
 import { errorMessage, libraryApi } from "@/lib/libraryApi";
 import { usePreferences, useT } from "@/lib/preferences";
-import { chipLabel, isBusy, kindKey, refTarget, splitLinks, statusKey } from "@/lib/projectView";
+import { readingMinutes } from "@/lib/courseView";
+import { isBusy, kindKey, splitLinks, statusKey } from "@/lib/projectView";
 import { projectsApi } from "@/lib/projectsApi";
 import { hrefOf, hrefOfTranscriptAt, projectIdFromHash } from "@/lib/routes";
 import { useHash } from "@/lib/useLibrary";
@@ -57,15 +62,15 @@ import type {
   AddOutcome,
   AddRequest,
   ProjectDetail,
+  ProjectPrefs,
   ProjectSource,
   ProjectSynthesis,
   QueueStatus,
-  SourceRef,
 } from "@/types/projects";
-import { idleQueue } from "@/types/projects";
+import { emptyPrefs, idleQueue } from "@/types/projects";
 import { BackLink, ScreenFrame } from "./EmptyState";
 
-type Tab = "sources" | "synthesis";
+type Tab = "synthesis" | "notes" | "sources";
 
 export function ProjectScreen() {
   const hash = useHash();
@@ -121,6 +126,9 @@ function ProjectView({ id }: { id: string }) {
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // The user's choices as shown (at once), until the project reloads.
+  const [shownPrefs, setShownPrefs] = useState<ProjectPrefs | null>(null);
+  useEffect(() => setShownPrefs(null), [detail]);
   const tabsId = useId();
 
   const add = useCallback(
@@ -176,6 +184,15 @@ function ProjectView({ id }: { id: string }) {
   const { project, sources, synthesis } = detail;
   const current: Tab = tab ?? (synthesis ? "synthesis" : "sources");
   const ours = queue.project_id === id;
+  const writing = ours && queue.step === "synthesis";
+  const prefs = shownPrefs ?? detail.prefs ?? emptyPrefs;
+  const course = synthesis?.course ?? null;
+  const regenerate = () => void projectsApi.regenerate(id).catch((e) => toast.error(errorMessage(e)));
+  const exportMarkdown = () =>
+    void projectsApi
+      .exportMarkdown(id)
+      .then((path) => path && toast.success(t("project.export.saved", { path })))
+      .catch((e) => toast.error(errorMessage(e)));
 
   return (
     <ScreenFrame width="medium" className={cn(dragging && "ring-2 ring-primary/40 ring-inset")}>
@@ -183,18 +200,40 @@ function ProjectView({ id }: { id: string }) {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h1 className="text-[28px] leading-tight font-bold break-words">{project.title}</h1>
-          <p className="text-soft-foreground">
-            {t("projects.sources", { count: project.source_count, ready: project.ready_count })}
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
+            <span>
+              {course
+                ? t("project.course.meta", { count: project.source_count, minutes: readingMinutes(course) })
+                : t("projects.sources", { count: project.source_count, ready: project.ready_count })}
+            </span>
+            <span aria-hidden>·</span>
+            <ModelPicker projectId={id} revision={detail} />
           </p>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={t("projects.rename")}>
-              <MoreHorizontal aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setRenaming(true)}>
+        <div className="flex flex-wrap items-center gap-2">
+          {synthesis && (
+            <>
+              <Button variant="outline" size="sm" onClick={regenerate} disabled={writing}>
+                {writing ? <LoaderCircle className="animate-spin" aria-hidden /> : <RotateCcw aria-hidden />}
+                {t("project.synthesis.regenerate")}
+              </Button>
+              <NotionExportButton projectId={id} disabled={writing} primary />
+            </>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label={t("projects.rename")}>
+                <MoreHorizontal aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {course && (
+                <DropdownMenuItem onSelect={exportMarkdown}>
+                  <FileDown aria-hidden />
+                  {t("project.export.markdown")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => setRenaming(true)}>
               <Pencil aria-hidden />
               {t("projects.rename")}
             </DropdownMenuItem>
@@ -202,8 +241,9 @@ function ProjectView({ id }: { id: string }) {
               <Trash2 aria-hidden />
               {t("projects.delete")}
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </header>
 
       {queue.waiting_for_model && !projectsApi.demo && <SummaryReadiness missingHint={queue.missing} />}
@@ -213,7 +253,7 @@ function ProjectView({ id }: { id: string }) {
       )}
 
       <div role="tablist" aria-label={project.title} className="flex w-fit gap-1 rounded-full bg-muted p-1">
-        {(["sources", "synthesis"] as const).map((k) => (
+        {(["synthesis", "notes", "sources"] as const).map((k) => (
           <button
             key={k}
             id={`${tabsId}-tab-${k}`}
@@ -227,7 +267,9 @@ function ProjectView({ id }: { id: string }) {
               current === k ? "bg-card text-foreground shadow-soft" : "text-soft-foreground hover:text-foreground",
             )}
           >
-            {t(`project.tab.${k}` as MessageKey)}
+            {k === "sources"
+              ? t("project.tab.sourcesCount", { count: sources.length })
+              : t(`project.tab.${k}` as MessageKey)}
           </button>
         ))}
       </div>
@@ -237,13 +279,17 @@ function ProjectView({ id }: { id: string }) {
             <AddSources onAdd={add} />
             <SourceList sources={sources} queue={ours ? queue : null} reload={reload} />
           </>
+        ) : current === "notes" ? (
+          <SourceNotesView projectId={id} sources={sources} revision={detail} />
         ) : (
           <SynthesisView
             projectId={id}
             synthesis={synthesis}
             sources={sources}
             stale={detail.stale}
-            writing={ours && queue.step === "synthesis"}
+            writing={writing}
+            prefs={prefs}
+            onPrefs={setShownPrefs}
           />
         )}
       </div>
@@ -285,7 +331,8 @@ function ProjectView({ id }: { id: string }) {
 function QueueBanner({ queue, sources }: { queue: QueueStatus; sources: ProjectSource[] }) {
   const t = useT();
   const source = sources.find((s) => s.id === queue.source_id);
-  const label = t(`project.step.${queue.step ?? "summarizing"}` as MessageKey);
+  const step = t(`project.step.${queue.step ?? "summarizing"}` as MessageKey);
+  const label = queue.detail ? `${step} ${queue.detail}` : step;
   return (
     <section aria-live="polite" className="flex flex-col gap-3 rounded-2xl bg-surface px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -517,54 +564,26 @@ function SourceIcon({ source }: { source: ProjectSource }) {
   );
 }
 
-function SourceChip({ sref, sources }: { sref: SourceRef; sources: ProjectSource[] }) {
-  const target = refTarget(sref, sources);
-  const label = chipLabel(sref, sources);
-  const className =
-    "inline-flex max-w-full items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-[13px] font-semibold text-primary no-underline hover:underline";
-  if (target?.kind === "app") {
-    return (
-      <a href={target.href} className={className}>
-        <span className="truncate">{label}</span>
-      </a>
-    );
-  }
-  if (target?.kind === "external") {
-    return (
-      <button
-        type="button"
-        className={className}
-        onClick={() =>
-          void import("@tauri-apps/plugin-opener")
-            .then(({ openUrl }) => openUrl(target.url))
-            .catch(() => window.open(target.url, "_blank", "noopener"))
-        }
-      >
-        <span className="truncate">{label}</span>
-        <ExternalLink className="size-3 shrink-0" aria-hidden />
-      </button>
-    );
-  }
-  return <span className={cn(className, "hover:no-underline")}>{label}</span>;
-}
-
 function SynthesisView({
   projectId,
   synthesis,
   sources,
   stale,
   writing,
+  prefs,
+  onPrefs,
 }: {
   projectId: string;
   synthesis: ProjectSynthesis | null;
   sources: ProjectSource[];
   stale: boolean;
   writing: boolean;
+  prefs: ProjectPrefs;
+  onPrefs(prefs: ProjectPrefs): void;
 }) {
   const t = useT();
   const { locale } = usePreferences();
   const pending = sources.some((s) => isBusy(s.status));
-  const regenerate = () => void projectsApi.regenerate(projectId).catch((e) => toast.error(errorMessage(e)));
 
   if (!synthesis) {
     return (
@@ -577,32 +596,43 @@ function SynthesisView({
     );
   }
   const date = new Date(synthesis.generated_at);
+  const course = synthesis.course;
   return (
-    <article className="flex flex-col gap-8">
+    <article className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
+        {course ? <LevelLegend /> : <span />}
+        <p className="text-xs text-muted-foreground">
           {t("project.synthesis.generated", {
             date: Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(locale),
             count: synthesis.source_ids.length,
           })}
         </p>
-        <div className="flex flex-wrap gap-2">
-          <NotionExportButton projectId={projectId} disabled={writing} />
-          <Button variant="outline" size="sm" onClick={regenerate} disabled={writing}>
-            {writing ? <LoaderCircle className="animate-spin" aria-hidden /> : <RotateCcw aria-hidden />}
-            {t("project.synthesis.regenerate")}
-          </Button>
-        </div>
       </div>
-      {(pending || stale || synthesis.fallback) && (
+      {(pending || stale || synthesis.fallback || !course) && (
         <p role="note" className="rounded-lg bg-amber-soft px-4 py-3 text-[15px]">
           {pending
             ? t("project.synthesis.pending")
             : stale
               ? t("project.synthesis.stale")
-              : t("project.synthesis.fallback")}
+              : !course
+                ? t("project.course.legacy")
+                : t("project.synthesis.fallback")}
         </p>
       )}
+      {course ? (
+        <CourseView projectId={projectId} course={course} prefs={prefs} sources={sources} onPrefs={onPrefs} />
+      ) : (
+        <LegacySynthesis synthesis={synthesis} sources={sources} />
+      )}
+    </article>
+  );
+}
+
+/** A synthesis written before the course sheet: themes and outline. */
+function LegacySynthesis({ synthesis, sources }: { synthesis: ProjectSynthesis; sources: ProjectSource[] }) {
+  const t = useT();
+  return (
+    <>
       {synthesis.overview && (
         <section className="flex flex-col gap-2">
           <h2 className="text-xl font-bold">{t("project.synthesis.overview")}</h2>
@@ -649,7 +679,7 @@ function SynthesisView({
           </ol>
         </section>
       )}
-    </article>
+    </>
   );
 }
 

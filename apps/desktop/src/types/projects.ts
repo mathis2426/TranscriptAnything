@@ -29,6 +29,76 @@ export interface OutlineItem {
   points: string[];
 }
 
+/** « Essentiel » / « Important » / « Bon à savoir ». */
+export type Level = "essential" | "important" | "bonus";
+
+export interface Compare {
+  avoid: string;
+  prefer: string;
+}
+
+/** A frame of a video (file in the project's frames folder). */
+export interface Figure {
+  source_id: string;
+  t: number;
+  file: string;
+}
+
+export interface Chapter {
+  id: string;
+  title: string;
+  level: Level;
+  score: number;
+  takeaway: string;
+  /** Sources that say it (« Dit par les 2 sources »). */
+  source_ids: string[];
+  principle: string;
+  example: string;
+  compare?: Compare | null;
+  actions: string[];
+  details: string[];
+  /** Source chips (≤ 4). */
+  refs: SourceRef[];
+  /** Cited moments of videos (« changer » of the image). */
+  moments: SourceRef[];
+  figure?: Figure | null;
+}
+
+export interface Notion {
+  label: string;
+  chapter?: string | null;
+  essential: boolean;
+  children: string[];
+}
+
+export interface ConceptMap {
+  center: string;
+  notions: Notion[];
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  chapter?: string | null;
+  essential: boolean;
+}
+
+export interface SourceLine {
+  source_id: string;
+  title: string;
+  gist: string;
+  duration_s?: number | null;
+}
+
+export interface Course {
+  tldr: string[];
+  map: ConceptMap;
+  chapters: Chapter[];
+  together: string;
+  checklist: ChecklistItem[];
+  sources: SourceLine[];
+}
+
 export interface ProjectSynthesis {
   overview: string;
   themes: Theme[];
@@ -36,6 +106,42 @@ export interface ProjectSynthesis {
   generated_at: string;
   source_ids: string[];
   fallback: boolean;
+  /** The course sheet (absent in syntheses written before it). */
+  course?: Course | null;
+}
+
+export type FigureChoice = { kind: "removed" } | ({ kind: "at" } & Figure);
+
+/** The user's choices, kept across regenerations. */
+export interface ProjectPrefs {
+  /** "fast" | "balanced" | "quality"; null: automatic. */
+  model: string | null;
+  levels: Record<string, Level>;
+  checked: string[];
+  figures: Record<string, FigureChoice>;
+}
+
+export const emptyPrefs: ProjectPrefs = { model: null, levels: {}, checked: [], figures: {} };
+
+/** One line of the model menu of a project. */
+export interface ModelChoice {
+  tier: "fast" | "balanced" | "quality";
+  label: string;
+  model_id: string;
+  name: string;
+  installed: boolean;
+  size_mb: number | null;
+  placement: string | null;
+  minutes: number | null;
+  selected: boolean;
+}
+
+/** « Par source »: summary and ideas of one source. */
+export interface SourceNotes {
+  source_id: string;
+  title: string;
+  overview: string;
+  themes: Theme[];
 }
 
 export type SourceInput =
@@ -75,6 +181,7 @@ export interface ProjectDetail {
   sources: ProjectSource[];
   synthesis: ProjectSynthesis | null;
   stale: boolean;
+  prefs?: ProjectPrefs;
 }
 
 export interface AddRequest {
@@ -101,6 +208,8 @@ export interface QueueStatus {
   source_id: string | null;
   step: QueueStep | null;
   fraction: number | null;
+  /** Pass of the course sheet (« Chapitre 2 sur 4… »). */
+  detail?: string | null;
   waiting_for_model: boolean;
   message: string | null;
   missing: MissingModel[];
