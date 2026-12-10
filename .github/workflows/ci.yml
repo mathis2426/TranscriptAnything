@@ -34,30 +34,33 @@ jobs:
   changes:
     name: Detect GPU-related changes
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
       gpu: ${{ steps.filter.outputs.gpu }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: dorny/paths-filter@v3
+          fetch-depth: 0
+      # Compare with the last commit whose GPU installer was built, not just
+      # the previous push (a cancelled run would otherwise skip GPU changes).
+      - name: Changed since the last GPU build
         id: filter
-        with:
-          filters: |
-            gpu:
-              - 'crates/ta-asr/**'
-              - 'crates/ta-llm/**'
-              - 'crates/ta-models/**'
-              - 'models/catalog.json'
-              - 'apps/desktop/src-tauri/Cargo.toml'
-              - 'apps/desktop/src-tauri/tauri.gpu.conf.json'
-              - 'apps/desktop/src-tauri/src/gpu.rs'
-              - 'apps/desktop/src-tauri/src/engines.rs'
-              - 'apps/desktop/src-tauri/src/llm.rs'
-              - 'apps/desktop/src-tauri/src/live/**'
-              - 'Cargo.lock'
-              - '.cargo/**'
-              - '.github/workflows/ci.yml'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then echo gpu=false >> "$GITHUB_OUTPUT"; exit 0; fi
+          base=""
+          for run in $(gh api "repos/${{ github.repository }}/actions/runs?branch=${{ github.ref_name }}&status=completed&per_page=30" --jq '.workflow_runs[] | select(.name=="CI") | .id'); do
+            ok=$(gh api "repos/${{ github.repository }}/actions/runs/$run/jobs?per_page=50" --jq '[.jobs[] | select(.name|startswith("Windows GPU test installer")) | select(.conclusion=="success")] | length')
+            if [ "$ok" != 0 ]; then base=$(gh api "repos/${{ github.repository }}/actions/runs/$run" --jq .head_sha); break; fi
+          done
+          echo "last GPU build: ${base:-none}"
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then echo gpu=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          pattern='^(crates/ta-asr/|crates/ta-llm/|crates/ta-models/|models/catalog\.json$|apps/desktop/src-tauri/Cargo\.toml$|apps/desktop/src-tauri/tauri\.gpu\.conf\.json$|apps/desktop/src-tauri/src/(gpu|engines|llm)\.rs$|apps/desktop/src-tauri/src/live/|Cargo\.lock$|\.cargo/|\.github/workflows/ci\.yml$)'
+          if git diff --name-only "$base" HEAD | grep -qE "$pattern"; then echo gpu=true >> "$GITHUB_OUTPUT"; else echo gpu=false >> "$GITHUB_OUTPUT"; fi
 
   rust:
     name: Rust (${{ matrix.os }})

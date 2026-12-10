@@ -60,10 +60,8 @@ fn title_of(doc: &Document) -> Option<String> {
 /// (read as Latin-1, which matches it for letters).
 fn decode_text_string(bytes: &[u8]) -> String {
     if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
-        let units: Vec<u16> = rest
-            .chunks_exact(2)
-            .map(|c| u16::from_be_bytes([c[0], c[1]]))
-            .collect();
+        let (pairs, _) = rest.as_chunks::<2>();
+        let units: Vec<u16> = pairs.iter().map(|&c| u16::from_be_bytes(c)).collect();
         return String::from_utf16_lossy(&units);
     }
     if let Ok(s) = std::str::from_utf8(bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes)) {
