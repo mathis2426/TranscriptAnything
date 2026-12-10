@@ -49,6 +49,13 @@
     "allow-summary-availability",
     "allow-library-summarize",
     "allow-summary-status",
-    "allow-summary-cancel"
+    "allow-summary-cancel",
+    "allow-meeting-status",
+    "allow-meeting-start",
+    "allow-meeting-pause",
+    "allow-meeting-resume",
+    "allow-meeting-stop",
+    "allow-meeting-cancel",
+    "allow-meeting-retry"
   ]
 }

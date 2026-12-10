@@ -273,7 +273,7 @@ impl<R: Runtime> ImportOutput for TauriOutput<R> {
 
 /// Default profile: the one of the configuration chosen on the « Modèles »
 /// screen, else French + English mixed.
-fn default_profile(config_dir: Option<&Path>) -> LanguageProfile {
+pub(crate) fn default_profile(config_dir: Option<&Path>) -> LanguageProfile {
     crate::engines::read_chosen(config_dir)
         .map(|c| c.profile)
         .filter(|p| engines::unsupported_profile(p).is_none())
