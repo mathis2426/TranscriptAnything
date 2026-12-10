@@ -10,7 +10,7 @@ import { HomeScreen } from "@/screens/HomeScreen";
 import { ModelsScreen } from "@/screens/ModelsScreen";
 import { ImportScreen } from "@/screens/ImportScreen";
 import { LibraryScreen } from "@/screens/LibraryScreen";
-import { MeetingScreen } from "@/screens/PlaceholderScreens";
+import { MeetingScreen } from "@/screens/MeetingScreen";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 import { TranscriptScreen } from "@/screens/TranscriptScreen";
 

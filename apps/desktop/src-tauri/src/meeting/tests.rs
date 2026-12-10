@@ -475,3 +475,66 @@ fn pause_clock_excludes_pauses() {
     assert_eq!(c.elapsed(t0 + s(25)), s(15));
     assert!(!c.is_paused());
 }
+
+/// The front end's guard (`src/lib/meeting.ts`) is tested on the same file.
+const STATUS_FIXTURE: &str = include_str!("../../../src/fixtures/meeting-status.json");
+
+/// JavaScript writes `130.0` as `130`: compare every number as an `f64`.
+fn normalize(value: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::Number(n) => Value::from(n.as_f64().unwrap()),
+        Value::Array(items) => Value::Array(items.iter().map(normalize).collect()),
+        Value::Object(map) => {
+            Value::Object(map.iter().map(|(k, v)| (k.clone(), normalize(v))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
+#[test]
+fn status_json_is_what_the_front_end_reads() {
+    let fixture: serde_json::Value = serde_json::from_str(STATUS_FIXTURE).unwrap();
+    let track = |written_s, rms_dbfs, peak| TrackStatus {
+        written_s,
+        rms_dbfs,
+        peak,
+    };
+    let recording = MeetingStatus {
+        phase: MeetingPhase::Paused,
+        title: Some("Point projet".into()),
+        elapsed_s: 125.5,
+        mic: track(130.0, -24.5, 0.5),
+        system: track(130.0, -120.0, 0.0),
+        mic_name: Some("Casque (AirPods Mains libres)".into()),
+        hands_free: true,
+        recording_dir: Some(
+            r"C:\Users\marie\AppData\Roaming\transcript-anything\meetings\reunion-2026-12-10T13-05-00Z"
+                .into(),
+        ),
+        notice: Some("Le son de l'ordinateur ne peut pas être enregistré ici.".into()),
+        ..MeetingStatus::idle(LanguageProfile::French)
+    };
+    let transcribing = MeetingStatus {
+        phase: MeetingPhase::Transcribing,
+        title: Some("Point projet".into()),
+        elapsed_s: 3600.0,
+        mic: track(3600.0, -120.0, 0.0),
+        system: track(3600.0, -120.0, 0.0),
+        mic_name: Some("Micro intégré".into()),
+        system_name: Some("Haut-parleurs".into()),
+        step: Some(MeetingStep::TranscribeSystem),
+        fraction: Some(0.75),
+        eta_s: Some(120.0),
+        segments: 42,
+        recording_dir: Some("/data/meetings/reunion-x".into()),
+        ..MeetingStatus::idle(LanguageProfile::FrEnMixed)
+    };
+    for (key, status) in [("recording", recording), ("transcribing", transcribing)] {
+        assert_eq!(
+            normalize(&serde_json::to_value(&status).unwrap()),
+            normalize(&fixture[key]),
+            "{key}"
+        );
+    }
+}

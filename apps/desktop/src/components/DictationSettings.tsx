@@ -38,9 +38,19 @@ export interface MicPickerProps {
   disabled?: boolean;
   onChange(mic: MicChoice | null): void;
   onRefresh?(): void;
+  /** Warning shown for a Bluetooth hands-free headset (default: the dictation's). */
+  handsFreeText?: string;
 }
 
-export function MicPicker({ microphones, value, notice, disabled, onChange, onRefresh }: MicPickerProps) {
+export function MicPicker({
+  microphones,
+  value,
+  notice,
+  disabled,
+  onChange,
+  onRefresh,
+  handsFreeText,
+}: MicPickerProps) {
   const t = useT();
   const id = useId();
   const list = microphones ?? [];
@@ -99,7 +109,7 @@ export function MicPicker({ microphones, value, notice, disabled, onChange, onRe
       {selected?.hands_free && (
         <p className="flex gap-2 rounded-lg bg-amber-soft px-3 py-2 text-xs leading-snug" role="note">
           <TriangleAlert className="mt-px size-3.5 shrink-0 text-amber" aria-hidden />
-          {t("liveSession.mic.handsFree")}
+          {handsFreeText ?? t("liveSession.mic.handsFree")}
         </p>
       )}
       {notice && (

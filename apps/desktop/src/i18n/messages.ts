@@ -3,6 +3,7 @@
 import { dictationEn, dictationFr } from "./dictation";
 import { libraryEn, libraryFr } from "./library";
 import { importEn, importFr } from "./import";
+import { meetingEn, meetingFr } from "./meeting";
 import { modelsEn, modelsFr } from "./models";
 
 const fr = {
@@ -10,6 +11,7 @@ const fr = {
   ...dictationFr,
   ...libraryFr,
   ...importFr,
+  ...meetingFr,
   "app.name": "Transcript Anything",
   "app.tagline": "Transcription 100 % locale",
   "app.local": "Tout reste sur cet ordinateur",
@@ -212,6 +214,7 @@ const en: Messages = {
   ...dictationEn,
   ...libraryEn,
   ...importEn,
+  ...meetingEn,
   "app.name": "Transcript Anything",
   "app.tagline": "100% local transcription",
   "app.local": "Everything stays on this computer",
