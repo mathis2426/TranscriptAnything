@@ -11,7 +11,6 @@
 //! FTS5 and the whole `Segment` (words, edits) as JSON. Audio is never stored
 //! here: only an optional reference to a retained file.
 
-mod projects;
 mod schema;
 mod search;
 pub mod time;
@@ -25,10 +24,6 @@ use serde::{Deserialize, Serialize};
 use ta_core::lang::LanguageProfile;
 use ta_core::transcript::{Segment, SourceKind, SpeakerId, Summary, Transcript};
 
-pub use projects::{
-    DocumentChunk, DocumentHit, DocumentItem, DocumentKind, NewDocument, ProjectDetail,
-    ProjectItem, ProjectSource, SourceInput, SourceMaterial, SourceStatus, StoredDocument,
-};
 pub use schema::SCHEMA_VERSION;
 pub use search::{Highlight, fts_query};
 
@@ -57,7 +52,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[serde(rename_all = "snake_case")]
 pub enum Origin {
     Dictation,
-    /// File or URL (YouTube) import.
+    /// Import of a local audio or video file.
     Import,
     Meeting,
 }
@@ -77,12 +72,12 @@ impl Origin {
         Origin::ALL.into_iter().find(|o| o.as_str() == s)
     }
 
-    /// The natural origin of a source (files and URLs are imports).
+    /// The natural origin of a source (files are imports).
     pub fn of_source(source: &SourceKind) -> Self {
         match source {
             SourceKind::Meeting => Origin::Meeting,
             SourceKind::Dictation => Origin::Dictation,
-            SourceKind::File { .. } | SourceKind::Url { .. } => Origin::Import,
+            SourceKind::File { .. } => Origin::Import,
         }
     }
 }
@@ -775,7 +770,5 @@ fn overwrite_with_zeros(path: &Path) -> std::io::Result<()> {
     file.sync_all()
 }
 
-#[cfg(test)]
-mod projects_tests;
 #[cfg(test)]
 mod tests;

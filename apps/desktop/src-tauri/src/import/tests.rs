@@ -10,13 +10,8 @@ use ta_core::cancel::CancelToken;
 use ta_core::job::JobEvent;
 use ta_core::lang::LanguageProfile;
 use ta_core::testing::EnergyVad;
-use ta_core::transcript::{Provenance, SourceKind, Transcript};
-use ta_media::captions::parse_subtitles;
-use ta_media::youtube::VideoChapter;
-use ta_media::{
-    DownloadProgress, FfmpegProgress, MediaError, MediaInput, PrepareEvent, PreparedAudio,
-    SidecarKind, SubtitleChoice, SubtitleTrack, VideoInfo,
-};
+use ta_core::transcript::{SourceKind, Transcript};
+use ta_media::{FfmpegProgress, MediaError, PrepareEvent, PreparedAudio, SidecarKind};
 use ta_pipeline::sim::Scenario;
 use ta_pipeline::{BatchConfig, BatchEngines};
 
@@ -75,41 +70,7 @@ struct FakeBackend {
     /// `prepare` waits for the cancellation.
     hang: bool,
     prepare_calls: AtomicUsize,
-    /// Subtitles the video offers (`fetch_subtitles`).
-    subtitles: Option<SubtitleChoice>,
-    /// Their download fails with this reason.
-    subtitle_problem: Option<String>,
-    subtitle_calls: AtomicUsize,
     load_calls: AtomicUsize,
-}
-
-/// The realistic YouTube auto captions of the `ta-media` tests.
-const AUTO_VTT: &str =
-    include_str!("../../../../../crates/ta-media/tests/fixtures/youtube_auto.fr.vtt");
-
-fn video_info() -> VideoInfo {
-    VideoInfo {
-        id: "dQw4w9WgXcQ".into(),
-        title: "Ma vidéo".into(),
-        duration_s: Some(7.0),
-        uploader: None,
-        webpage_url: Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".into()),
-        language: Some("fr".into()),
-        is_live: false,
-        chapters: vec![VideoChapter {
-            start_s: 0.0,
-            end_s: 7.0,
-            title: "Intro".into(),
-        }],
-        subtitle_langs: Vec::new(),
-        automatic_caption_langs: vec!["fr-orig".into(), "en-fr".into()],
-    }
-}
-
-fn no_subs() -> ImportOptions {
-    ImportOptions {
-        use_subtitles: false,
-    }
 }
 
 impl FakeBackend {
@@ -123,9 +84,6 @@ impl FakeBackend {
             tools_missing: true,
             hang: false,
             prepare_calls: AtomicUsize::new(0),
-            subtitles: None,
-            subtitle_problem: None,
-            subtitle_calls: AtomicUsize::new(0),
             load_calls: AtomicUsize::new(0),
         }
     }
@@ -144,63 +102,18 @@ impl ImportBackend for FakeBackend {
         Ok((plan, models))
     }
 
-    fn missing_tools(&self, input: &MediaInput) -> Vec<SidecarKind> {
+    fn missing_tools(&self) -> Vec<SidecarKind> {
         if self.tools_missing {
-            input.needed_sidecars().to_vec()
+            vec![SidecarKind::Ffmpeg]
         } else {
             Vec::new()
         }
-    }
-
-    fn missing_subtitle_tools(&self) -> Vec<SidecarKind> {
-        if self.tools_missing {
-            vec![SidecarKind::YtDlp]
-        } else {
-            Vec::new()
-        }
-    }
-
-    fn fetch_subtitles(
-        &self,
-        _url: &str,
-        _work_dir: &Path,
-        langs: &[String],
-        on_event: &mut dyn FnMut(PrepareEvent),
-        _cancel: &CancelToken,
-    ) -> Result<SubtitleFetch, MediaError> {
-        self.subtitle_calls.fetch_add(1, Ordering::SeqCst);
-        assert_eq!(langs.first().map(String::as_str), Some("fr"));
-        let info = video_info();
-        on_event(PrepareEvent::Metadata {
-            title: info.title.clone(),
-            duration_s: info.duration_s,
-        });
-        let track = self.subtitles.clone().map(|choice| {
-            on_event(PrepareEvent::Subtitles {
-                lang: choice.lang.clone(),
-                automatic: choice.automatic,
-            });
-            SubtitleTrack {
-                choice,
-                lines: parse_subtitles(AUTO_VTT),
-            }
-        });
-        let (track, problem) = match &self.subtitle_problem {
-            Some(p) => (None, Some(p.clone())),
-            None => (track, None),
-        };
-        Ok(SubtitleFetch {
-            info,
-            track,
-            problem,
-        })
     }
 
     fn prepare(
         &self,
-        input: &MediaInput,
+        _input: &Path,
         work_dir: &Path,
-        _known: Option<VideoInfo>,
         on_event: &mut dyn FnMut(PrepareEvent),
         cancel: &CancelToken,
     ) -> Result<PreparedAudio, MediaError> {
@@ -231,21 +144,6 @@ impl ImportBackend for FakeBackend {
             }
             return Err(MediaError::Cancelled);
         }
-        let info = match input {
-            MediaInput::Youtube(_) => {
-                on_event(PrepareEvent::Metadata {
-                    title: "Ma vidéo".into(),
-                    duration_s: Some(7.0),
-                });
-                on_event(PrepareEvent::Video(DownloadProgress {
-                    downloaded: 10,
-                    total: Some(20),
-                    speed: None,
-                }));
-                Some(video_info())
-            }
-            MediaInput::File(_) => None,
-        };
         on_event(PrepareEvent::Extract(FfmpegProgress {
             out_time_s: 7.0,
             duration_s: Some(7.0),
@@ -257,8 +155,7 @@ impl ImportBackend for FakeBackend {
         Ok(PreparedAudio {
             wav,
             duration_s: Some(7.0),
-            title: info.as_ref().map_or("fichier".into(), |i| i.title.clone()),
-            info,
+            title: "fichier".into(),
         })
     }
 
@@ -314,18 +211,16 @@ fn steps_seen(rec: &Recorder) -> Vec<ImportStep> {
     seen
 }
 
-const URL: &str = "https://youtu.be/dQw4w9WgXcQ";
+const FILE: &str = "C:\\reunions\\point.mp4";
+
+fn file() -> ImportSource {
+    ImportSource::File { path: FILE.into() }
+}
 
 #[test]
-fn a_youtube_url_goes_through_every_step() {
-    let (m, rec, backend) = manager(FakeBackend::new("url"));
-    let started = m
-        .start(
-            ImportSource::Url { url: URL.into() },
-            LanguageProfile::French,
-            no_subs(),
-        )
-        .unwrap();
+fn a_file_goes_through_every_step() {
+    let (m, rec, backend) = manager(FakeBackend::new("file"));
+    let started = m.start(file(), LanguageProfile::French).unwrap();
     assert_eq!(started.phase, ImportPhase::Running);
     let done = wait_done(&m);
     assert_eq!(done.phase, ImportPhase::Finished, "{done:?}");
@@ -333,14 +228,13 @@ fn a_youtube_url_goes_through_every_step() {
         done.steps,
         [
             ImportStep::Tools,
-            ImportStep::Video,
             ImportStep::Extract,
             ImportStep::Models,
             ImportStep::Transcribe
         ]
     );
     assert_eq!(steps_seen(&rec), done.steps);
-    assert_eq!(done.title.as_deref(), Some("Ma vidéo"));
+    assert_eq!(done.title.as_deref(), Some("fichier"));
     assert_eq!(done.segments, 2);
     assert_eq!(done.notice.as_deref(), Some("garde-fou désactivé"));
     assert!(done.report.is_some() && done.error.is_none());
@@ -348,14 +242,9 @@ fn a_youtube_url_goes_through_every_step() {
     let finished = rec.finished.lock().unwrap();
     assert_eq!(finished.len(), 1);
     let t = &finished[0];
-    assert_eq!(t.title, "Ma vidéo");
-    assert_eq!(
-        t.source,
-        SourceKind::Url {
-            url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ".into()
-        }
-    );
-    assert_eq!(t.chapters.len(), 1);
+    assert_eq!(t.title, "fichier");
+    assert_eq!(t.source, SourceKind::File { path: FILE.into() });
+    assert!(t.chapters.is_empty());
     assert_eq!(t.segments[0].verbatim(), "bonjour à tous");
     assert_eq!(t.id, done.job_id.clone().unwrap());
     // The transcript is out before the status says « finished ».
@@ -377,12 +266,7 @@ fn missing_models_fail_before_any_download() {
     let mut b = FakeBackend::new("missing");
     b.models_present = false;
     let (m, rec, backend) = manager(b);
-    m.start(
-        ImportSource::Url { url: URL.into() },
-        LanguageProfile::French,
-        no_subs(),
-    )
-    .unwrap();
+    m.start(file(), LanguageProfile::French).unwrap();
     let done = wait_done(&m);
     assert_eq!(done.phase, ImportPhase::Failed);
     assert!(done.missing_models);
@@ -400,12 +284,7 @@ fn a_job_can_be_cancelled_and_only_one_runs_at_a_time() {
     let mut b = FakeBackend::new("cancel");
     b.hang = true;
     let (m, rec, _) = manager(b);
-    m.start(
-        ImportSource::Url { url: URL.into() },
-        LanguageProfile::French,
-        no_subs(),
-    )
-    .unwrap();
+    m.start(file(), LanguageProfile::French).unwrap();
     // Wait until the tools step is reported.
     let start = Instant::now();
     while m.status().step != Some(ImportStep::Tools) {
@@ -418,7 +297,6 @@ fn a_job_can_be_cancelled_and_only_one_runs_at_a_time() {
                 path: "x.mp4".into(),
             },
             LanguageProfile::French,
-            no_subs(),
         )
         .unwrap_err();
     assert!(err.contains("déjà en cours"), "{err}");
@@ -435,7 +313,6 @@ fn a_job_can_be_cancelled_and_only_one_runs_at_a_time() {
                 path: "x.mp4".into()
             },
             LanguageProfile::French,
-            no_subs()
         )
         .is_ok()
     );
@@ -454,7 +331,6 @@ fn a_wav_file_is_read_directly() {
             path: wav.display().to_string(),
         },
         LanguageProfile::FrEnMixed,
-        no_subs(),
     )
     .unwrap();
     let done = wait_done(&m);
@@ -473,20 +349,13 @@ fn bad_requests_are_refused_at_once() {
     let (m, _, _) = manager(FakeBackend::new("bad"));
     let err = m
         .start(
-            ImportSource::Url {
-                url: "https://example.com/video".into(),
-            },
+            ImportSource::File { path: "  ".into() },
             LanguageProfile::French,
-            no_subs(),
         )
         .unwrap_err();
-    assert!(err.starts_with("Adresse refusée"), "{err}");
+    assert!(err.contains("Choisissez un fichier"), "{err}");
     let err = m
-        .start(
-            ImportSource::Url { url: URL.into() },
-            LanguageProfile::Other { lang: None },
-            no_subs(),
-        )
+        .start(file(), LanguageProfile::Other { lang: None })
         .unwrap_err();
     assert!(err.contains("Autre langue"), "{err}");
     assert_eq!(m.status().phase, ImportPhase::Idle);
@@ -545,19 +414,17 @@ fn remaining_time_estimate() {
 
 #[test]
 fn media_errors_in_french() {
-    let m = job::media_message(&MediaError::InvalidUrl("pas YouTube".into()));
-    assert_eq!(m, "Adresse refusée : pas YouTube.");
     let m = job::media_message(&MediaError::Io {
         path: "/x/a.mp4".into(),
         source: std::io::Error::new(std::io::ErrorKind::NotFound, "nf"),
     });
     assert!(m.starts_with("Fichier introuvable"), "{m}");
     let m = job::media_message(&MediaError::ProcessFailed {
-        program: "yt-dlp".into(),
+        program: "ffmpeg".into(),
         code: Some(1),
-        stderr_tail: "Private video".into(),
+        stderr_tail: "Invalid data".into(),
     });
-    assert!(m.contains("YouTube a refusé"), "{m}");
+    assert!(m.contains("audio ou vidéo"), "{m}");
 }
 
 #[test]
@@ -566,163 +433,6 @@ fn status_json_shape() {
     let json = serde_json::to_value(&s).unwrap();
     assert_eq!(json["phase"], "idle");
     assert_eq!(json["profile"]["kind"], "french");
-    let src = serde_json::to_value(ImportSource::Url { url: URL.into() }).unwrap();
-    assert_eq!(src, serde_json::json!({"kind": "url", "url": URL}));
-}
-
-fn auto_fr() -> SubtitleChoice {
-    SubtitleChoice {
-        key: "fr-orig".into(),
-        lang: "fr".into(),
-        automatic: true,
-    }
-}
-
-#[test]
-fn youtube_subtitles_replace_the_download_and_the_models() {
-    let mut b = FakeBackend::new("subs");
-    b.subtitles = Some(auto_fr());
-    // No speech model on disk: the subtitles do not need them.
-    b.models_present = false;
-    let (m, rec, backend) = manager(b);
-    m.start(
-        ImportSource::Url { url: URL.into() },
-        LanguageProfile::FrEnMixed,
-        ImportOptions::default(),
-    )
-    .unwrap();
-    let done = wait_done(&m);
-    assert_eq!(done.phase, ImportPhase::Finished, "{done:?}");
-    assert_eq!(done.steps, [ImportStep::Tools, ImportStep::Subtitles]);
-    assert_eq!(steps_seen(&rec), done.steps);
-    assert!(done.report.is_none() && done.error.is_none());
-    assert_eq!(
-        done.provenance,
-        Some(Provenance::Subtitles {
-            engine: "youtube-subtitles".into(),
-            automatic: true,
-            lang: "fr".into(),
-        })
-    );
-    // Neither audio nor speech models.
-    assert_eq!(backend.prepare_calls.load(Ordering::SeqCst), 0);
-    assert_eq!(backend.load_calls.load(Ordering::SeqCst), 0);
-    // The progress named the subtitles used.
-    assert!(
-        rec.statuses
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|s| s.detail.as_deref() == Some("Sous-titres automatiques de YouTube (fr)"))
-    );
-
-    let t = rec.finished.lock().unwrap()[0].clone();
-    assert_eq!(t.title, "Ma vidéo");
-    assert_eq!(t.chapters.len(), 1);
-    assert_eq!(t.provenance, done.provenance);
-    assert_eq!(t.profile, LanguageProfile::FrEnMixed);
-    // Each sentence once, without timing tags or entities.
-    let all = t
-        .segments
-        .iter()
-        .map(|s| s.verbatim())
-        .collect::<Vec<_>>()
-        .join(" ");
-    assert!(
-        all.starts_with("bonjour à tous et bienvenue dans cette vidéo"),
-        "{all}"
-    );
-    assert_eq!(all.matches("bonjour à tous").count(), 1, "{all}");
-    assert!(all.contains("l'équipe & moi"), "{all}");
-    assert!(!all.contains('<'), "{all}");
-    assert!(!backend.work_dir(&t.id).exists());
-}
-
-#[test]
-fn without_subtitles_the_video_is_transcribed() {
-    let (m, rec, backend) = manager(FakeBackend::new("nosubs"));
-    m.start(
-        ImportSource::Url { url: URL.into() },
-        LanguageProfile::French,
-        ImportOptions::default(),
-    )
-    .unwrap();
-    let done = wait_done(&m);
-    assert_eq!(done.phase, ImportPhase::Finished, "{done:?}");
-    assert_eq!(
-        done.steps,
-        [
-            ImportStep::Subtitles,
-            ImportStep::Tools,
-            ImportStep::Video,
-            ImportStep::Extract,
-            ImportStep::Models,
-            ImportStep::Transcribe
-        ]
-    );
-    let notice = done.notice.unwrap();
-    assert!(notice.contains("pas de sous-titres"), "{notice}");
-    assert!(notice.contains("garde-fou"), "{notice}");
-    assert!(matches!(done.provenance, Some(Provenance::Asr { .. })));
-    assert_eq!(backend.subtitle_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(backend.prepare_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(
-        rec.finished.lock().unwrap()[0].segments[0].verbatim(),
-        "bonjour à tous"
-    );
-}
-
-#[test]
-fn unusable_subtitles_and_missing_models_fail_before_the_audio() {
-    let mut b = FakeBackend::new("subs-problem");
-    b.subtitles = Some(auto_fr());
-    b.subtitle_problem = Some("YouTube a refusé le téléchargement".into());
-    b.models_present = false;
-    let (m, rec, backend) = manager(b);
-    m.start(
-        ImportSource::Url { url: URL.into() },
-        LanguageProfile::French,
-        ImportOptions::default(),
-    )
-    .unwrap();
-    let done = wait_done(&m);
-    assert_eq!(done.phase, ImportPhase::Failed);
-    assert!(done.missing_models);
-    assert!(done.notice.unwrap().contains("YouTube a refusé"));
-    assert_eq!(backend.prepare_calls.load(Ordering::SeqCst), 0);
-    assert!(rec.finished.lock().unwrap().is_empty());
-}
-
-#[test]
-fn unticking_the_option_skips_the_subtitles() {
-    let mut b = FakeBackend::new("subs-off");
-    b.subtitles = Some(auto_fr());
-    let (m, _rec, backend) = manager(b);
-    m.start(
-        ImportSource::Url { url: URL.into() },
-        LanguageProfile::French,
-        no_subs(),
-    )
-    .unwrap();
-    let done = wait_done(&m);
-    assert_eq!(done.phase, ImportPhase::Finished, "{done:?}");
-    assert_eq!(backend.subtitle_calls.load(Ordering::SeqCst), 0);
-    assert!(matches!(done.provenance, Some(Provenance::Asr { .. })));
-}
-
-#[test]
-fn subtitle_languages_follow_the_profile() {
-    assert_eq!(job::subtitle_langs(&LanguageProfile::French), ["fr"]);
-    assert_eq!(job::subtitle_langs(&LanguageProfile::English), ["en"]);
-    assert_eq!(
-        job::subtitle_langs(&LanguageProfile::FrEnMixed),
-        ["fr", "en"]
-    );
-    assert_eq!(
-        job::subtitle_label(false, "fr"),
-        "Sous-titres de l'auteur (fr)"
-    );
-    // Options sent by an older front end: subtitles on.
-    let o: ImportOptions = serde_json::from_str("{}").unwrap();
-    assert!(o.use_subtitles);
+    let src = serde_json::to_value(file()).unwrap();
+    assert_eq!(src, serde_json::json!({"kind": "file", "path": FILE}));
 }

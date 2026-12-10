@@ -14,7 +14,7 @@ puis « Exécuter quand même » (la version de test n'est pas signée).
                               → dites pour chaque application : OK / partiel / rien.
 
 3-test-enregistrement-2min.bat  Enregistre 2 min de votre micro ET du son du PC
-                              (lancez une vidéo YouTube avant).
+                              (lancez une vidéo avant).
                               → écoutez mic.wav et system.wav dans « enregistrements ».
 
 4-test-visio-30min.bat        Le vrai test : 30 min de visio Teams/Meet/Zoom.
@@ -29,10 +29,5 @@ puis « Exécuter quand même » (la version de test n'est pas signée).
                               puis modifier les 2 chemins en haut du fichier .bat
                               (clic droit → Modifier).
 
-6-test-youtube.bat            Télécharge les outils vidéo (yt-dlp, ffmpeg, Deno),
-                              puis récupère le son d'une vidéo YouTube dont
-                              vous collez l'adresse.
-                              → envoyez media-lab\rapport-media.json.
-
-Aucun de ces tests n'envoie vos données sur Internet. Seuls le test 6
-(et le téléchargement de l'IA du test 5) téléchargent des fichiers.
+Aucun de ces tests n'envoie vos données sur Internet. Seul le téléchargement
+de l'IA du test 5 télécharge des fichiers.

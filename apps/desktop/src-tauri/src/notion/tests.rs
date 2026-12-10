@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
-use ta_core::project::{Anchor, KeyPoint, ProjectSynthesis, SourceRef, Theme};
+use ta_core::transcript::{ActionItem, Summary, Transcript};
 use ta_notion::{Client, Method, PageRef, Request, Response, Transport};
-use ta_store::{SourceInput, Store};
+use ta_store::{Origin, Store};
 
 use super::*;
 
@@ -107,40 +107,34 @@ fn tokens_are_checked_then_kept_in_the_keychain_only() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-fn project_with_synthesis(store: &Store) -> String {
-    let project = store.create_project("UI design").unwrap();
-    let video = store
-        .add_project_source(
-            &project.id,
-            &SourceInput::Youtube {
-                url: "https://youtu.be/abc".into(),
-            },
-            "Grilles",
-        )
-        .unwrap();
-    let synthesis = ProjectSynthesis {
-        overview: "Vue".into(),
-        themes: vec![Theme {
-            title: "Grilles".into(),
-            summary: String::new(),
-            points: vec![KeyPoint {
-                text: "Grille de 8 px".into(),
-                refs: vec![SourceRef {
-                    source_id: video.id.clone(),
-                    anchor: Some(Anchor::Time { t: 61.0 }),
-                }],
+fn meeting_with_summary(store: &Store, with_summary: bool) -> String {
+    let transcript: Transcript = serde_json::from_value(json!({
+        "id": "m1", "title": "Point budget", "source": { "kind": "meeting" },
+        "created_at": "2026-12-10T09:00:00Z", "duration": 60.0,
+        "profile": { "kind": "french" },
+        "speakers": [{ "id": 0, "label": "Locuteur 1", "name": "Alice", "track": null }],
+        "segments": [{ "id": 1, "rev": 1, "state": "sealed", "track": "mic", "speaker": 0,
+            "words": [{ "text": "Bonjour", "t0": 2.0, "t1": 2.5, "confidence": null, "lang": null }],
+            "stable_len": 1, "edits": [] }],
+        "chapters": [], "summary": null
+    }))
+    .unwrap();
+    store.save(&transcript, Origin::Meeting).unwrap();
+    if with_summary {
+        let summary = Summary {
+            overview: "Budget 2027.".into(),
+            key_points: vec!["Hausse de 5 %".into()],
+            actions: vec![ActionItem {
+                what: "Envoyer le fichier".into(),
+                owner: Some("Alice".into()),
+                due: Some("vendredi".into()),
+                t: None,
             }],
-        }],
-        outline: Vec::new(),
-        generated_at: "2026-12-10T09:00:00Z".into(),
-        source_ids: vec![video.id],
-        fallback: false,
-        course: None,
-    };
-    store
-        .set_project_synthesis(&project.id, Some(&synthesis))
-        .unwrap();
-    project.id
+            ..Summary::default()
+        };
+        store.set_summary("m1", Some(&summary)).unwrap();
+    }
+    "m1".into()
 }
 
 fn sent_text(requests: &[Request]) -> String {
@@ -152,14 +146,14 @@ fn sent_text(requests: &[Request]) -> String {
 }
 
 #[test]
-fn a_project_is_sent_then_updated_in_place() {
+fn a_summary_is_sent_then_updated_in_place() {
     let dir = scratch("export");
     let store = Store::open_in_memory().unwrap();
-    let id = project_with_synthesis(&store);
+    let id = meeting_with_summary(&store, true);
     let notion = Notion::new(Arc::new(MemorySecrets::default()), Some(dir.clone()));
 
     let client = quick(FakeNotion::default());
-    let no_parent = notion.export(&store, &id, "fr", None, &client).unwrap_err();
+    let no_parent = notion.export(&store, &id, "fr", true, &client).unwrap_err();
     assert!(no_parent.contains("page Notion"));
     assert!(
         client.transport().requests.lock().unwrap().is_empty(),
@@ -168,20 +162,28 @@ fn a_project_is_sent_then_updated_in_place() {
 
     let parent = PageRef {
         id: "parent".into(),
-        title: "Cours".into(),
+        title: "Comptes rendus".into(),
         url: "u".into(),
     };
     notion.set_parent(parent).unwrap();
-    let first = notion.export(&store, &id, "fr", None, &client).unwrap();
+    let first = notion.export(&store, &id, "fr", true, &client).unwrap();
     assert!(!first.updated);
     let text = sent_text(&client.transport().requests.lock().unwrap());
-    assert!(text.contains("https://youtu.be/abc?t=61s"));
+    assert!(text.contains("Point budget"));
+    assert!(text.contains("Envoyer le fichier (responsable : Alice, échéance : vendredi)"));
+    assert!(text.contains("00:02 · Alice"), "{text}");
     assert!(text.contains("10/12/2026"));
+
+    // Without the transcript toggle, only the summary is sent.
+    let client = quick(FakeNotion::default());
+    notion.export(&store, &id, "fr", false, &client).unwrap();
+    let text = sent_text(&client.transport().requests.lock().unwrap());
+    assert!(!text.contains("Bonjour"));
 
     // The page is remembered (survives a restart) and updated next time.
     let again = Notion::new(Arc::new(MemorySecrets::default()), Some(dir.clone()));
     let client = quick(FakeNotion::default());
-    let second = again.export(&store, &id, "fr", None, &client).unwrap();
+    let second = again.export(&store, &id, "fr", true, &client).unwrap();
     assert!(second.updated);
     assert_eq!(second.page_id, "report");
     let requests = client.transport().requests.lock().unwrap();
@@ -194,22 +196,34 @@ fn a_project_is_sent_then_updated_in_place() {
 }
 
 #[test]
-fn dates_follow_the_language() {
-    assert_eq!(format_date("2026-12-10T09:00:00Z", "fr"), "10/12/2026");
-    assert_eq!(format_date("2026-12-10T09:00:00Z", "en"), "2026-12-10");
+fn an_item_without_summary_needs_the_transcript() {
+    let dir = scratch("nosummary");
+    let store = Store::open_in_memory().unwrap();
+    let id = meeting_with_summary(&store, false);
+    let notion = Notion::new(Arc::new(MemorySecrets::default()), Some(dir.clone()));
+    notion
+        .set_parent(PageRef {
+            id: "parent".into(),
+            title: "x".into(),
+            url: "u".into(),
+        })
+        .unwrap();
+    let client = quick(FakeNotion::default());
+    let err = notion
+        .export(&store, &id, "fr", false, &client)
+        .unwrap_err();
+    assert!(err.contains("compte rendu"));
+    assert!(notion.export(&store, &id, "fr", true, &client).is_ok());
+    assert!(
+        notion
+            .export(&store, "absent", "fr", true, &client)
+            .is_err()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
-fn images_are_sent_as_one_multipart_file_field() {
-    let upload = ta_notion::Upload {
-        file_name: "ps-a\"b-42.jpg".into(),
-        content_type: "image/jpeg".into(),
-        bytes: vec![0xFF, 0xD8, 0xFF],
-    };
-    let (content_type, body) = multipart(&upload, "XYZ");
-    assert_eq!(content_type, "multipart/form-data; boundary=XYZ");
-    let head = b"--XYZ\r\nContent-Disposition: form-data; name=\"file\"; filename=\"ps-a_b-42.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n";
-    assert!(body.starts_with(head));
-    assert_eq!(&body[head.len()..head.len() + 3], &[0xFF, 0xD8, 0xFF]);
-    assert!(body.ends_with(b"\r\n--XYZ--\r\n"));
+fn dates_follow_the_language() {
+    assert_eq!(format_date("2026-12-10T09:00:00Z", "fr"), "10/12/2026");
+    assert_eq!(format_date("2026-12-10T09:00:00Z", "en"), "2026-12-10");
 }

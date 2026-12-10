@@ -9,7 +9,6 @@ import {
   idleStatus,
   importReducer,
   isImportStatus,
-  looksLikeYoutubeUrl,
   shownSegments,
   stepStates,
   transcriptText,
@@ -33,9 +32,9 @@ function running(jobId: string, over: Partial<ImportStatus> = {}): ImportStatus 
     ...idleStatus({ kind: "french" }),
     job_id: jobId,
     phase: "running",
-    source: { kind: "url", url: "https://youtu.be/abc" },
-    steps: ["tools", "video", "extract", "models", "transcribe"],
-    step: "video",
+    source: { kind: "file", path: "C:\\reunions\\point.mp4" },
+    steps: ["tools", "extract", "models", "transcribe"],
+    step: "tools",
     fraction: 0.4,
     ...over,
   };
@@ -44,8 +43,8 @@ function running(jobId: string, over: Partial<ImportStatus> = {}): ImportStatus 
 function transcript(id: string, segments: Segment[]): Transcript {
   return {
     id,
-    title: "Vidéo",
-    source: { kind: "url", url: "https://youtu.be/abc" },
+    title: "Réunion",
+    source: { kind: "file", path: "C:\\reunions\\point.mp4" },
     created_at: "2026-12-09T10:00:00Z",
     duration: 12,
     profile: { kind: "french" },
@@ -94,7 +93,6 @@ describe("stepStates", () => {
   it("marks done, active and pending steps", () => {
     expect(stepStates(running("j", { step: "extract" })).map((x) => x.state)).toEqual([
       "done",
-      "done",
       "active",
       "pending",
       "pending",
@@ -102,21 +100,12 @@ describe("stepStates", () => {
   });
 
   it("stops the current step when cancelled or failed, all done when finished", () => {
-    expect(stepStates(running("j", { phase: "cancelled", step: "video" }))[1]?.state).toBe("stopped");
+    expect(stepStates(running("j", { phase: "cancelled", step: "extract" }))[1]?.state).toBe("stopped");
     expect(stepStates(running("j", { phase: "finished", step: null })).every((x) => x.state === "done")).toBe(true);
   });
 });
 
 describe("helpers", () => {
-  it("recognises YouTube links only", () => {
-    expect(looksLikeYoutubeUrl("https://www.youtube.com/watch?v=abc")).toBe(true);
-    expect(looksLikeYoutubeUrl(" https://youtu.be/abc ")).toBe(true);
-    expect(looksLikeYoutubeUrl("https://m.youtube.com/watch?v=abc")).toBe(true);
-    expect(looksLikeYoutubeUrl("https://notyoutube.com/watch?v=abc")).toBe(false);
-    expect(looksLikeYoutubeUrl("ftp://youtube.com/x")).toBe(false);
-    expect(looksLikeYoutubeUrl("youtube")).toBe(false);
-  });
-
   it("formats clocks and remaining time", () => {
     expect(formatClock(0)).toBe("0:00");
     expect(formatClock(75.9)).toBe("1:15");

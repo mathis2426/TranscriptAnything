@@ -230,8 +230,8 @@ fn list_pages_sorts_and_filters() {
         )
         .unwrap();
     let mut imported = meeting("i1", "Atlas", "2026-12-04T10:00:00Z");
-    imported.source = SourceKind::Url {
-        url: "https://www.youtube.com/watch?v=x".into(),
+    imported.source = SourceKind::File {
+        path: "C:\\reunions\\atlas.mp4".into(),
     };
     store
         .save(&imported, Origin::of_source(&imported.source))
@@ -540,13 +540,8 @@ fn origin_of_source() {
 fn provenance_and_summary_are_kept() {
     let (_dir, store) = temp_store();
     let mut t = dictation("y1", "2026-12-09T10:00:00Z", "Bonjour à tous");
-    t.source = SourceKind::Url {
-        url: "https://www.youtube.com/watch?v=x".into(),
-    };
-    t.provenance = Some(Provenance::Subtitles {
-        engine: ta_core::transcript::SUBTITLES_ENGINE.into(),
-        automatic: true,
-        lang: "fr".into(),
+    t.provenance = Some(Provenance::Asr {
+        model: "parakeet-tdt-0.6b-v3".into(),
     });
     let item = store.save(&t, Origin::Import).unwrap();
     assert!(!item.has_summary);
@@ -597,4 +592,38 @@ fn a_version_1_library_is_migrated() {
         store.get("d1").unwrap().unwrap().transcript.provenance,
         None
     );
+}
+
+#[test]
+fn a_version_4_library_loses_the_project_tables() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.sqlite3");
+    {
+        let conn = Connection::open(&path).unwrap();
+        for (i, sql) in schema::MIGRATIONS.iter().take(4).enumerate() {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", (i + 1) as u32)
+                .unwrap();
+        }
+        conn.execute(
+            "INSERT INTO projects (id, title, created_at, created_ms, updated_ms) \
+             VALUES ('p1', 'Cours', '2026-12-01T00:00:00Z', 0, 0)",
+            [],
+        )
+        .unwrap();
+    }
+    let store = Store::open(&path).unwrap();
+    assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
+    let conn = Connection::open(&path).unwrap();
+    let left: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'project%' \
+             OR name LIKE 'document%'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, 0);
+    let t = dictation("d1", "2026-12-09T10:00:00Z", "Bonjour");
+    store.save(&t, Origin::Dictation).unwrap();
 }

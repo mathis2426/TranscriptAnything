@@ -5,8 +5,7 @@
 //!   shell, so URLs or paths cannot inject commands.
 //! - Windows: `CREATE_NO_WINDOW` (no console flashing in the GUI app) and a
 //!   Job Object with `KILL_ON_JOB_CLOSE`, so cancelling (or the app exiting)
-//!   kills the whole tree (PyInstaller `yt-dlp.exe` re-spawns itself and
-//!   starts ffmpeg / Deno).
+//!   kills the whole tree.
 //! - Unix: the sidecar leads its own process group, killed as a whole.
 
 use std::ffi::{OsStr, OsString};

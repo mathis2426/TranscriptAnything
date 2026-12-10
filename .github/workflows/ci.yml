@@ -179,7 +179,7 @@ jobs:
 
       # Test tools for the project owner (no Rust install needed on their PC).
       - name: Build Windows lab tools
-        run: cargo build --release --locked -p ta-models -p ta-audio -p ta-llm -p ta-dictate -p ta-media --examples
+        run: cargo build --release --locked -p ta-models -p ta-audio -p ta-llm -p ta-dictate --examples
 
       # Spike S1: CPU ASR lab (sherpa-onnx). Experimental: the prebuilt static
       # sherpa library may clash with the MSVC CRT, so it never blocks the kit.
@@ -192,7 +192,7 @@ jobs:
         run: |
           $kit = "lab-kit"
           New-Item -ItemType Directory -Force -Path $kit | Out-Null
-          foreach ($exe in "hwinfo", "record_meeting", "llm_lab", "inject_test", "media_lab") {
+          foreach ($exe in "hwinfo", "record_meeting", "llm_lab", "inject_test") {
             Copy-Item "target/release/examples/$exe.exe" $kit
           }
           if (Test-Path target/release/examples/asr_lab.exe) {

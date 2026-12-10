@@ -1,5 +1,5 @@
-// « Un fichier ou une vidéo » (route #import): a local audio/video file or a
-// YouTube link → transcript, all on this computer (Rust: src-tauri/src/import,
+// « Un fichier audio ou vidéo » (route #import): a local audio/video file →
+// transcript, all on this computer (Rust: src-tauri/src/import,
 // ta-media, ta-pipeline::batch). UI v2 (docs/design/maquette-v2).
 
 import {
@@ -9,7 +9,6 @@ import {
   Copy,
   Download,
   FileAudio,
-  Link2,
   LoaderCircle,
   RotateCcw,
   Share,
@@ -18,14 +17,12 @@ import {
 import { type DragEvent, useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Badge, Card, Input, Label } from "@/components/ui/misc";
+import { Badge, Card, Label } from "@/components/ui/misc";
 import { Progress } from "@/components/ui/progress";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { MessageKey } from "@/i18n/messages";
 import {
-  DEFAULT_IMPORT_OPTIONS,
   type ImportModel,
-  type ImportOptions,
   type ImportSource,
   type ImportState,
   type ImportStatus,
@@ -33,7 +30,6 @@ import {
   etaMinutes,
   fileName,
   formatClock,
-  looksLikeYoutubeUrl,
   segmentText,
   shownSegments,
   stepStates,
@@ -61,24 +57,20 @@ function asImportProfile(profile: LanguageProfile): ImportProfile {
 export function ImportScreen() {
   const t = useT();
   const [file, setFile] = useState<string | null>(null);
-  const [url, setUrl] = useState("");
 
   const onError = useCallback((message: string) => toast.error(message), []);
   const onDrop = useCallback((path: string) => {
     setFile(path);
-    setUrl("");
   }, []);
   const api = useImportJob(onError, onDrop);
   const status = api.state.status;
   const phase = status?.phase ?? "idle";
   const onNew = () => {
     setFile(null);
-    setUrl("");
     api.reset();
   };
 
-  // Importing means « summarise it »: once the text is there (subtitles or
-  // local transcription), the Compte rendu opens on its Résumé tab, where
+  // Importing means « summarise it »: once the text is there, the Compte rendu opens on its Résumé tab, where
   // the summary the app started (or queued) shows its progress.
   const finishedId = phase === "finished" ? (status?.job_id ?? null) : null;
   const { demo, reset } = api;
@@ -105,15 +97,7 @@ export function ImportScreen() {
           t={t}
           status={status}
           file={file}
-          url={url}
-          onFile={(path) => {
-            setFile(path);
-            if (path !== null) setUrl("");
-          }}
-          onUrl={(text) => {
-            setUrl(text);
-            if (text !== "") setFile(null);
-          }}
+          onFile={setFile}
           pickFile={api.pickFile}
           models={api.models}
           start={api.start}
@@ -137,9 +121,7 @@ function ImportForm({
   t,
   status,
   file,
-  url,
   onFile,
-  onUrl,
   pickFile,
   models: loadModels,
   start,
@@ -148,16 +130,13 @@ function ImportForm({
   t: T;
   status: ImportStatus;
   file: string | null;
-  url: string;
   onFile(path: string | null): void;
-  onUrl(text: string): void;
   pickFile(): Promise<string | null>;
   models(profile: LanguageProfile): Promise<ImportModel[]>;
-  start(source: ImportSource, profile: LanguageProfile, options: ImportOptions): Promise<boolean>;
+  start(source: ImportSource, profile: LanguageProfile): Promise<boolean>;
   demo: boolean;
 }) {
   const id = useId();
-  const [useSubtitles, setUseSubtitles] = useState(DEFAULT_IMPORT_OPTIONS.use_subtitles);
   const [profile, setProfile] = useState<ImportProfile>(asImportProfile(status.profile));
   const [models, setModels] = useState<ImportModel[] | null>(null);
   const [over, setOver] = useState(false);
@@ -174,15 +153,9 @@ function ImportForm({
     };
   }, [profile, loadModels]);
 
-  const trimmed = url.trim();
-  const urlInvalid = trimmed !== "" && !looksLikeYoutubeUrl(trimmed);
-  const source: ImportSource | null =
-    file !== null ? { kind: "file", path: file } : trimmed !== "" && !urlInvalid ? { kind: "url", url: trimmed } : null;
+  const source: ImportSource | null = file !== null ? { kind: "file", path: file } : null;
   const missing = models?.some((m) => m.required && !m.present) ?? false;
-  // The video's subtitles need no speech model: a missing one does not
-  // block (the job fails later only if there are no subtitles).
-  const subtitlesFirst = source?.kind === "url" && useSubtitles;
-  const canStart = source !== null && models !== null && (!missing || subtitlesFirst) && !busy;
+  const canStart = source !== null && models !== null && !missing && !busy;
 
   // Browser preview only: in the app, Tauri hands the dropped file's path to
   // the hook (`onDragDropEvent`), the page never sees the file itself.
@@ -253,52 +226,6 @@ function ImportForm({
           )}
         </div>
 
-        <div className="flex items-center gap-4 text-sm font-semibold text-muted-foreground" aria-hidden>
-          <span className="h-px flex-1 bg-border" />
-          {t("importer.or")}
-          <span className="h-px flex-1 bg-border" />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-url`}>
-            <Link2 className="size-4 text-primary" aria-hidden />
-            {t("importer.url.label")}
-          </Label>
-          <Input
-            id={`${id}-url`}
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={t("importer.url.placeholder")}
-            value={url}
-            onChange={(e) => onUrl(e.target.value)}
-            aria-invalid={urlInvalid}
-            aria-describedby={`${id}-url-note`}
-            className="h-12 text-base"
-          />
-          <p id={`${id}-url-note`} className={cn("text-sm", urlInvalid ? "text-destructive" : "text-muted-foreground")}>
-            {urlInvalid ? t("importer.url.invalid") : t("importer.url.note")}
-          </p>
-          <div className="flex items-start gap-3 pt-1">
-            <input
-              id={`${id}-subs`}
-              type="checkbox"
-              checked={useSubtitles}
-              onChange={(e) => setUseSubtitles(e.target.checked)}
-              aria-describedby={`${id}-subs-hint`}
-              className="mt-1 size-4 shrink-0 accent-primary"
-            />
-            <div className="flex flex-col gap-1">
-              <label htmlFor={`${id}-subs`} className="font-medium">
-                {t("importer.subtitles.option")}
-              </label>
-              <p id={`${id}-subs-hint`} className="text-sm text-muted-foreground">
-                {t("importer.subtitles.hint")}
-              </p>
-            </div>
-          </div>
-        </div>
       </section>
 
       <section className="flex flex-col gap-3">
@@ -325,7 +252,7 @@ function ImportForm({
           onClick={() => {
             if (source === null) return;
             setBusy(true);
-            void start(source, { kind: profile }, { use_subtitles: useSubtitles }).finally(() => setBusy(false));
+            void start(source, { kind: profile }).finally(() => setBusy(false));
           }}
         >
           {busy && <LoaderCircle className="animate-spin" aria-hidden />}
@@ -393,8 +320,6 @@ function MissingModels({ t }: { t: T }) {
 
 const STEP_LABEL: Record<ImportStatus["steps"][number], MessageKey> = {
   tools: "importer.step.tools",
-  subtitles: "importer.step.subtitles",
-  video: "importer.step.video",
   extract: "importer.step.extract",
   models: "importer.step.models",
   transcribe: "importer.step.transcribe",
@@ -513,7 +438,7 @@ function RunningView({
 function sourceLabel(status: ImportStatus): string {
   const s = status.source;
   if (s === null) return "";
-  return s.kind === "file" ? fileName(s.path) : s.url;
+  return fileName(s.path);
 }
 
 function Notice({ text }: { text: string }) {
@@ -559,7 +484,6 @@ function ResultView({
   const segments = shownSegments(state);
   const report = status.report;
   const duration = transcript?.duration ?? status.duration_s;
-  const youtube = transcript?.source.kind === "url" || status.source?.kind === "url";
 
   const copy = () => {
     navigator.clipboard
@@ -575,13 +499,7 @@ function ResultView({
   facts.push(t("importer.result.segments", { count: segments.length }));
   const provenance = transcript?.provenance ?? status.provenance ?? null;
   const textSource =
-    provenance === null
-      ? null
-      : provenance.kind === "asr"
-        ? t("importer.provenance.asr")
-        : provenance.automatic
-          ? t("importer.provenance.auto")
-          : t("importer.provenance.author");
+    provenance === null ? null : t("importer.provenance.asr");
   const savedId = transcript?.id ?? status.job_id;
 
   return (
@@ -589,7 +507,7 @@ function ResultView({
       <Card className="flex flex-col gap-4 px-5 py-6 sm:px-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 space-y-2">
-            <Badge variant="cleaned">{youtube ? t("importer.source.youtube") : t("importer.source.file")}</Badge>
+            <Badge variant="cleaned">{t("importer.source.file")}</Badge>
             <h2 className="text-xl font-bold break-words">{transcript?.title ?? status.title ?? sourceLabel(status)}</h2>
             <p className="text-sm text-soft-foreground">{facts.join(" · ")}</p>
             {textSource !== null && (
@@ -633,22 +551,6 @@ function ResultView({
         )}
         {status.notice && <Notice text={status.notice} />}
       </Card>
-
-      {transcript && transcript.chapters.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-bold">{t("importer.chapters")}</h2>
-          <ol className="flex flex-col gap-1 rounded-lg bg-surface px-4 py-3">
-            {transcript.chapters.map((c) => (
-              <li key={`${c.t0}-${c.title}`} className="flex gap-3 py-1">
-                <span className="w-14 shrink-0 text-sm font-semibold text-muted-foreground tabular-nums">
-                  {formatClock(c.t0)}
-                </span>
-                <span>{c.title}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-bold">{t("importer.transcript")}</h2>

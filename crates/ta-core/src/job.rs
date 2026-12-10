@@ -24,7 +24,6 @@ pub enum JobWarning {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum JobKind {
     TranscribeFile { path: String },
-    TranscribeUrl { url: String },
     Meeting,
     Dictation,
 }

@@ -18,7 +18,6 @@ pub mod lang;
 pub mod latency;
 pub mod llm;
 pub mod placement;
-pub mod project;
 pub mod transcript;
 pub mod vad;
 

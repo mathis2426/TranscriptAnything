@@ -146,7 +146,7 @@ fn emit<R: Runtime>(app: &AppHandle<R>, kind: &'static str, id: &str) {
 
 /// Saves a finished transcript in the library (replacing one with the same
 /// id) and tells the screens. For the features that produce transcripts
-/// (file / YouTube import, meetings, dictation).
+/// (file import, meetings, dictation).
 pub fn save_transcript<R: Runtime>(
     app: &AppHandle<R>,
     transcript: &Transcript,

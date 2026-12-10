@@ -117,7 +117,6 @@ Résultat du calibrage : Léger = Nemotron + Qwen3.5 2B + Qwen3-ASR 0.6B (live) 
 |---|---|
 | 2 — Dictée (écriture dans d'autres logiciels) | ✅ OK |
 | 3 — Enregistrement micro + son du PC | ⏸ pas de micro sur ce PC (un casque/écouteurs avec micro ou la webcam suffisent) |
-| 6 — YouTube | ✅ yt-dlp, ffmpeg (LGPL) et Deno téléchargés et vérifiés (SHA-256) depuis les vrais serveurs ; vidéo de 13 min 38 → WAV 16 kHz en **31 s** au total, soit **22,9 s pour 10 min** (critère S6 < 30 s ✅) ; métadonnées, 14 chapitres et sous-titres EN récupérés |
 
 ## 8. Version « carte graphique » (build CUDA) de l'application
 

@@ -1,5 +1,6 @@
 //! « Envoyer vers Notion »: the integration token (OS keychain only), the
-//! parent page chosen by the user, and the export of a project report.
+//! parent page chosen by the user, and the export of one library item (its
+//! « Compte rendu », then optionally its transcript).
 //!
 //! Network is only used by the commands the user triggers here (connect,
 //! search pages, send). The token never goes to the interface, the logs
@@ -13,10 +14,9 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use ta_notion::{
-    API_BASE, Client, Labels, Method, NOTION_VERSION, PageRef, ReportSource, Request, Response,
-    Transport,
+    API_BASE, Client, Labels, Method, NOTION_VERSION, PageRef, Request, Response, Transport,
 };
-use ta_store::{SourceInput, Store};
+use ta_store::Store;
 use tauri::{AppHandle, Manager, Runtime, State};
 
 const SETTINGS_FILE: &str = "notion.json";
@@ -66,14 +66,14 @@ impl SecretStore for Keychain {
 }
 
 /// Non-secret settings (`notion.json`): who we are connected as, the
-/// parent page and the page of each exported project.
+/// parent page and the page of each exported item.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NotionSettings {
     pub bot: Option<String>,
     pub workspace: Option<String>,
     pub parent: Option<PageRef>,
-    /// Project id → Notion page id.
+    /// Library transcript id → Notion page id.
     pub exports: HashMap<String, String>,
 }
 
@@ -170,55 +170,41 @@ impl Notion {
         Ok(self.status())
     }
 
-    /// Sends the report of a project under the chosen parent page, or
-    /// updates the page of its previous export.
+    /// Sends the « Compte rendu » of a library item (and its transcript when
+    /// `include_transcript`) under the chosen parent page, or updates the
+    /// page of its previous export.
     pub fn export<T: Transport>(
         &self,
         store: &Store,
-        project_id: &str,
+        transcript_id: &str,
         language: &str,
-        frames_dir: Option<PathBuf>,
+        include_transcript: bool,
         client: &Client<T>,
     ) -> Result<ta_notion::Exported, String> {
         let parent = self.settings().parent.ok_or_else(|| {
             "Choisissez d'abord la page Notion qui accueillera les comptes rendus.".to_owned()
         })?;
-        let detail = store
-            .project(project_id)
+        let stored = store
+            .get(transcript_id)
             .map_err(|e| e.to_string())?
-            .ok_or_else(|| "Ce projet n'existe plus.".to_owned())?;
-        let synthesis = detail
-            .synthesis
-            .as_ref()
-            .ok_or_else(|| "Ce projet n'a pas encore de synthèse.".to_owned())?;
-        let sources = report_sources(store, &detail.sources);
-        let date = format_date(&synthesis.generated_at, language);
-        let document = match &synthesis.course {
-            // The course sheet; its images are uploaded with the page.
-            Some(course) => ta_notion::course_report(
-                &detail.project.title,
-                course,
-                &detail.prefs,
-                &sources,
-                frames_dir.as_deref(),
-                &date,
-                &ta_notion::CourseLabels::for_language(language),
-            ),
-            None => ta_notion::project_report(
-                &detail.project.title,
-                synthesis,
-                &sources,
-                &date,
-                &Labels::for_language(language),
-            ),
-        };
-        let existing = self.settings().exports.get(project_id).cloned();
+            .ok_or_else(|| "Cet élément n'existe plus dans la bibliothèque.".to_owned())?;
+        let transcript = stored.transcript;
+        if transcript.summary.is_none() && !include_transcript {
+            return Err("Cet élément n'a pas encore de compte rendu.".to_owned());
+        }
+        let document = ta_notion::transcript_report(
+            &transcript,
+            &format_date(&transcript.created_at, language),
+            include_transcript,
+            &Labels::for_language(language),
+        );
+        let existing = self.settings().exports.get(transcript_id).cloned();
         let exported = client
             .export(&document, &parent.id, existing.as_deref())
             .map_err(|e| e.to_string())?;
         let page_id = exported.page_id.clone();
         self.update(|s| {
-            s.exports.insert(project_id.to_owned(), page_id);
+            s.exports.insert(transcript_id.to_owned(), page_id);
         })?;
         Ok(exported)
     }
@@ -246,32 +232,6 @@ pub fn validate_token(token: &str) -> Result<(), String> {
         );
     }
     Ok(())
-}
-
-/// Title and web link of each source (YouTube video, web page, library
-/// transcript imported from a link).
-pub fn report_sources(store: &Store, sources: &[ta_store::ProjectSource]) -> Vec<ReportSource> {
-    sources
-        .iter()
-        .map(|s| {
-            let url = match &s.input {
-                SourceInput::Youtube { url } | SourceInput::Web { url } => Some(url.clone()),
-                _ => s
-                    .transcript_id
-                    .as_deref()
-                    .and_then(|id| store.get(id).ok().flatten())
-                    .and_then(|t| match t.transcript.source {
-                        ta_core::transcript::SourceKind::Url { url } => Some(url),
-                        _ => None,
-                    }),
-            };
-            ReportSource {
-                id: s.id.clone(),
-                title: s.title.clone(),
-                url,
-            }
-        })
-        .collect()
 }
 
 /// `2026-12-10T…` → `10/12/2026` (French) or `2026-12-10`.
@@ -332,13 +292,6 @@ impl Transport for HttpsTransport {
         let result = match request.method {
             Method::Get => with_headers!(self.agent.get(&url)).call(),
             Method::Delete => with_headers!(self.agent.delete(&url)).call(),
-            Method::Post if request.upload.is_some() => {
-                let upload = request.upload.as_ref().expect("checked");
-                let (content_type, body) = multipart(upload, &boundary());
-                with_headers!(self.agent.post(&url))
-                    .header("Content-Type", &content_type)
-                    .send(body)
-            }
             Method::Post => with_headers!(self.agent.post(&url))
                 .header("Content-Type", "application/json")
                 .send(body.unwrap_or_default()),
@@ -368,32 +321,6 @@ impl Transport for HttpsTransport {
             retry_after,
         })
     }
-}
-
-/// A `multipart/form-data` boundary unlikely to appear in a JPEG.
-fn boundary() -> String {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or_default();
-    format!("----TranscriptAnything{nanos:x}")
-}
-
-/// The `file` field of a File Upload « send » call: content type and body.
-pub fn multipart(upload: &ta_notion::Upload, boundary: &str) -> (String, Vec<u8>) {
-    let name: String = upload
-        .file_name
-        .chars()
-        .map(|c| if c == '"' || c.is_control() { '_' } else { c })
-        .collect();
-    let mut body = format!(
-        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: {}\r\n\r\n",
-        upload.content_type
-    )
-    .into_bytes();
-    body.extend_from_slice(&upload.bytes);
-    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
-    (format!("multipart/form-data; boundary={boundary}"), body)
 }
 
 fn library_store<R: Runtime>(app: &AppHandle<R>) -> Result<Arc<Store>, String> {
@@ -453,20 +380,24 @@ pub fn notion_set_parent(state: State<'_, Notion>, page: PageRef) -> Result<Noti
 }
 
 #[tauri::command]
-pub async fn notion_export_project<R: Runtime>(
+pub async fn notion_export_summary<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, Notion>,
-    project_id: String,
+    transcript_id: String,
     language: String,
+    include_transcript: bool,
 ) -> Result<ta_notion::Exported, String> {
     let notion = state.inner().clone();
     let store = library_store(&app)?;
-    let frames = app
-        .try_state::<crate::project::ProjectManager>()
-        .and_then(|m| m.frames_dir(&project_id));
     blocking(move || {
         let client = Client::new(HttpsTransport::new(notion.token()?));
-        notion.export(&store, &project_id, &language, frames, &client)
+        notion.export(
+            &store,
+            &transcript_id,
+            &language,
+            include_transcript,
+            &client,
+        )
     })
     .await
 }

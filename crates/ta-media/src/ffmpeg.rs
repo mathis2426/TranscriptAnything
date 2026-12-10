@@ -3,7 +3,7 @@
 //!
 //! Progress comes from `-progress pipe:1` (key=value blocks on stdout) and
 //! the total duration from the `Duration:` line ffmpeg prints on stderr (or
-//! from a hint, e.g. the duration given by yt-dlp).
+//! from a caller-provided hint).
 
 use std::ffi::OsString;
 use std::fs;

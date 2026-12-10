@@ -281,7 +281,7 @@ pub struct TranscriptMeta {
     pub source: SourceKind,
     /// RFC 3339; see [`rfc3339_utc`].
     pub created_at: String,
-    /// Chapters of the source (YouTube), when known.
+    /// Chapters of the source, when known.
     pub chapters: Vec<Chapter>,
 }
 

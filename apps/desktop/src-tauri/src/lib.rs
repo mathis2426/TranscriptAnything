@@ -13,7 +13,6 @@ mod meeting;
 mod models;
 mod notion;
 mod overlay;
-mod project;
 mod summary;
 
 /// Live parameters for a position of the latency slider (`0` = Instant,
@@ -35,7 +34,6 @@ pub fn run() {
             live::setup(app.handle());
             import::setup(app.handle());
             summary::setup(app.handle());
-            project::setup(app.handle());
             notion::setup(app.handle());
             meeting::setup(app.handle());
             if gpu::BuildGpu::current().cuda
@@ -92,33 +90,12 @@ pub fn run() {
             summary::library_summarize,
             summary::summary_status,
             summary::summary_cancel,
-            project::projects_list,
-            project::project_create,
-            project::project_rename,
-            project::project_delete,
-            project::project_get,
-            project::project_add,
-            project::project_remove_source,
-            project::project_retry_source,
-            project::project_regenerate,
-            project::project_queue_status,
-            project::project_cancel,
-            project::project_pick_files,
-            project::course::project_set_level,
-            project::course::project_set_checked,
-            project::course::project_set_model,
-            project::course::project_models,
-            project::course::project_change_figure,
-            project::course::project_remove_figure,
-            project::course::project_frame,
-            project::course::project_source_notes,
-            project::course::project_export_markdown,
             notion::notion_status,
             notion::notion_connect,
             notion::notion_disconnect,
             notion::notion_search,
             notion::notion_set_parent,
-            notion::notion_export_project,
+            notion::notion_export_summary,
             meeting::meeting_status,
             meeting::meeting_start,
             meeting::meeting_pause,

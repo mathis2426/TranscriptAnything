@@ -2,13 +2,14 @@
 // docs/design/maquette-v2/CompteRendu.dc.html): title and details, then two
 // tabs — Résumé (the summary when the local AI produced one, an honest note
 // otherwise) and Transcription (segments with times and speakers) — and one
-// « Exporter » button. Without an id (`#summary`), the mockup's example is
+// « Envoyer vers Notion » and « Exporter » buttons. Without an id (`#summary`), the mockup's example is
 // shown, marked as such.
 
 import { FileText, LoaderCircle, MoreHorizontal, Pencil, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { ExportMenu } from "@/components/library/ExportMenu";
+import { NotionExportButton } from "@/components/notion/NotionExport";
 import { DeleteDialog, RenameDialog } from "@/components/library/ItemDialogs";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -60,7 +61,6 @@ function sourceLine(t: TFunction, transcript: Transcript): string | null {
     const name = source.path.split(/[/\\]/).pop() ?? source.path;
     return t("transcript.source.file", { name });
   }
-  if (source.kind === "url") return t("transcript.source.url");
   return null;
 }
 
@@ -70,7 +70,7 @@ function TranscriptView({
   initialTab,
 }: {
   id: string;
-  /** Time to show (a source chip of a project report). */
+  /** Time to show (a link such as `#summary/<id>?t=42`). */
   at: number | null;
   initialTab: Tab | null;
 }) {
@@ -147,7 +147,7 @@ function TranscriptView({
   const fresh = job.status?.phase === "finished" ? job.status.summary : null;
   const summary = fresh ?? transcript.summary;
   const summaryRunning = job.status?.phase === "running";
-  const current: Tab = tab ?? (summary || summaryRunning || transcript.source.kind === "url" ? "summary" : "transcript");
+  const current: Tab = tab ?? (summary || summaryRunning ? "summary" : "transcript");
   const goTo = (t: number) => {
     setJump({ t });
     setTab("transcript");
@@ -163,6 +163,7 @@ function TranscriptView({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <BackLink to="library" className="-ml-2" />
         <div className="flex items-center gap-2">
+          <NotionExportButton transcriptId={item.id} />
           <ExportMenu id={item.id} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -230,7 +231,7 @@ function TranscriptView({
           <>
             <SummaryJobView job={job} hasSummary={summary !== null} />
             {summary ? (
-              <SummaryPanel summary={summary} transcript={transcript} onJump={goTo} />
+              <SummaryPanel summary={summary} onJump={goTo} />
             ) : (
               !summaryRunning &&
               (job.queued ? (
@@ -356,15 +357,7 @@ function TimeLink({ t0, onJump }: { t0: number; onJump(t: number): void }) {
   );
 }
 
-function SummaryPanel({
-  summary,
-  transcript,
-  onJump,
-}: {
-  summary: Summary;
-  transcript: Transcript;
-  onJump(t: number): void;
-}) {
+function SummaryPanel({ summary, onJump }: { summary: Summary; onJump(t: number): void }) {
   const t = useT();
   const id = useId();
   // Decisions and open questions, folded together as in the mockup.
@@ -451,28 +444,7 @@ function SummaryPanel({
         </section>
       )}
 
-      {transcript.chapters.length > 0 && <Chapters transcript={transcript} />}
     </>
-  );
-}
-
-function Chapters({ transcript }: { transcript: Transcript }) {
-  const t = useT();
-  const id = useId();
-  return (
-    <section aria-labelledby={`${id}-chapters`} className="flex flex-col gap-2">
-      <h2 id={`${id}-chapters`} className="text-lg font-bold">
-        {t("transcript.chapters")}
-      </h2>
-      <ol className="flex flex-col gap-1">
-        {transcript.chapters.map((c) => (
-          <li key={`${c.t0}-${c.title}`} className="flex gap-3 rounded-lg px-1 py-1.5">
-            <span className="w-14 shrink-0 text-sm text-muted-foreground tabular-nums">{clock(c.t0)}</span>
-            <span>{c.title}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }
 
@@ -492,7 +464,6 @@ function TranscriptPanel({ transcript, jump }: { transcript: Transcript; jump: {
   }
   return (
     <div className="flex flex-col gap-6">
-      {!transcript.summary && transcript.chapters.length > 0 && <Chapters transcript={transcript} />}
       <div className="flex flex-col gap-6 text-[1.0625rem] leading-[1.75]">
         {lines.map((line) => (
           <div

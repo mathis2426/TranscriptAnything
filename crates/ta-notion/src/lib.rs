@@ -11,7 +11,6 @@
 //! holds it (the application keeps it in the OS keychain).
 
 pub mod blocks;
-pub mod course;
 pub mod report;
 
 #[cfg(test)]
@@ -23,9 +22,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-pub use blocks::{Block, Document, ImageSource, Span};
-pub use course::{CourseLabels, course_report};
-pub use report::{Labels, ReportSource, project_report, youtube_at};
+pub use blocks::{Block, Document, Span};
+pub use report::{Labels, transcript_report};
 
 /// Base URL of the API.
 pub const API_BASE: &str = "https://api.notion.com/v1";
@@ -67,21 +65,7 @@ pub struct Request {
     pub method: Method,
     pub path: String,
     pub body: Option<Value>,
-    /// A file sent as `multipart/form-data` (field `file`) instead of
-    /// the JSON body: the « send » step of the File Upload API.
-    pub upload: Option<Upload>,
 }
-
-/// The bytes of a file to upload.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Upload {
-    pub file_name: String,
-    pub content_type: String,
-    pub bytes: Vec<u8>,
-}
-
-/// Largest file sent in one part (the API's single-part limit is 20 MB).
-pub const MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
 
 /// The answer of the API (any status).
 #[derive(Debug, Clone, PartialEq)]
@@ -189,7 +173,6 @@ impl<T: Transport> Client<T> {
             method,
             path: path.to_owned(),
             body,
-            upload: None,
         })
     }
 
@@ -284,74 +267,6 @@ impl<T: Transport> Client<T> {
         }
     }
 
-    /// Uploads a small file (File Upload API: create, then send its bytes);
-    /// returns the id to put in an image block.
-    pub fn upload_file(&self, upload: Upload) -> Result<String, NotionError> {
-        if upload.bytes.is_empty() || upload.bytes.len() > MAX_UPLOAD_BYTES {
-            return Err(NotionError::Api {
-                status: 400,
-                message: "fichier vide ou trop gros".into(),
-            });
-        }
-        let created = self.call(
-            Method::Post,
-            "/file_uploads",
-            Some(json!({ "filename": upload.file_name, "content_type": upload.content_type })),
-        )?;
-        let id = created["id"]
-            .as_str()
-            .filter(|id| {
-                !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-            })
-            .ok_or_else(|| NotionError::Api {
-                status: 200,
-                message: "envoi de fichier sans identifiant".into(),
-            })?
-            .to_owned();
-        self.send(Request {
-            method: Method::Post,
-            path: format!("/file_uploads/{id}/send"),
-            body: None,
-            upload: Some(upload),
-        })?;
-        Ok(id)
-    }
-
-    /// Uploads the local images of the document; an image that cannot be
-    /// read or sent keeps its caption only.
-    fn upload_images(&self, blocks: &[Block]) -> Vec<Block> {
-        blocks
-            .iter()
-            .map(|b| match b {
-                Block::Image {
-                    source: ImageSource::File(path),
-                    caption,
-                } => {
-                    let uploaded = std::fs::read(path).ok().and_then(|bytes| {
-                        let file_name = path
-                            .file_name()
-                            .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_else(|| "image".into());
-                        self.upload_file(Upload {
-                            content_type: content_type_of(&file_name).into(),
-                            file_name,
-                            bytes,
-                        })
-                        .ok()
-                    });
-                    Block::Image {
-                        source: match uploaded {
-                            Some(id) => ImageSource::Uploaded(id),
-                            None => ImageSource::File(path.clone()),
-                        },
-                        caption: caption.clone(),
-                    }
-                }
-                other => other.clone(),
-            })
-            .collect()
-    }
-
     /// Sends the document under `parent_id`. With `existing` (the page of
     /// an earlier export, still there), that page is updated in place:
     /// new title, content replaced. Otherwise a new page is created.
@@ -361,11 +276,7 @@ impl<T: Transport> Client<T> {
         parent_id: &str,
         existing: Option<&str>,
     ) -> Result<Exported, NotionError> {
-        let blocks: Vec<Value> = self
-            .upload_images(&document.blocks)
-            .iter()
-            .map(Block::to_json)
-            .collect();
+        let blocks: Vec<Value> = document.blocks.iter().map(Block::to_json).collect();
         let title = title_property(&document.title);
         if let Some(id) = existing
             && let Some(page) = self.page(id)?
@@ -452,17 +363,6 @@ impl<T: Transport> Client<T> {
             )?;
         }
         Ok(())
-    }
-}
-
-fn content_type_of(file_name: &str) -> &'static str {
-    let lower = file_name.to_ascii_lowercase();
-    if lower.ends_with(".png") {
-        "image/png"
-    } else if lower.ends_with(".svg") {
-        "image/svg+xml"
-    } else {
-        "image/jpeg"
     }
 }
 

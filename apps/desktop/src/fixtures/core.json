@@ -103,13 +103,6 @@
       "latency": "balanced",
       "diarize": false,
       "summarize": false
-    },
-    {
-      "kind": { "kind": "transcribe_url", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
-      "profile": { "kind": "other", "lang": null },
-      "latency": "accurate",
-      "diarize": true,
-      "summarize": true
     }
   ],
   "job_events": [

@@ -23,10 +23,9 @@ Dans la même page **Artifacts**, téléchargez aussi **transcript-anything-wind
 | `3-test-enregistrement-2min.bat` | 2 min | Enregistrement simultané du micro et du son du PC | « Les deux fichiers s'écoutent bien » ou non |
 | `4-test-visio-30min.bat` | 30 min | Le vrai cas : une visio Teams/Meet/Zoom | Le fichier `manifest.json` |
 | `5-test-ia-locale.bat` | 10 min | L'IA locale (optionnel, plus technique) | Le texte affiché à la fin |
-| `6-test-youtube.bat` | 3 min | Téléchargement des outils vidéo, puis du son d'une vidéo YouTube (collez son adresse quand on vous la demande) | Le fichier `media-lab\rapport-media.json` |
 
 ## 4. Ce que vous pouvez tester dans l'application
-L'application s'ouvre sur l'**Accueil** : « Que voulez-vous transcrire ? » et trois grands choix (**Une réunion**, **Une dictée**, **Un fichier ou une vidéo**). Le menu de gauche n'a plus que trois entrées : **Accueil**, **Bibliothèque** et **Réglages**. L'écran **Modèles** se trouve désormais dans **Réglages → Gérer les modèles**. Chaque écran ouvert depuis l'Accueil a un lien **‹ Accueil** en haut pour revenir.
+L'application s'ouvre sur l'**Accueil** : « Que voulez-vous transcrire ? » et trois grands choix (**Une réunion**, **Une dictée**, **Un fichier audio ou vidéo**). Le menu de gauche n'a plus que trois entrées : **Accueil**, **Bibliothèque** et **Réglages**. L'écran **Modèles** se trouve désormais dans **Réglages → Gérer les modèles**. Chaque écran ouvert depuis l'Accueil a un lien **‹ Accueil** en haut pour revenir.
 
 | Écran | À faire | Ce qui doit se passer |
 |---|---|---|
@@ -122,38 +121,32 @@ Les captures viennent de la démo du navigateur (exemples fictifs) ; dans l'appl
 
 À me renvoyer : si une dictée n'apparaît pas, si la recherche sans accents échoue, ou si un export s'ouvre mal (avec le fichier exporté si possible).
 
-### 4.6 Transcrire un fichier ou une vidéo YouTube (nouveau)
-Rien à brancher : il suffit d'un fichier audio ou vidéo (MP3, WAV, M4A, MP4, MKV, MOV…) ou d'un lien YouTube. La transcription se fait sur votre PC ; Internet ne sert qu'à télécharger la vidéo YouTube et, **la première fois seulement**, les outils qui lisent les vidéos (ffmpeg, et pour YouTube yt-dlp et Deno, environ 200 Mo en tout).
+### 4.6 Transcrire un fichier audio ou vidéo (nouveau)
+Rien à brancher : il suffit d'un fichier audio ou vidéo (MP3, WAV, M4A, MP4, MKV, MOV…), par exemple l'enregistrement d'une réunion. La transcription se fait sur votre PC ; Internet ne sert qu'à télécharger, **la première fois seulement**, l'outil qui lit les vidéos (ffmpeg, environ 80 Mo).
 
 1. **Modèles** : **Réglages → Gérer les modèles** → choisissez la langue parlée → *Tester mon PC* → *Choisir cette configuration*, puis téléchargez :
    - pour **Français** ou **Anglais** : **Silero VAD v6**, **Parakeet TDT v3** et **Qwen3-ASR 0.6B** (ce dernier vérifie les passages douteux ; sans lui la transcription marche quand même, en moins sûr) ;
    - pour **Français + anglais mélangés** : **Silero VAD v6** et **Qwen3-ASR 0.6B**.
 
-   S'il en manque un, l'écran **Un fichier ou une vidéo** l'indique « manquant » et propose **Télécharger les modèles manquants**.
-2. **Accueil → Un fichier ou une vidéo**.
-3. Au choix :
-   - **glissez un fichier** depuis l'Explorateur Windows sur la fenêtre, ou cliquez **Choisir un fichier** ;
-   - **ou collez un lien YouTube** dans le champ « Lien d'une vidéo YouTube » (par exemple la vidéo de 13 minutes déjà essayée avec le kit de test).
+   S'il en manque un, l'écran **Un fichier audio ou vidéo** l'indique « manquant » et propose **Télécharger les modèles manquants**.
+2. **Accueil → Un fichier audio ou vidéo**.
+3. **Glissez un fichier** depuis l'Explorateur Windows sur la fenêtre, ou cliquez **Choisir un fichier**.
 4. Choisissez la **langue parlée** (par défaut, celle de votre configuration), puis cliquez **Transcrire**.
+5. Suivez les étapes : *Téléchargement des outils* (la première fois), *Extraction du son*, *Chargement des modèles* (environ une minute la première fois), puis *Transcription* avec le pourcentage et le temps restant estimé. Les premiers passages s'affichent pendant la transcription. Essayez aussi **Annuler** en cours de route : l'écran doit dire « Transcription annulée ».
+6. À la fin : le titre, la durée, puis le texte, passage par passage, avec l'heure de début (0:00, 1:15…). **Tout copier** met le texte dans le presse-papier (collez-le dans le Bloc-notes pour vérifier). **Voir le compte rendu** ouvre la transcription enregistrée dans la **Bibliothèque**.
 
-   **Lien YouTube : les sous-titres d'abord (nouveau).** La case « Utiliser les sous-titres de YouTube quand ils existent (beaucoup plus rapide) » est cochée par défaut. Si la vidéo a des sous-titres, l'application télécharge **seulement le fichier de sous-titres** (quelques secondes) : pas de vidéo, pas de transcription, et **pas besoin des modèles de transcription** (le bouton **Transcrire** reste actif même s'ils manquent). Ordre de préférence : les sous-titres écrits par l'auteur dans votre langue, puis les sous-titres automatiques de YouTube dans votre langue (jamais une traduction automatique), puis les sous-titres de l'auteur dans la langue de la vidéo. Sans sous-titres (ou si vous décochez la case), la vidéo est téléchargée et transcrite sur votre PC comme avant, avec un message qui le dit.
-5. Suivez les étapes : *Téléchargement des outils* (la première fois), *Téléchargement de la vidéo* (YouTube), *Extraction du son*, *Chargement des modèles* (environ une minute la première fois), puis *Transcription* avec le pourcentage et le temps restant estimé. Les premiers passages s'affichent pendant la transcription. Essayez aussi **Annuler** en cours de route : l'écran doit dire « Transcription annulée ».
-6. Avec les sous-titres, les étapes sont *Téléchargement des outils* (la première fois) puis *Sous-titres de YouTube* (le détail dit lesquels : « Sous-titres automatiques de YouTube (fr) » par exemple), et l'application ouvre directement le **compte rendu** de la vidéo (§ 4.7).
-7. Sans sous-titres, à la fin : le titre, la durée, les chapitres (vidéos YouTube qui en ont), puis le texte, passage par passage, avec l'heure de début (0:00, 1:15…). La ligne **Source du texte** dit d'où vient le texte : « Sous-titres de l'auteur », « Sous-titres automatiques de YouTube » ou « Transcription locale ». **Tout copier** met le texte dans le presse-papier (collez-le dans le Bloc-notes pour vérifier). **Voir le compte rendu** ouvre la transcription enregistrée dans la **Bibliothèque**.
-
-Ordre de grandeur mesuré sur un processeur à 4 cœurs : en **Français + anglais mélangés**, une vidéo de 10 minutes demande environ 5 minutes ; en **Français** sur un son propre, environ 1 minute (plus si le son est bruité, car les passages douteux sont vérifiés une seconde fois). La version carte graphique (§ 4.2) n'accélère pas encore cet écran.
+Ordre de grandeur mesuré sur un processeur à 4 cœurs : en **Français + anglais mélangés**, un enregistrement de 10 minutes demande environ 5 minutes ; en **Français** sur un son propre, environ 1 minute (plus si le son est bruité, car les passages douteux sont vérifiés une seconde fois). La version carte graphique (§ 4.2) n'accélère pas encore cet écran.
 
 À me renvoyer :
-- pour un fichier et pour une vidéo YouTube : la durée de la vidéo, le temps total affiché à la fin (« Transcrit en … »), et une capture du résultat ;
+- la durée du fichier, le temps total affiché à la fin (« Transcrit en … »), et une capture du résultat ;
 - les passages mal transcrits (heure + ce qui a été dit réellement) ;
-- tout message d'erreur (capture), en particulier si une étape reste bloquée ;
-- pour une vidéo avec sous-titres : le temps total, la source affichée, et si le texte répète des phrases ou contient des balises bizarres (`<c>`, `&amp;`…).
+- tout message d'erreur (capture), en particulier si une étape reste bloquée.
 
 ### 4.7 Le résumé par IA locale (nouveau)
 Le résumé est écrit **sur votre PC**, sans Internet, par le même moteur d'IA locale que le nettoyage de la dictée (§ 4.4).
 
 1. **Ce qu'il faut** : dans **Réglages → Gérer les modèles**, le **Moteur d'IA locale (llama.cpp)** et un modèle de langue. Le plus léger, **Qwen3.5 2B** (1,3 Go), tient sur une carte graphique de 6 Go ; si votre configuration prévoit un modèle de résumé plus gros et qu'il est téléchargé, c'est lui qui est utilisé. S'il manque quelque chose, l'onglet **Résumé** le dit et propose **Télécharger le modèle** (qui ouvre l'écran « Modèles »).
-2. **Le résumé démarre tout seul** après chaque import (vidéo YouTube, fichier audio ou vidéo) et après chaque réunion : l'application ouvre le compte rendu sur l'onglet **Résumé**, qui montre la progression. Si le moteur d'IA locale ou le modèle manque, l'écran **Importer** le dit **avant** de commencer (« Le résumé a besoin du moteur d'IA locale et du modèle Qwen3.5 2B (≈1,4 Go) ») avec un bouton **Télécharger** : les résumés en attente démarrent d'eux-mêmes à la fin du téléchargement. Pour une transcription plus ancienne : **Bibliothèque** → cliquez dessus → onglet **Résumé** → **Générer le résumé**.
+2. **Le résumé démarre tout seul** après chaque import de fichier audio ou vidéo et après chaque réunion : l'application ouvre le compte rendu sur l'onglet **Résumé**, qui montre la progression. Si le moteur d'IA locale ou le modèle manque, l'écran **Importer** le dit **avant** de commencer (« Le résumé a besoin du moteur d'IA locale et du modèle Qwen3.5 2B (≈1,4 Go) ») avec un bouton **Télécharger** : les résumés en attente démarrent d'eux-mêmes à la fin du téléchargement. Pour une transcription plus ancienne : **Bibliothèque** → cliquez dessus → onglet **Résumé** → **Générer le résumé**.
 3. Suivez la progression : *Démarrage de l'IA locale*, *Lecture de la partie 1 sur 6*… (une partie = environ 10 minutes de vidéo), *Rédaction du résumé*. **Annuler** arrête tout de suite.
 4. À la fin : la vue d'ensemble, les points clés, les actions et décisions s'il y en a, et le **Déroulé** (une ligne par partie). Cliquez sur une heure (par exemple `10:30`) pour voir ce passage dans l'onglet **Transcription**. **Régénérer** refait le résumé. Le résumé est enregistré : il est aussi dans l'export Markdown.
 
@@ -168,12 +161,12 @@ Pendant la réunion, **pas de texte en direct** (pour ne pas ralentir le PC pend
 
 **Ce qu'il faut** : les mêmes modèles que pour un fichier (§ 4.6, étape 1). Pour le compte rendu automatique : le moteur d'IA locale et un modèle de langue (§ 4.7). S'il manque des modèles, l'enregistrement fonctionne quand même : un message le signale, et après l'installation des modèles le bouton **Relancer la transcription** transcrit l'enregistrement gardé.
 
-**Essai sans vraie réunion : une vidéo YouTube joue « l'autre participant ».**
+**Essai sans vraie réunion : une vidéo lue dans le navigateur joue « l'autre participant ».**
 1. Mettez de préférence un **casque ou des écouteurs** (sinon le micro entend aussi les haut-parleurs ; voir l'essai 3).
-2. Ouvrez une vidéo YouTube de quelqu'un qui parle (une interview, un cours) dans le navigateur, mettez-la en pause.
+2. Ouvrez dans le navigateur une vidéo de quelqu'un qui parle (un fichier local convient aussi) (une interview, un cours), mettez-la en pause.
 3. **Accueil → Une réunion**. Vérifiez le titre (« Réunion du … »), choisissez le **micro** et la **langue parlée**. Si le micro choisi est un casque Bluetooth « mains libres » (AirPods…), un message orange prévient que votre voix sera moins bien transcrite.
 4. Cliquez **Démarrer l'enregistrement**. La pastille rouge « Enregistrement · 00:00 » démarre.
-5. Lancez la vidéo YouTube : la barre **Les participants (son de l'ordinateur)** doit bouger. Parlez de temps en temps **quand la vidéo est en pause** (par exemple « je propose qu'on envoie le devis à Paul avant vendredi ») : la barre **Votre voix** doit bouger.
+5. Lancez la vidéo : la barre **Les participants (son de l'ordinateur)** doit bouger. Parlez de temps en temps **quand la vidéo est en pause** (par exemple « je propose qu'on envoie le devis à Paul avant vendredi ») : la barre **Votre voix** doit bouger.
 6. Essayez **Mettre en pause** (pastille orange « En pause », le temps s'arrête, les barres retombent), puis **Reprendre**.
 7. Après 3 à 5 minutes, cliquez **Terminer**. Étapes : *Chargement des modèles*, *Transcription de votre voix*, *Transcription des participants*, *Assemblage et enregistrement*, avec le pourcentage et le temps restant. **Annuler** arrête la transcription sans perdre l'enregistrement (**Relancer la transcription** la refait).
 8. L'application ouvre le **compte rendu** : dans l'onglet **Transcription**, vos phrases sont au nom de **Moi**, celles de la vidéo au nom de **Participants**, dans l'ordre où elles ont été dites. Le résumé démarre tout seul si l'IA locale est installée (décisions, actions avec responsable et échéance, questions ouvertes).
@@ -190,32 +183,8 @@ Les fichiers audio sont gardés (jamais écrasés) dans le dossier affiché à l
 - le dossier `reunion-<date>` zippé si quelque chose cloche (il ne contient que l'enregistrement de l'essai) ;
 - tout message d'erreur (capture), en particulier si la barre **Les participants** ne bouge pas pendant la vidéo.
 
-### 4.9 Les projets : digérer plusieurs vidéos et documents (nouveau)
-Un **projet** rassemble des sources sur un même sujet (par exemple « UI design ») : vidéos YouTube, fichiers audio ou vidéo, PDF, Word (.docx), textes (.txt, .md), pages web et transcriptions de la bibliothèque. L'application lit chaque source **sur votre PC**, puis écrit une **fiche de cours** courte : l'essentiel d'abord, à lire en 5 minutes.
-
-**Ce qu'il faut** : les modèles du § 4.6 pour les vidéos sans sous-titres et les fichiers audio, et l'IA locale du § 4.7 pour les résumés et la synthèse (si elle manque, le projet le dit et propose **Télécharger** ; les sources attendent puis reprennent seules).
-
-1. **Projets** (menu de gauche) → tapez un nom (« UI design ») → **Créer**.
-2. Onglet **Sources** : collez **plusieurs liens YouTube, un par ligne** (et/ou des liens de pages web) → **Ajouter**. Les liens refusés sont signalés un par un.
-3. **Ajouter des fichiers** (choisissez plusieurs PDF, .docx, .txt, .md, audio ou vidéo) ou **glissez-déposez** des fichiers sur la fenêtre. **Depuis la bibliothèque** ajoute des transcriptions existantes (cases à cocher).
-4. Chaque source affiche son état : *En attente*, *Transcription*, *Résumé*, *Prête* ou *Erreur* (avec le message et **Réessayer**). Une seule source est traitée à la fois ; le bandeau du haut montre l'étape et **Annuler**.
-5. Quand les sources sont prêtes, l'onglet **Synthèse** montre, dans l'ordre :
-   - **En 30 secondes** : 3 phrases avec l'essentiel ;
-   - la **Carte des notions** : l'idée centrale, les notions essentielles (★) et les autres ;
-   - 3 ou 4 **chapitres**, du plus important au moins important, avec une étiquette **Essentiel**, **Important** ou **Bon à savoir**. Un chapitre contient : « À retenir » (une phrase, avec « Dit par les 2 sources » quand c'est le cas), **Le principe**, **L'exemple**, parfois une **capture de la vidéo**, parfois **À éviter / À faire**, **À appliquer** (actions numérotées), **Détails** (cliquez pour ouvrir) et, à la fin, les **pastilles de source** : « ▶ Titre 3:07 » ouvre la transcription à ce moment, « p. 3 » renvoie à la page d'un document. Les chapitres « Bon à savoir » sont plus courts et plus discrets ;
-   - **Ce que les sources disent ensemble** (2–3 lignes), la **Checklist pour passer à l'action** (cochez les cases : elles restent cochées) et la liste des **Sources**.
-6. **Changer le niveau d'un chapitre** : cliquez sur son étiquette (Essentiel → Important → Bon à savoir → …). La fiche se réordonne tout de suite, sans rien réécrire, et votre choix est gardé même après **Régénérer**.
-7. **Captures** : sous une image, **changer** prend un autre moment cité dans le chapitre, **retirer** l'enlève (« Ajouter une capture de la vidéo » la remet). Pour une vidéo YouTube, l'application télécharge seulement **3 secondes en basse qualité** autour du moment ; pour un fichier vidéo, elle lit le fichier. Pas d'image pour l'audio et les documents. Si la capture échoue, le chapitre n'a simplement pas d'image.
-8. **Modèle** (sous le titre du projet, « Modèle : Équilibré (4B) ») : **Rapide (2B)**, **Équilibré (4B)** ou **Qualité (9B**, plus lent, peut tourner en partie sur le processeur). Seuls les modèles installés se choisissent ; les autres proposent **Télécharger**. Chaque ligne indique une durée estimée. Le choix sert au prochain **Régénérer** et aux nouvelles sources.
-9. Onglet **Par source** : le résumé et les idées de chaque source, séparément. Menu **•••** → **Exporter en Markdown** : un fichier `.md` et ses images dans un dossier `<nom>_images` à côté.
-10. Ajouter ou retirer une source met à jour la fiche sans relire les autres sources. **Régénérer** la réécrit à la demande ; le bandeau du haut montre l'étape (« Chapitre 2 sur 4… »).
-
-Les pages web ne sont téléchargées **qu'au moment où vous les ajoutez** (texte lisible seulement, 8 Mo au plus) ; les documents sont lus sur votre PC.
-
-À me renvoyer : le nombre et le type de sources, le modèle choisi et le temps total (comparé à l'estimation), une capture de la fiche, les chapitres mal classés (un détail marqué « Essentiel », ou l'inverse), les répétitions entre sections, les captures de vidéo absentes ou mal choisies, les points mal cités (mauvaise source, mauvais moment), et les fichiers PDF/Word qui n'ont pas pu être lus (message d'erreur).
-
-### 4.10 Envoyer une synthèse vers Notion (nouveau)
-C'est la seule fonction des projets qui utilise Internet, et **seulement quand vous cliquez**.
+### 4.9 Envoyer un compte rendu vers Notion (nouveau)
+C'est une fonction qui utilise Internet, et **seulement quand vous cliquez**.
 
 **Connecter Notion (une seule fois, 2 minutes)** :
 1. Dans le navigateur, ouvrez `notion.so/profile/integrations` → **Nouvelle intégration** → un nom (« Transcript Anything »), votre espace de travail, type **Interne** → **Enregistrer**.
@@ -223,11 +192,11 @@ C'est la seule fonction des projets qui utilise Internet, et **seulement quand v
 3. Dans Notion, ouvrez la page qui recevra les comptes rendus (par exemple « Veille ») → menu **•••** en haut à droite → **Connexions** → ajoutez votre intégration. Sans ce partage, l'application ne voit pas la page.
 4. Dans l'application : **Réglages → Intégrations → Notion**, collez la clé → **Connecter**. La clé est rangée dans le **Gestionnaire d'identification de Windows** (jamais dans un fichier). Puis **Choisir la page** et choisissez la page partagée à l'étape 3.
 
-**Envoyer** : dans un projet, onglet **Synthèse** → **Envoyer vers Notion** → **Envoyer vers Notion**. Une sous-page au nom du projet est créée : « En 30 secondes » en encadré, la carte des notions en liste, un titre par chapitre avec son niveau (⭐ Essentiel, 🔷 Important, 💬 Bon à savoir), « À retenir » en encadré, « À éviter / À faire », les actions, les **Détails** repliés, les captures de vidéo (envoyées à Notion), les liens vers les vidéos YouTube **au bon moment** (`&t=…`), la checklist en cases à cocher (vos cases déjà cochées le restent) et la liste des sources. Un message propose **Ouvrir dans Notion**. Si vous renvoyez le même projet plus tard, **la même page est mise à jour** (son contenu est remplacé). Si vous l'avez supprimée dans Notion, une nouvelle page est créée.
+**Envoyer** : **Bibliothèque** → ouvrez une transcription → onglet **Résumé** (le compte rendu) → **Envoyer vers Notion**. Cochez ou non **Ajouter la transcription**, puis **Envoyer vers Notion**. Une sous-page est créée sous la page choisie : le titre de la transcription, la date, le résumé (points clés, décisions, actions avec responsable et échéance en cases à cocher, questions ouvertes), puis, si la case est cochée, la transcription complète avec les locuteurs et l'heure de chaque passage. Un message propose **Ouvrir dans Notion**. Si vous renvoyez le même compte rendu plus tard, **la même page est mise à jour** (son contenu est remplacé). Si vous l'avez supprimée dans Notion, une nouvelle page est créée. Une transcription sans résumé ne peut être envoyée qu'avec la transcription.
 
 **Déconnecter** (Réglages → Intégrations) efface la clé du trousseau.
 
-À me renvoyer : une capture de la page Notion obtenue, le temps d'envoi pour un gros projet, et tout message d'erreur (par exemple « Notion ne trouve pas cette page »).
+À me renvoyer : une capture de la page Notion obtenue (avec et sans la transcription), le temps d'envoi pour une longue réunion, et tout message d'erreur (par exemple « Notion ne trouve pas cette page »).
 
 ## 5. En cas de problème
 Faites une capture d'écran du message et envoyez-la dans la conversation.

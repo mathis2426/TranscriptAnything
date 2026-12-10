@@ -113,7 +113,6 @@ pub enum SourceKind {
     Meeting,
     Dictation,
     File { path: String },
-    Url { url: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -167,21 +166,7 @@ pub enum Provenance {
         /// Catalog id of the transcription model.
         model: String,
     },
-    /// Subtitles published with the video, downloaded instead of
-    /// transcribing ([`SUBTITLES_ENGINE`]).
-    Subtitles {
-        /// Where they come from: [`SUBTITLES_ENGINE`] for YouTube.
-        engine: String,
-        /// Automatic captions of the platform (speech recognition on its
-        /// side) rather than subtitles written by the author.
-        automatic: bool,
-        /// Language code of the track (`fr`, `en-US`...).
-        lang: String,
-    },
 }
-
-/// [`Provenance::Subtitles::engine`] of YouTube subtitles.
-pub const SUBTITLES_ENGINE: &str = "youtube-subtitles";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Transcript {
@@ -224,15 +209,6 @@ mod tests {
 
     #[test]
     fn provenance_json_shape() {
-        let p = Provenance::Subtitles {
-            engine: SUBTITLES_ENGINE.into(),
-            automatic: true,
-            lang: "fr".into(),
-        };
-        assert_eq!(
-            serde_json::to_value(&p).unwrap(),
-            serde_json::json!({"kind":"subtitles","engine":"youtube-subtitles","automatic":true,"lang":"fr"})
-        );
         let asr = Provenance::Asr {
             model: "parakeet-tdt-0.6b-v3".into(),
         };

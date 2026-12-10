@@ -12,17 +12,17 @@ describe("Notion integration", () => {
 
   it("connects, needs a parent page, then updates the same page", async () => {
     const api = createMockNotion();
-    await expect(api.exportProject("pj-1", "fr")).rejects.toBeTruthy();
+    await expect(api.exportSummary("tr-1", "fr", true)).rejects.toBeTruthy();
     await expect(api.connect("nope")).rejects.toBeTruthy();
     const status = await api.connect("ntn_0123456789abcdefghijkl");
     expect(status.connected).toBe(true);
-    await expect(api.exportProject("pj-1", "fr")).rejects.toMatch(/page Notion/);
+    await expect(api.exportSummary("tr-1", "fr", true)).rejects.toMatch(/page Notion/);
 
-    const [page] = await api.search("cours");
-    expect(page?.title).toBe("Notes de cours");
+    const [page] = await api.search("réunion");
+    expect(page?.title).toBe("Comptes rendus de réunion");
     if (page) await api.setParent(page);
-    const first = await api.exportProject("pj-1", "fr");
-    const second = await api.exportProject("pj-1", "fr");
+    const first = await api.exportSummary("tr-1", "fr", true);
+    const second = await api.exportSummary("tr-1", "fr", true);
     expect(first.updated).toBe(false);
     expect(second.updated).toBe(true);
     expect(second.page_id).toBe(first.page_id);

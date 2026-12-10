@@ -5,16 +5,16 @@ import { libraryEn, libraryFr } from "./library";
 import { importEn, importFr } from "./import";
 import { meetingEn, meetingFr } from "./meeting";
 import { modelsEn, modelsFr } from "./models";
+import { readinessEn, readinessFr } from "./readiness";
 import { notionEn, notionFr } from "./notion";
-import { projectsEn, projectsFr } from "./projects";
 
 const fr = {
   ...modelsFr,
   ...dictationFr,
   ...libraryFr,
   ...importFr,
-  ...projectsFr,
   ...notionFr,
+  ...readinessFr,
   ...meetingFr,
   "app.name": "Transcript Anything",
   "app.tagline": "Transcription 100 % locale",
@@ -38,8 +38,8 @@ const fr = {
   "home.meetingHint": "Enregistrer et résumer",
   "home.dictation": "Une dictée",
   "home.dictationHint": "Parler au lieu de taper",
-  "home.import": "Un fichier ou une vidéo",
-  "home.importHint": "Audio, vidéo ou lien YouTube",
+  "home.import": "Un fichier audio ou vidéo",
+  "home.importHint": "Un enregistrement de votre ordinateur",
   "home.soon": "Bientôt",
   "home.recent": "Récemment",
   "home.seeAll": "Tout voir",
@@ -74,12 +74,6 @@ const fr = {
   "summary.unclear": "{count} passages peu clairs dans l'enregistrement.",
   "meeting.empty":
     "Enregistrez une visio sans bot : micro et audio système, locuteurs, chapitres et compte rendu structuré.",
-  "import.title": "Importer",
-  "import.empty": "Transcrivez un fichier audio ou vidéo, ou une URL YouTube, puis obtenez résumé et chapitres.",
-  "import.file": "Fichier audio ou vidéo",
-  "import.fileHint": "Glisser-déposer ou parcourir",
-  "import.url": "URL YouTube",
-  "import.urlHint": "Téléchargée uniquement à votre demande",
 
   "settings.title": "Réglages",
   "settings.subtitle": "Modèles de transcription, bibliothèque et apparence de l'application.",
@@ -218,8 +212,8 @@ const en: Messages = {
   ...dictationEn,
   ...libraryEn,
   ...importEn,
-  ...projectsEn,
   ...notionEn,
+  ...readinessEn,
   ...meetingEn,
   "app.name": "Transcript Anything",
   "app.tagline": "100% local transcription",
@@ -243,8 +237,8 @@ const en: Messages = {
   "home.meetingHint": "Record and summarise",
   "home.dictation": "A dictation",
   "home.dictationHint": "Speak instead of typing",
-  "home.import": "A file or a video",
-  "home.importHint": "Audio, video or YouTube link",
+  "home.import": "An audio or video file",
+  "home.importHint": "A recording from your computer",
   "home.soon": "Soon",
   "home.recent": "Recent",
   "home.seeAll": "See all",
@@ -278,12 +272,6 @@ const en: Messages = {
   "summary.unclear": "{count} unclear passages in the recording.",
   "meeting.empty":
     "Record a video call without a bot: microphone and system audio, speakers, chapters and structured minutes.",
-  "import.title": "Import",
-  "import.empty": "Transcribe an audio or video file, or a YouTube URL, then get a summary and chapters.",
-  "import.file": "Audio or video file",
-  "import.fileHint": "Drag and drop or browse",
-  "import.url": "YouTube URL",
-  "import.urlHint": "Downloaded only when you ask",
 
   "settings.title": "Settings",
   "settings.subtitle": "Transcription models, library and app appearance.",

@@ -7,7 +7,7 @@ Trois modes dans une seule application desktop (Windows en priorité, puis macOS
 - 🎙️ **Réunions** : capture micro + audio système (sans bot), identification des locuteurs, chapitres, compte rendu (décisions, actions).
 - ⌨️ **Dictée** : raccourci global, texte inséré dans n'importe quelle application, correction intelligente par LLM local.
 - 🔀 **Français + anglais mélangés**, même au sein d'une phrase, et **transcription live qui se corrige** (« lundi… non, mardi » → « mardi ») avec une latence réglable (Instantané / Équilibré / Précis).
-- 🎬 **Vidéos & YouTube** : import d'un fichier ou d'une URL, transcription, résumé, sous-titres.
+- 🎬 **Fichiers audio et vidéo** : import d'un fichier local, transcription, résumé, sous-titres.
 
 Le tout se connecte à vos outils via **MCP** (Claude Desktop, Cursor…), une **API locale** et l'export **Notion**.
 

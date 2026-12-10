@@ -1,13 +1,10 @@
-// Screens whose engine is not wired yet (phases from docs/04-plan-action.md):
-// Importer, and the Compte rendu preview built from the mockup
+// The Compte rendu preview built from the mockup
 // (docs/design/maquette-v2; the Compte rendu of a real transcript is
 // TranscriptScreen, this preview is shown for `#summary` without an id). The previews say so, their actions
 // are disabled and their content is the mockup's example.
 
-import { FileAudio, Link2 } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/misc";
 import { useT } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import { PreviewBadge, PreviewNotice, ScreenFrame, ScreenHeader } from "./EmptyState";
@@ -18,35 +15,6 @@ const SPEAKER_TONE: Record<ExampleTone, string> = {
   amber: "text-amber",
   cleaned: "text-cleaned",
 };
-
-export function ImportScreen() {
-  const t = useT();
-  const sources = [
-    { icon: FileAudio, title: t("import.file"), hint: t("import.fileHint") },
-    { icon: Link2, title: t("import.url"), hint: t("import.urlHint") },
-  ];
-  return (
-    <ScreenFrame>
-      <ScreenHeader title={t("import.title")} subtitle={t("import.empty")} back="home" />
-      <div className="grid gap-5 sm:grid-cols-2">
-        {sources.map(({ icon: Icon, title, hint }) => (
-          <div
-            key={title}
-            aria-disabled
-            className="flex flex-col items-start gap-3 rounded-2xl border border-dashed border-input px-6 py-6 text-left"
-          >
-            <span className="flex size-12 items-center justify-center rounded-full bg-cleaned-soft text-cleaned">
-              <Icon className="size-5" strokeWidth={1.8} aria-hidden />
-            </span>
-            <span className="text-base font-bold">{title}</span>
-            <span className="text-sm text-muted-foreground">{hint}</span>
-            <Badge variant="outline">{t("empty.comingIn", { phase: 2 })}</Badge>
-          </div>
-        ))}
-      </div>
-    </ScreenFrame>
-  );
-}
 
 // -------------------------------------------------------- Compte rendu
 

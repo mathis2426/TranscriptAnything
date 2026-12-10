@@ -4,11 +4,9 @@ use ta_models::download::DownloadError;
 
 use crate::sidecar::SidecarKind;
 
-/// Errors of the media layer (sidecars, extraction, YouTube).
+/// Errors of the media layer (sidecars, extraction).
 #[derive(Debug, thiserror::Error)]
 pub enum MediaError {
-    #[error("URL refusée : {0}")]
-    InvalidUrl(String),
     #[error("no official {kind} build for this platform ({platform})")]
     UnsupportedPlatform { kind: SidecarKind, platform: String },
     #[error("{0} is not installed")]

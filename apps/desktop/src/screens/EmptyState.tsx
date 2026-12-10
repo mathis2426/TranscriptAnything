@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 
 const NAV_LABEL: Record<NavId, MessageKey> = {
   home: "nav.home",
-  projects: "nav.projects",
   library: "nav.library",
   settings: "nav.settings",
 };

@@ -30,7 +30,8 @@ export interface NotionApi {
   disconnect(): Promise<NotionStatus>;
   search(query: string): Promise<PageRef[]>;
   setParent(page: PageRef): Promise<NotionStatus>;
-  exportProject(projectId: string, language: string): Promise<Exported>;
+  /** The Compte rendu of a library item, then its transcript when asked. */
+  exportSummary(transcriptId: string, language: string, includeTranscript: boolean): Promise<Exported>;
 }
 
 export const tauriNotionApi: NotionApi = {
@@ -40,7 +41,8 @@ export const tauriNotionApi: NotionApi = {
   disconnect: () => invoke<NotionStatus>("notion_disconnect"),
   search: (query) => invoke<PageRef[]>("notion_search", { query }),
   setParent: (page) => invoke<NotionStatus>("notion_set_parent", { page }),
-  exportProject: (projectId, language) => invoke<Exported>("notion_export_project", { projectId, language }),
+  exportSummary: (transcriptId, language, includeTranscript) =>
+    invoke<Exported>("notion_export_summary", { transcriptId, language, includeTranscript }),
 };
 
 /** Same rule as the Rust side: checked before anything is sent. */
@@ -53,8 +55,8 @@ export function createMockNotion(): NotionApi {
   let status: NotionStatus = { connected: false, bot: null, workspace: null, parent: null };
   const exported = new Map<string, string>();
   const pages: PageRef[] = [
-    { id: "p-cours", title: "Notes de cours", url: "https://www.notion.so/p-cours" },
-    { id: "p-veille", title: "Veille UI", url: "https://www.notion.so/p-veille" },
+    { id: "p-reunions", title: "Comptes rendus de réunion", url: "https://www.notion.so/p-reunions" },
+    { id: "p-notes", title: "Notes", url: "https://www.notion.so/p-notes" },
   ];
   return {
     demo: true,
@@ -78,12 +80,12 @@ export function createMockNotion(): NotionApi {
       status = { ...status, parent: page };
       return { ...status };
     },
-    exportProject: async (projectId) => {
+    exportSummary: async (transcriptId) => {
       if (!status.connected) throw "Notion n'est pas connecté.";
       if (!status.parent) throw "Choisissez d'abord la page Notion qui accueillera les comptes rendus.";
-      const updated = exported.has(projectId);
-      const id = exported.get(projectId) ?? `demo-${projectId}`;
-      exported.set(projectId, id);
+      const updated = exported.has(transcriptId);
+      const id = exported.get(transcriptId) ?? `demo-${transcriptId}`;
+      exported.set(transcriptId, id);
       return { page_id: id, url: `https://www.notion.so/${id}`, updated };
     },
   };

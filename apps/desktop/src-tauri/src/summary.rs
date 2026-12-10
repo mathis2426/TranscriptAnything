@@ -151,12 +151,6 @@ pub trait SummarySession: Send + Sync {
 pub trait SummaryBackend: Send + Sync {
     fn load(&self, transcript_id: &str) -> Result<Transcript, String>;
     fn plan(&self, profile: &LanguageProfile) -> Result<SummaryModel, Unavailable>;
-    /// Plans a given model (a project's choice); the default plans the
-    /// usual one.
-    fn plan_id(&self, model_id: &str) -> Result<SummaryModel, Unavailable> {
-        let _ = model_id;
-        self.plan(&LanguageProfile::default())
-    }
     fn start(&self, model: &SummaryModel) -> Result<Arc<dyn SummarySession>, String>;
     fn save(&self, transcript_id: &str, summary: &Summary) -> Result<(), String>;
 }
@@ -220,11 +214,6 @@ impl SummaryManager {
         }
     }
 
-    /// The engine the summaries use (shared with the project queue).
-    pub fn backend(&self) -> Arc<dyn SummaryBackend> {
-        Arc::clone(&self.backend)
-    }
-
     pub fn status(&self) -> SummaryStatus {
         let mut status = lock(&self.status).clone();
         status.queued = lock(&self.queue).iter().cloned().collect();
@@ -235,7 +224,7 @@ impl SummaryManager {
         self.output.status(&self.status());
     }
 
-    /// A summary the user did not ask for (after an import, for a project):
+    /// A summary the user did not ask for (after an import):
     /// started now when possible, else queued until the running summary
     /// ends or the missing model is downloaded ([`Self::start_next`]).
     /// Returns `true` when it started now.
@@ -699,86 +688,6 @@ pub fn plan_model(
     }
 }
 
-/// Plans one given model (the model chosen for a project). Its placement
-/// is the calibration's when it planned this model (post-meeting plan,
-/// else live plan), else `machine` (the memory planner on this computer:
-/// a 9B on a 6 GB card is split between the card and the RAM), else the
-/// processor.
-pub fn plan_model_id(
-    root: Option<&Path>,
-    catalog: &Catalog,
-    runtime: Option<&ModelEntry>,
-    chosen: Option<&ChosenConfiguration>,
-    model_id: &str,
-    machine: &dyn Fn(&ModelEntry) -> Option<LaunchPlacement>,
-) -> Result<SummaryModel, Unavailable> {
-    let entry = catalog
-        .get(model_id)
-        .filter(|e| e.runtime == Some(ModelRuntime::LlamaCpp))
-        .ok_or_else(|| Unavailable {
-            message: format!("Modèle inconnu : {model_id}."),
-            missing: Vec::new(),
-        })?;
-    let (Some(runtime), Some(root)) = (runtime, root) else {
-        return Err(Unavailable {
-            message: "Le moteur d'IA locale n'est pas disponible sur ce système.".into(),
-            missing: Vec::new(),
-        });
-    };
-    let server = crate::llm::locate_runtime(root, runtime);
-    let model = crate::llm::locate_gguf(root, entry);
-    let (Ok(server), Ok(model)) = (server.as_ref(), model) else {
-        let mut missing = Vec::new();
-        if server.is_err() {
-            missing.push(runtime_missing(runtime));
-        }
-        missing.push(missing_of(entry));
-        return Err(Unavailable {
-            message: format!(
-                "« {} » n'est pas installé : téléchargez-le depuis l'écran « Modèles ».",
-                entry.name
-            ),
-            missing,
-        });
-    };
-    let planned = chosen.map(|c| &c.configuration).and_then(|config| {
-        [PlanRole::Summary, PlanRole::Cleaning]
-            .into_iter()
-            .find_map(|role| crate::llm::planned_placement_for(config, model_id, role).ok()?)
-    });
-    let placement = planned.or_else(|| machine(entry)).unwrap_or_default();
-    let variant = crate::llm::runtime_variant();
-    Ok(SummaryModel {
-        id: entry.id.clone(),
-        name: entry.name.clone(),
-        placement: crate::llm::placement_label(&placement, variant),
-        launch: Some(CleaningLaunch {
-            server: server.clone(),
-            model,
-            model_name: entry.name.clone(),
-            placement,
-            variant,
-        }),
-    })
-}
-
-/// Placement of `entry` alone after a meeting on this computer (memory
-/// planner, hardware probed once).
-pub fn machine_placement(
-    entry: &ModelEntry,
-    models_root: Option<&Path>,
-) -> Option<LaunchPlacement> {
-    static BUDGET: std::sync::OnceLock<ta_models::MemoryBudget> = std::sync::OnceLock::new();
-    let budget = BUDGET.get_or_init(|| {
-        ta_models::MemoryBudget::from_hardware(&ta_models::hardware::HardwareInfo::detect(
-            models_root,
-        ))
-    });
-    let request = ta_models::calibration::request_for(entry, PlanRole::Summary)?;
-    let plan = ta_models::memory::plan_phase(budget, &[request], ta_models::Phase::PostMeeting);
-    plan.get(PlanRole::Summary)?.placement.to_launch()
-}
-
 // --- The app backend -----------------------------------------------------
 
 /// Real backend: the library, the models folder, llama-server.
@@ -789,36 +698,7 @@ pub struct DiskBackend<R: Runtime> {
     config_dir: Option<PathBuf>,
 }
 
-/// One local AI engine at a time (a 6 GB card holds one model): the
-/// summaries and the project queue take turns.
-pub mod gate {
-    use std::sync::{Condvar, Mutex};
-
-    static BUSY: Mutex<bool> = Mutex::new(false);
-    static FREED: Condvar = Condvar::new();
-
-    /// Held while an engine runs; released on drop.
-    pub struct Pass(());
-
-    /// Waits until no other engine runs.
-    pub fn acquire() -> Pass {
-        let mut busy = BUSY.lock().unwrap_or_else(|e| e.into_inner());
-        while *busy {
-            busy = FREED.wait(busy).unwrap_or_else(|e| e.into_inner());
-        }
-        *busy = true;
-        Pass(())
-    }
-
-    impl Drop for Pass {
-        fn drop(&mut self) {
-            *BUSY.lock().unwrap_or_else(|e| e.into_inner()) = false;
-            FREED.notify_one();
-        }
-    }
-}
-
-struct EngineSession(crate::llm::SummaryEngine, #[allow(dead_code)] gate::Pass);
+struct EngineSession(crate::llm::SummaryEngine);
 
 impl SummarySession for EngineSession {
     fn client(&self) -> Arc<dyn LlmClient> {
@@ -849,31 +729,13 @@ impl<R: Runtime> SummaryBackend for DiskBackend<R> {
         )
     }
 
-    fn plan_id(&self, model_id: &str) -> Result<SummaryModel, Unavailable> {
-        let catalog = crate::models::catalog().map_err(|e| Unavailable {
-            message: format!("Catalogue des modèles illisible : {}", e.message),
-            missing: Vec::new(),
-        })?;
-        let chosen = crate::engines::read_chosen(self.config_dir.as_deref());
-        let root = self.models_root.as_deref();
-        plan_model_id(
-            root,
-            catalog,
-            crate::llm::runtime_entry(),
-            chosen.as_ref(),
-            model_id,
-            &|entry| machine_placement(entry, root),
-        )
-    }
-
     fn start(&self, model: &SummaryModel) -> Result<Arc<dyn SummarySession>, String> {
         let launch = model
             .launch
             .as_ref()
             .ok_or("Modèle de résumé introuvable.")?;
-        let pass = gate::acquire();
         crate::llm::start_summary(launch)
-            .map(|engine| Arc::new(EngineSession(engine, pass)) as Arc<dyn SummarySession>)
+            .map(|engine| Arc::new(EngineSession(engine)) as Arc<dyn SummarySession>)
             .map_err(|e| format!("Le résumé n'a pas pu démarrer : {e}."))
     }
 
@@ -921,13 +783,11 @@ pub fn auto_start<R: Runtime>(app: &AppHandle<R>, transcript_id: &str) {
     }
 }
 
-/// A model finished downloading: start the queued summaries, and wake the
-/// project queue.
+/// A model finished downloading: start the queued summaries.
 pub fn on_model_downloaded<R: Runtime>(app: &AppHandle<R>) {
     if let Some(manager) = app.try_state::<SummaryManager>() {
         manager.start_next();
     }
-    crate::project::wake(app);
 }
 
 #[tauri::command]

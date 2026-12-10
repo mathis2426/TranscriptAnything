@@ -1,10 +1,10 @@
-// Strings of the « Un fichier ou une vidéo » screen (ImportScreen.tsx).
+// Strings of the « Un fichier audio ou vidéo » screen (ImportScreen.tsx).
 // Kept apart from messages.ts to limit merge conflicts; spread into it.
 
 export const importFr = {
-  "importer.title": "Un fichier ou une vidéo",
+  "importer.title": "Un fichier audio ou vidéo",
   "importer.subtitle":
-    "Transcrivez un fichier audio ou vidéo de votre PC, ou une vidéo YouTube. La transcription se fait sur votre ordinateur : Internet ne sert qu'à télécharger la vidéo et les outils, quand vous le demandez.",
+    "Transcrivez un fichier audio ou vidéo de votre PC, par exemple une réunion enregistrée. La transcription se fait sur votre ordinateur : Internet ne sert qu'à télécharger l'outil de lecture des fichiers, quand vous le demandez.",
   "importer.demo": "Aperçu hors de l'application : la transcription est simulée.",
 
   "importer.drop.title": "Déposez un fichier audio ou vidéo ici",
@@ -12,12 +12,6 @@ export const importFr = {
   "importer.drop.pick": "Choisir un fichier",
   "importer.drop.change": "Changer",
   "importer.drop.clear": "Retirer le fichier",
-  "importer.or": "ou",
-  "importer.url.label": "Lien d'une vidéo YouTube",
-  "importer.url.placeholder": "https://www.youtube.com/watch?v=…",
-  "importer.url.invalid": "Ce lien ne ressemble pas à une adresse YouTube.",
-  "importer.url.note":
-    "La vidéo est téléchargée seulement pour être transcrite, puis effacée. Respectez les droits de son auteur.",
   "importer.profile": "Langue parlée",
 
   "importer.models.title": "Modèles nécessaires",
@@ -33,17 +27,10 @@ export const importFr = {
   "importer.start": "Transcrire",
 
   "importer.running": "Transcription en cours",
-  "importer.step.tools": "Téléchargement des outils",
-  "importer.step.subtitles": "Sous-titres de YouTube",
-  "importer.subtitles.option": "Utiliser les sous-titres de YouTube quand ils existent (beaucoup plus rapide)",
-  "importer.subtitles.hint":
-    "Seul le fichier de sous-titres est téléchargé : ni la vidéo, ni les modèles de transcription. Sans sous-titres, la vidéo est transcrite sur votre ordinateur.",
+  "importer.step.tools": "Téléchargement de l'outil de lecture",
   "importer.result.textSource": "Source du texte : {source}",
-  "importer.provenance.author": "Sous-titres de l'auteur",
-  "importer.provenance.auto": "Sous-titres automatiques de YouTube",
   "importer.provenance.asr": "Transcription locale",
   "importer.result.openSummary": "Voir le compte rendu",
-  "importer.step.video": "Téléchargement de la vidéo",
   "importer.step.extract": "Extraction du son",
   "importer.step.models": "Chargement des modèles",
   "importer.step.transcribe": "Transcription",
@@ -51,7 +38,7 @@ export const importFr = {
   "importer.state.active": "en cours",
   "importer.state.pending": "à venir",
   "importer.state.stopped": "interrompu",
-  "importer.toolsOnce": "Une seule fois : les outils restent ensuite sur votre PC.",
+  "importer.toolsOnce": "Une seule fois : l'outil reste ensuite sur votre PC.",
   "importer.percent": "{percent} %",
   "importer.eta.minutes": "Environ {minutes} min restantes",
   "importer.eta.soon": "Moins d'une minute restante",
@@ -70,9 +57,7 @@ export const importFr = {
   "importer.result.redecoded": "{count} passages vérifiés par un second modèle",
   "importer.result.failed": "{count} passages n'ont pas pu être transcrits",
   "importer.result.empty": "Aucune parole détectée dans ce fichier.",
-  "importer.source.youtube": "YouTube",
   "importer.source.file": "Fichier",
-  "importer.chapters": "Chapitres",
   "importer.transcript": "Transcription",
   "importer.copy": "Tout copier",
   "importer.copied": "Transcription copiée",
@@ -82,9 +67,9 @@ export const importFr = {
 };
 
 export const importEn: Record<keyof typeof importFr, string> = {
-  "importer.title": "A file or a video",
+  "importer.title": "An audio or video file",
   "importer.subtitle":
-    "Transcribe an audio or video file from your PC, or a YouTube video. Transcription runs on your computer: the Internet is only used to download the video and the tools, when you ask.",
+    "Transcribe an audio or video file from your PC, such as a recorded meeting. Transcription runs on your computer: the Internet is only used to download the file-reading tool, when you ask.",
   "importer.demo": "Preview outside the app: the transcription is simulated.",
 
   "importer.drop.title": "Drop an audio or video file here",
@@ -92,11 +77,6 @@ export const importEn: Record<keyof typeof importFr, string> = {
   "importer.drop.pick": "Choose a file",
   "importer.drop.change": "Change",
   "importer.drop.clear": "Remove the file",
-  "importer.or": "or",
-  "importer.url.label": "Link to a YouTube video",
-  "importer.url.placeholder": "https://www.youtube.com/watch?v=…",
-  "importer.url.invalid": "This link does not look like a YouTube address.",
-  "importer.url.note": "The video is only downloaded to be transcribed, then deleted. Respect its author's rights.",
   "importer.profile": "Spoken language",
 
   "importer.models.title": "Required models",
@@ -112,17 +92,10 @@ export const importEn: Record<keyof typeof importFr, string> = {
   "importer.start": "Transcribe",
 
   "importer.running": "Transcribing",
-  "importer.step.tools": "Downloading the tools",
-  "importer.step.subtitles": "YouTube subtitles",
-  "importer.subtitles.option": "Use YouTube's subtitles when there are some (much faster)",
-  "importer.subtitles.hint":
-    "Only the subtitle file is downloaded: neither the video nor the transcription models. Without subtitles, the video is transcribed on your computer.",
+  "importer.step.tools": "Downloading the file-reading tool",
   "importer.result.textSource": "Text source: {source}",
-  "importer.provenance.author": "Author's subtitles",
-  "importer.provenance.auto": "YouTube automatic captions",
   "importer.provenance.asr": "Local transcription",
   "importer.result.openSummary": "See the summary",
-  "importer.step.video": "Downloading the video",
   "importer.step.extract": "Extracting the audio",
   "importer.step.models": "Loading the models",
   "importer.step.transcribe": "Transcription",
@@ -130,7 +103,7 @@ export const importEn: Record<keyof typeof importFr, string> = {
   "importer.state.active": "in progress",
   "importer.state.pending": "to come",
   "importer.state.stopped": "stopped",
-  "importer.toolsOnce": "Only once: the tools then stay on your PC.",
+  "importer.toolsOnce": "Only once: the tool then stays on your PC.",
   "importer.percent": "{percent}%",
   "importer.eta.minutes": "About {minutes} min left",
   "importer.eta.soon": "Less than a minute left",
@@ -149,9 +122,7 @@ export const importEn: Record<keyof typeof importFr, string> = {
   "importer.result.redecoded": "{count} passages checked by a second model",
   "importer.result.failed": "{count} passages could not be transcribed",
   "importer.result.empty": "No speech detected in this file.",
-  "importer.source.youtube": "YouTube",
   "importer.source.file": "File",
-  "importer.chapters": "Chapters",
   "importer.transcript": "Transcript",
   "importer.copy": "Copy all",
   "importer.copied": "Transcript copied",

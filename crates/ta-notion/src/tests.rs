@@ -2,11 +2,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use ta_core::project::{Anchor, KeyPoint, OutlineItem, ProjectSynthesis, SourceRef, Theme};
+use ta_core::transcript::Transcript;
 
 use crate::blocks::{MAX_TEXT_CHARS, rich_text};
 use crate::*;
-use std::path::Path;
 
 type Handler = Box<dyn Fn(&Request, usize) -> Response + Send + Sync>;
 
@@ -273,91 +272,42 @@ fn long_texts_are_split_into_pieces_of_2000_characters() {
     assert!(items[0]["text"].get("link").is_none());
 }
 
-#[test]
-fn youtube_links_start_at_the_cited_second() {
-    assert_eq!(
-        youtube_at("https://www.youtube.com/watch?v=abc&t=10s", 95.8),
-        "https://www.youtube.com/watch?v=abc&t=95s"
-    );
-    assert_eq!(
-        youtube_at("https://youtu.be/abc", 3.0),
-        "https://youtu.be/abc?t=3s"
-    );
+fn meeting() -> Transcript {
+    let json = json!({
+        "id": "m1", "title": "Point budget", "source": { "kind": "meeting" },
+        "created_at": "2026-12-10T09:00:00Z", "duration": 120.0,
+        "profile": { "kind": "french" },
+        "speakers": [
+            { "id": 0, "label": "Locuteur 1", "name": "Alice", "track": null },
+            { "id": 1, "label": "Locuteur 2", "name": null, "track": null }
+        ],
+        "segments": [
+            { "id": 1, "rev": 1, "state": "sealed", "track": "mic", "speaker": 0,
+              "words": [{ "text": "Bonjour", "t0": 1.0, "t1": 1.5, "confidence": null, "lang": null }],
+              "stable_len": 1, "edits": [] },
+            { "id": 2, "rev": 1, "state": "sealed", "track": "mic", "speaker": 1,
+              "words": [{ "text": "Salut", "t0": 75.0, "t1": 75.5, "confidence": null, "lang": null }],
+              "stable_len": 1, "edits": [] }
+        ],
+        "chapters": [],
+        "summary": {
+            "overview": "Budget 2027.",
+            "key_points": ["Hausse de 5 %"],
+            "decisions": ["Valider le budget"],
+            "actions": [
+                { "what": "Envoyer le fichier", "owner": "Alice", "due": "vendredi", "t": 80.0 },
+                { "what": "Relire", "owner": null, "due": null, "t": null }
+            ],
+            "open_questions": ["Quel périmètre ?"]
+        }
+    });
+    serde_json::from_value(json).unwrap()
 }
 
-#[test]
-fn the_report_cites_its_sources_with_links_and_places() {
-    let synthesis = ProjectSynthesis {
-        overview: "Deux sources sur la mise en page.".into(),
-        themes: vec![Theme {
-            title: "Grilles".into(),
-            summary: "Aligner les éléments.".into(),
-            points: vec![KeyPoint {
-                text: "Utiliser une grille de 8 px.".into(),
-                refs: vec![
-                    SourceRef {
-                        source_id: "v".into(),
-                        anchor: Some(Anchor::Time { t: 754.0 }),
-                    },
-                    SourceRef {
-                        source_id: "d".into(),
-                        anchor: Some(Anchor::Page { page: 3 }),
-                    },
-                ],
-            }],
-        }],
-        outline: vec![OutlineItem {
-            title: "Introduction".into(),
-            points: vec!["Pourquoi une grille".into()],
-        }],
-        generated_at: "2026-12-10T10:00:00Z".into(),
-        source_ids: vec!["v".into(), "d".into()],
-        fallback: false,
-        course: None,
-    };
-    let sources = [
-        ReportSource {
-            id: "v".into(),
-            title: "Les grilles en UI".into(),
-            url: Some("https://www.youtube.com/watch?v=abc".into()),
-        },
-        ReportSource {
-            id: "d".into(),
-            title: "charte.pdf".into(),
-            url: None,
-        },
-        ReportSource {
-            id: "unused".into(),
-            title: "Pas cité".into(),
-            url: None,
-        },
-    ];
-    let doc = project_report(
-        "UI design",
-        &synthesis,
-        &sources,
-        "10/12/2026",
-        &Labels::french(),
-    );
-    assert_eq!(doc.title, "UI design");
-    let json: Vec<Value> = doc.blocks.iter().map(Block::to_json).collect();
-    let text = serde_json::to_string(&json).unwrap();
-    assert!(text.contains("Synthèse de 2 source(s)"));
-    assert!(text.contains("https://www.youtube.com/watch?v=abc&t=754s"));
-    assert!(text.contains("Les grilles en UI · 12:34"));
-    assert!(text.contains("charte.pdf · p. 3"));
-    assert!(!text.contains("Pas cité"));
-    let outline = json
+fn headings(doc: &Document) -> Vec<String> {
+    doc.blocks
         .iter()
-        .find(|b| b["type"] == "numbered_list_item")
-        .unwrap();
-    assert_eq!(
-        outline["numbered_list_item"]["children"][0]["bulleted_list_item"]["rich_text"][0]["text"]
-            ["content"],
-        "Pourquoi une grille"
-    );
-    let headings: Vec<_> = json
-        .iter()
+        .map(Block::to_json)
         .filter(|b| b["type"] == "heading_2")
         .map(|b| {
             b["heading_2"]["rich_text"][0]["text"]["content"]
@@ -365,8 +315,46 @@ fn the_report_cites_its_sources_with_links_and_places() {
                 .unwrap()
                 .to_owned()
         })
-        .collect();
-    assert_eq!(headings, ["Vue d'ensemble", "Thèmes", "Trame", "Sources"]);
+        .collect()
 }
 
-mod course;
+#[test]
+fn the_report_has_the_summary_then_the_transcript_on_demand() {
+    let t = meeting();
+    let doc = transcript_report(&t, "10/12/2026", true, &Labels::french());
+    assert_eq!(doc.title, "Point budget");
+    assert_eq!(
+        headings(&doc),
+        [
+            "Vue d'ensemble",
+            "Points clés",
+            "Décisions",
+            "Actions",
+            "Questions ouvertes",
+            "Transcription"
+        ]
+    );
+    let text =
+        serde_json::to_string(&doc.blocks.iter().map(Block::to_json).collect::<Vec<_>>()).unwrap();
+    assert!(text.contains("Compte rendu du 10/12/2026"));
+    assert!(text.contains("Envoyer le fichier (responsable : Alice, échéance : vendredi)"));
+    assert!(text.contains("\"to_do\""));
+    assert!(text.contains("00:01 · Alice"));
+    assert!(text.contains("01:15 · Locuteur 2"));
+    assert!(text.contains("Salut"));
+
+    let without = transcript_report(&t, "10/12/2026", false, &Labels::english());
+    assert_eq!(headings(&without)[0], "Overview");
+    assert!(!headings(&without).contains(&"Transcript".to_owned()));
+    assert!(
+        !serde_json::to_string(
+            &without
+                .blocks
+                .iter()
+                .map(Block::to_json)
+                .collect::<Vec<_>>()
+        )
+        .unwrap()
+        .contains("Salut")
+    );
+}
