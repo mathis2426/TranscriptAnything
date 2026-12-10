@@ -93,8 +93,7 @@ export interface Segment {
 export type SourceKind =
   | { kind: "meeting" }
   | { kind: "dictation" }
-  | { kind: "file"; path: string }
-  | { kind: "url"; url: string };
+  | { kind: "file"; path: string };
 
 export interface Chapter {
   title: string;
@@ -129,8 +128,7 @@ export interface SummarySection {
 
 /** Where the text comes from (`ta_core::transcript::Provenance`). */
 export type Provenance =
-  | { kind: "asr"; model: string }
-  | { kind: "subtitles"; engine: string; automatic: boolean; lang: string };
+  | { kind: "asr"; model: string };
 
 export interface Transcript {
   id: string;
@@ -178,7 +176,6 @@ export const PRESET_SLIDER_VALUE: Record<LatencyPreset, number> = {
 
 export type JobKind =
   | { kind: "transcribe_file"; path: string }
-  | { kind: "transcribe_url"; url: string }
   | { kind: "meeting" }
   | { kind: "dictation" };
 
@@ -376,8 +373,6 @@ export function isProvenance(v: unknown): v is Provenance {
   switch (v.kind) {
     case "asr":
       return isStr(v.model);
-    case "subtitles":
-      return isStr(v.engine) && typeof v.automatic === "boolean" && isStr(v.lang);
     default:
       return false;
   }
@@ -401,8 +396,6 @@ function isSourceKind(v: unknown): v is SourceKind {
       return true;
     case "file":
       return isStr(v.path);
-    case "url":
-      return isStr(v.url);
     default:
       return false;
   }
@@ -434,8 +427,6 @@ export function isJobKind(v: unknown): v is JobKind {
   switch (v.kind) {
     case "transcribe_file":
       return isStr(v.path);
-    case "transcribe_url":
-      return isStr(v.url);
     case "meeting":
     case "dictation":
       return true;

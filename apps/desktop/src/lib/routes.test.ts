@@ -3,11 +3,9 @@ import {
   NAV_IDS,
   SCREEN_IDS,
   hrefOf,
-  hrefOfProject,
   hrefOfTranscriptAt,
   navFor,
   parentOf,
-  projectIdFromHash,
   screenFromHash,
   transcriptIdFromHash,
   transcriptQueryFromHash,
@@ -38,8 +36,8 @@ describe("screenFromHash", () => {
 });
 
 describe("navigation tree", () => {
-  it("has four sidebar entries", () => {
-    expect(NAV_IDS).toEqual(["home", "projects", "library", "settings"]);
+  it("has three sidebar entries", () => {
+    expect(NAV_IDS).toEqual(["home", "library", "settings"]);
   });
 
   it("puts every screen under a sidebar entry", () => {
@@ -62,15 +60,7 @@ describe("navigation tree", () => {
   });
 });
 
-describe("projects and timed links", () => {
-  it("hangs a project under « Projets »", () => {
-    expect(navFor("project")).toBe("projects");
-    expect(parentOf("project")).toBe("projects");
-    expect(screenFromHash(hrefOfProject("pj 1"))).toBe("project");
-    expect(projectIdFromHash(hrefOfProject("pj 1"))).toBe("pj 1");
-    expect(projectIdFromHash("#projects")).toBeNull();
-  });
-
+describe("timed links", () => {
   it("opens a transcript at a time or on a tab", () => {
     const href = hrefOfTranscriptAt("tr-1", { t: 754.6, tab: "transcript" });
     expect(href).toBe("#summary/tr-1?tab=transcript&t=754");

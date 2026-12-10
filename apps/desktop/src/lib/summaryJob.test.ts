@@ -69,37 +69,29 @@ describe("mock summary", () => {
   });
 });
 
-describe("YouTube subtitles in the import mock", () => {
+describe("import mock", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  const url = { kind: "url" as const, url: "https://youtu.be/dQw4w9WgXcQ" };
+  const file = { kind: "file" as const, path: "C:\\reunions\\point.mp4" };
 
-  it("uses the subtitles by default: no download, no transcription", async () => {
+  it("transcribes the file locally, tool download first", async () => {
     const backend = createMockImportBackend();
     let finished: unknown = null;
     backend.subscribe({ status: () => undefined, jobEvent: () => undefined, finished: (t) => (finished = t), drop: () => undefined });
-    const started = await backend.start(url, { kind: "french" }, { use_subtitles: true });
-    expect(started.steps).toEqual(["tools", "subtitles"]);
+    const started = await backend.start(file, { kind: "french" });
+    expect(started.steps).toEqual(["tools", "extract", "models", "transcribe"]);
     await vi.advanceTimersByTimeAsync(60_000);
     const done = await backend.status();
     expect(isImportStatus(done)).toBe(true);
     expect(done.phase).toBe("finished");
-    expect(done.report).toBeNull();
-    expect(done.provenance).toEqual({ kind: "subtitles", engine: "youtube-subtitles", automatic: true, lang: "fr" });
+    expect(done.provenance).toEqual({ kind: "asr", model: "qwen3-asr-0.6b" });
     expect(isTranscript(finished)).toBe(true);
-  });
-
-  it("transcribes locally when the option is off", async () => {
-    const backend = createMockImportBackend();
-    const started = await backend.start(url, { kind: "french" }, { use_subtitles: false });
-    expect(started.steps).toEqual(["tools", "video", "extract", "models", "transcribe"]);
-    await backend.cancel();
   });
 
   it("older statuses without provenance stay valid", () => {
     const status = idleStatus({ kind: "french" });
     delete status.provenance;
-    expect(isImportStatus({ ...status, steps: ["subtitles"], step: "subtitles" })).toBe(true);
+    expect(isImportStatus({ ...status, steps: ["extract"], step: "extract" })).toBe(true);
   });
 });

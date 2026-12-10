@@ -1,8 +1,10 @@
-// « Envoyer vers Notion » of a project report: checks the connection and
-// the parent page (chosen here if needed), then sends on the user's click.
+// « Envoyer vers Notion » of one library item (Compte rendu view): checks the
+// connection and the parent page (chosen here if needed), then sends the
+// Compte rendu — and, if ticked, the transcript with speakers and
+// timestamps — on the user's click. A second send updates the same page.
 
 import { LoaderCircle, Send } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { NotionPagePicker, openExternal } from "@/components/notion/NotionPagePicker";
 import { Button } from "@/components/ui/button";
@@ -12,21 +14,14 @@ import { type NotionStatus, notionApi } from "@/lib/notionApi";
 import { usePreferences, useT } from "@/lib/preferences";
 import { hrefOf } from "@/lib/routes";
 
-export function NotionExportButton({
-  projectId,
-  disabled,
-  primary,
-}: {
-  projectId: string;
-  disabled?: boolean;
-  /** Main action of the screen (filled button). */
-  primary?: boolean;
-}) {
+export function NotionExportButton({ transcriptId, disabled }: { transcriptId: string; disabled?: boolean }) {
   const t = useT();
+  const id = useId();
   const { locale } = usePreferences();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<NotionStatus | null>(null);
   const [sending, setSending] = useState(false);
+  const [withTranscript, setWithTranscript] = useState(true);
 
   const openDialog = () => {
     setOpen(true);
@@ -39,7 +34,7 @@ export function NotionExportButton({
   const send = () => {
     setSending(true);
     notionApi
-      .exportProject(projectId, locale)
+      .exportSummary(transcriptId, locale, withTranscript)
       .then((r) => {
         setOpen(false);
         toast.success(r.updated ? t("notion.updated") : t("notion.sent"), {
@@ -52,7 +47,7 @@ export function NotionExportButton({
 
   return (
     <>
-      <Button variant={primary ? "default" : "outline"} size="sm" onClick={openDialog} disabled={disabled || sending}>
+      <Button variant="outline" onClick={openDialog} disabled={disabled || sending}>
         {sending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Send aria-hidden />}
         {t("notion.send")}
       </Button>
@@ -89,6 +84,24 @@ export function NotionExportButton({
                   }
                 />
               )}
+              <div className="flex items-start gap-3">
+                <input
+                  id={`${id}-transcript`}
+                  type="checkbox"
+                  checked={withTranscript}
+                  onChange={(e) => setWithTranscript(e.target.checked)}
+                  aria-describedby={`${id}-transcript-hint`}
+                  className="mt-1 size-4 shrink-0 accent-primary"
+                />
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={`${id}-transcript`} className="font-medium">
+                    {t("notion.withTranscript")}
+                  </label>
+                  <p id={`${id}-transcript-hint`} className="text-sm text-muted-foreground">
+                    {t("notion.withTranscriptHint")}
+                  </p>
+                </div>
+              </div>
             </div>
           )}
           <DialogFooter>

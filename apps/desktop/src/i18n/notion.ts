@@ -1,10 +1,10 @@
-// Strings of the Notion integration (Réglages → Intégrations, export of a
-// project). Spread into messages.ts.
+// Strings of the Notion integration (Réglages → Intégrations, export of the
+// Compte rendu of a library item). Spread into messages.ts.
 
 export const notionFr = {
   "settings.integrations": "Intégrations",
   "notion.title": "Notion",
-  "notion.hint": "Envoyez la synthèse d'un projet vers une page Notion. Rien n'est envoyé sans votre clic.",
+  "notion.hint": "Envoyez le compte rendu d'une réunion, d'une dictée ou d'un fichier vers une page Notion. Rien n'est envoyé sans votre clic.",
   "notion.connectedAs": "Connecté à l'espace « {workspace} »",
   "notion.connected": "Connecté à Notion",
   "notion.notConnected": "Pas encore connecté",
@@ -30,16 +30,18 @@ export const notionFr = {
   "notion.connectedToast": "Notion est connecté.",
   "notion.send": "Envoyer vers Notion",
   "notion.sending": "Envoi vers Notion…",
-  "notion.sent": "Synthèse envoyée vers Notion.",
+  "notion.sent": "Compte rendu envoyé vers Notion.",
   "notion.updated": "Page Notion mise à jour.",
   "notion.open": "Ouvrir dans Notion",
   "notion.setupFirst": "Connectez d'abord Notion dans Réglages → Intégrations.",
   "notion.setupLink": "Ouvrir les réglages",
   "notion.dialogTitle": "Envoyer vers Notion",
   "notion.dialogBody":
-    "La synthèse sera créée comme sous-page de la page choisie. Si elle a déjà été envoyée, la même page est mise à jour.",
+    "Le compte rendu (titre, date, résumé, décisions, actions, questions ouvertes) sera créé comme sous-page de la page choisie. S'il a déjà été envoyé, la même page est mise à jour.",
   "notion.cancel": "Annuler",
   "notion.demo": "Aperçu : rien n'est envoyé.",
+  "notion.withTranscript": "Ajouter la transcription",
+  "notion.withTranscriptHint": "Le texte complet est ajouté sous le compte rendu, avec les locuteurs et les horodatages.",
 } as const;
 
 export type NotionMessageKey = keyof typeof notionFr;
@@ -47,7 +49,7 @@ export type NotionMessageKey = keyof typeof notionFr;
 export const notionEn: Record<NotionMessageKey, string> = {
   "settings.integrations": "Integrations",
   "notion.title": "Notion",
-  "notion.hint": "Send the synthesis of a project to a Notion page. Nothing is sent without your click.",
+  "notion.hint": "Send the summary of a meeting, a dictation or a file to a Notion page. Nothing is sent without your click.",
   "notion.connectedAs": "Connected to the “{workspace}” workspace",
   "notion.connected": "Connected to Notion",
   "notion.notConnected": "Not connected yet",
@@ -72,14 +74,16 @@ export const notionEn: Record<NotionMessageKey, string> = {
   "notion.connectedToast": "Notion is connected.",
   "notion.send": "Send to Notion",
   "notion.sending": "Sending to Notion…",
-  "notion.sent": "Synthesis sent to Notion.",
+  "notion.sent": "Summary sent to Notion.",
   "notion.updated": "Notion page updated.",
   "notion.open": "Open in Notion",
   "notion.setupFirst": "Connect Notion first in Settings → Integrations.",
   "notion.setupLink": "Open settings",
   "notion.dialogTitle": "Send to Notion",
   "notion.dialogBody":
-    "The synthesis is created as a sub-page of the chosen page. If it was sent before, the same page is updated.",
+    "The summary (title, date, overview, decisions, actions, open questions) is created as a sub-page of the chosen page. If it was sent before, the same page is updated.",
   "notion.cancel": "Cancel",
   "notion.demo": "Preview: nothing is sent.",
+  "notion.withTranscript": "Add the transcript",
+  "notion.withTranscriptHint": "The full text is added below the summary, with speakers and timestamps.",
 };

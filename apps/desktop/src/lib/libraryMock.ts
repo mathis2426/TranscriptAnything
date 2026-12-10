@@ -50,7 +50,7 @@ function demo(
   source: SourceKind,
   origin: Origin,
   segments: Segment[],
-  extra: { speakers?: Speaker[]; summary?: Summary; chapters?: Transcript["chapters"] } = {},
+  extra: { speakers?: Speaker[]; summary?: Summary } = {},
 ): Demo {
   return {
     origin,
@@ -63,7 +63,7 @@ function demo(
       profile: { kind: "fr_en_mixed" },
       speakers: extra.speakers ?? [],
       segments,
-      chapters: extra.chapters ?? [],
+      chapters: [],
       summary: extra.summary ?? null,
     },
   };
@@ -114,16 +114,15 @@ export function demoTranscripts(): Demo[] {
     ]),
     demo(
       "demo-import",
-      "Tutoriel — Diarisation en local",
+      "Réunion d'équipe (enregistrement)",
       30,
       734,
-      { kind: "url", url: "https://www.youtube.com/watch?v=demo" },
+      { kind: "file", path: "C:\\Users\\Vous\\Vidéos\\Réunion d'équipe.mp4" },
       "import",
       [
-        segment(1, null, 0, "Dans ce tutoriel, on va voir comment séparer les locuteurs d'un enregistrement sans envoyer l'audio dans le cloud."),
-        segment(2, null, 12, "La diarisation tourne entièrement sur le processeur, en quelques secondes pour une réunion d'une heure."),
+        segment(1, null, 0, "Bonjour à tous, on commence par un tour de table puis on regarde le budget du prochain trimestre."),
+        segment(2, null, 12, "Le budget est validé, Camille envoie le fichier avant vendredi."),
       ],
-      { chapters: [{ title: "Introduction", t0: 0, t1: 12 }, { title: "Démonstration", t0: 12, t1: 734 }] },
     ),
     demo("demo-dictation-2", "Idées pour l'été", 26 * 4, 41, { kind: "dictation" }, "dictation", [
       segment(1, null, 0, "Idées pour l'été : organiser un atelier sur l'export Markdown et préparer la bêta publique."),

@@ -33,7 +33,7 @@ export interface SummaryStatus {
   fraction: number;
   model: string | null;
   placement: string | null;
-  /** Started by the app after a YouTube import. */
+  /** Started by the app after an import. */
   automatic: boolean;
   error: string | null;
   missing: MissingModel[];
@@ -143,12 +143,12 @@ export const tauriSummaryApi: SummaryApi = {
 const DEMO_SUMMARY: Summary = {
   overview:
     "Résumé de démonstration : dans l'application, il est écrit par l'IA locale à partir de la transcription, sans Internet.",
-  key_points: ["Les points clés de la vidéo apparaissent ici.", "Chaque partie est horodatée."],
+  key_points: ["Les points clés de l'enregistrement apparaissent ici.", "Chaque partie est horodatée."],
   decisions: [],
   actions: [],
   open_questions: [],
   sections: [
-    { t0: 0, t1: 600, title: "Introduction", text: "Ce dont parle le début de la vidéo." },
+    { t0: 0, t1: 600, title: "Introduction", text: "Ce dont parle le début de l'enregistrement." },
     { t0: 600, t1: 1200, title: "Suite", text: "Ce dont parle la suite." },
   ],
 };

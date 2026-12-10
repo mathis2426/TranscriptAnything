@@ -1,4 +1,4 @@
-// « Un fichier ou une vidéo » (Rust module `src-tauri/src/import`): payload
+// « Un fichier audio ou vidéo » (Rust module `src-tauri/src/import`): payload
 // types of the `import://*` events and `import_*` commands, runtime guards,
 // and the reducer that keeps the Import screen state.
 //
@@ -21,28 +21,18 @@ export const STATUS_EVENT = "import://status";
 export const JOB_EVENT = "import://job-event";
 export const FINISHED_EVENT = "import://finished";
 
-export type ImportSource = { kind: "file"; path: string } | { kind: "url"; url: string };
+export type ImportSource = { kind: "file"; path: string };
 
 export type ImportPhase = "idle" | "running" | "finished" | "failed" | "cancelled";
 
-export type ImportStep = "tools" | "subtitles" | "video" | "extract" | "models" | "transcribe";
+export type ImportStep = "tools" | "extract" | "models" | "transcribe";
 
 export const IMPORT_STEPS: readonly ImportStep[] = [
   "tools",
-  "subtitles",
-  "video",
   "extract",
   "models",
   "transcribe",
 ];
-
-/** Mirror of `import::job::ImportOptions`. */
-export interface ImportOptions {
-  /** YouTube: use the video's subtitles when there are some (no download, no models). */
-  use_subtitles: boolean;
-}
-
-export const DEFAULT_IMPORT_OPTIONS: ImportOptions = { use_subtitles: true };
 
 /** Mirror of `ta_pipeline::BatchReport`. */
 export interface BatchReport {
@@ -264,21 +254,6 @@ export function transcriptText(segments: Segment[]): string {
   return segments
     .map((s) => `[${formatClock(s.words[0]?.t0 ?? 0)}] ${segmentText(s)}`)
     .join("\n");
-}
-
-const YOUTUBE_HOSTS = ["youtube.com", "youtu.be", "youtube-nocookie.com"];
-
-/** Quick check before enabling « Transcrire » (Rust validates for real). */
-export function looksLikeYoutubeUrl(text: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(text.trim());
-  } catch {
-    return false;
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
-  const host = url.hostname.toLowerCase();
-  return YOUTUBE_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
 }
 
 /** File name of a path (Windows or POSIX separators). */

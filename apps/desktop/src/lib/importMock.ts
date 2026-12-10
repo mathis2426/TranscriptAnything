@@ -1,12 +1,10 @@
-// Browser preview of « Un fichier ou une vidéo » (no Tauri): a simulated
+// Browser preview of « Un fichier audio ou vidéo » (no Tauri): a simulated
 // job that goes through the same steps and events as the real one, with an
 // example transcript. Nothing is downloaded or transcribed.
 
 import type { JobEvent, LanguageProfile, Segment, Transcript } from "@/types/core";
 import {
-  DEFAULT_IMPORT_OPTIONS,
   type ImportModel,
-  type ImportOptions,
   type ImportSource,
   type ImportStatus,
   type ImportStep,
@@ -16,7 +14,7 @@ import {
 import type { ImportBackend, ImportHandlers } from "./useImportJob";
 
 const EXAMPLE: [number, string][] = [
-  [0.4, "Bonjour à tous et bienvenue dans cette nouvelle vidéo."],
+  [0.4, "Bonjour à tous et bienvenue à cette réunion."],
   [4.1, "Aujourd'hui on parle de la préparation d'une réunion efficace, en trois étapes."],
   [9.8, "Première étape : un ordre du jour clair, envoyé la veille à tous les participants."],
   [16.2, "Deuxième étape : on fixe la durée, et on s'y tient, même si la discussion est passionnante."],
@@ -55,10 +53,7 @@ function exampleSegments(): Segment[] {
 const TICK_MS = 150;
 
 /** Step lengths of the simulation, in ticks. */
-const TICKS: Record<ImportStep, number> = {
-  tools: 10,
-  subtitles: 6,
-  video: 10, extract: 5, models: 5, transcribe: 40 };
+const TICKS: Record<ImportStep, number> = { tools: 10, extract: 5, models: 5, transcribe: 40 };
 
 export function createMockImportBackend(): ImportBackend {
   let status: ImportStatus = idleStatus({ kind: "fr_en_mixed" });
@@ -79,7 +74,7 @@ export function createMockImportBackend(): ImportBackend {
     timer = null;
   };
 
-  const run = (jobId: string, steps: ImportStep[], title: string, source: ImportSource, subtitles: boolean) => {
+  const run = (jobId: string, steps: ImportStep[], title: string, source: ImportSource) => {
     const segments = exampleSegments();
     let index = 0;
     let tick = 0;
@@ -90,13 +85,9 @@ export function createMockImportBackend(): ImportBackend {
       tick += 1;
       const fraction = Math.min(1, tick / TICKS[step]);
       const next: ImportStatus = { ...status, step, fraction, detail: null };
-      if (step === "tools") next.detail = fraction < 0.5 ? "ffmpeg" : "yt-dlp";
+      if (step === "tools") next.detail = "ffmpeg";
       if (step === "models") next.detail = "Qwen3-ASR 0.6B";
-      if (step === "subtitles") {
-        next.title = title;
-        next.detail = fraction < 0.3 ? null : "Sous-titres automatiques de YouTube (fr)";
-      }
-      if (step === "video" || step === "extract") next.title = title;
+      if (step === "extract") next.title = title;
       if (step === "transcribe") {
         next.duration_s = DURATION;
         next.eta_s = fraction > 0.05 ? ((1 - fraction) / fraction) * tick * 4 : null;
@@ -118,24 +109,15 @@ export function createMockImportBackend(): ImportBackend {
       transcript = {
         id: jobId,
         title,
-        source: source.kind === "url" ? { kind: "url", url: source.url } : { kind: "file", path: source.path },
+        source: { kind: "file", path: source.path },
         created_at: new Date().toISOString(),
         duration: DURATION,
         profile: status.profile,
         speakers: [],
         segments,
-        chapters:
-          source.kind === "url"
-            ? [
-                { title: "Introduction", t0: 0, t1: 9.8 },
-                { title: "Les trois étapes", t0: 9.8, t1: 31 },
-                { title: "Conclusion", t0: 31, t1: DURATION },
-              ]
-            : [],
+        chapters: [],
         summary: null,
-        provenance: subtitles
-          ? { kind: "subtitles", engine: "youtube-subtitles", automatic: true, lang: "fr" }
-          : { kind: "asr", model: "qwen3-asr-0.6b" },
+        provenance: { kind: "asr", model: "qwen3-asr-0.6b" },
       };
       const done = transcript;
       listeners.forEach((h) => h.finished(done));
@@ -148,9 +130,7 @@ export function createMockImportBackend(): ImportBackend {
         detail: null,
         segments: segments.length,
         provenance: done.provenance ?? null,
-        report: subtitles
-          ? null
-          : {
+        report: {
           audio_s: DURATION,
           elapsed_s: 9.4,
           rtf: 9.4 / DURATION,
@@ -159,7 +139,7 @@ export function createMockImportBackend(): ImportBackend {
           failed: 0,
           engine: "qwen3-asr-0.6b",
           fallback: null,
-            },
+        },
       });
     }, TICK_MS);
   };
@@ -168,23 +148,17 @@ export function createMockImportBackend(): ImportBackend {
     demo: true,
     status: () => Promise.resolve(status),
     result: () => Promise.resolve(transcript),
-    start: (source, profile: LanguageProfile, options: ImportOptions = DEFAULT_IMPORT_OPTIONS) => {
+    start: (source, profile: LanguageProfile) => {
       if (status.phase === "running") return Promise.reject(new Error("Une transcription est déjà en cours."));
       jobCount += 1;
       const jobId = `demo-${jobCount}`;
-      const url = source.kind === "url";
-      // The demo video has automatic captions.
-      const subtitles = url && options.use_subtitles;
-      const steps: ImportStep[] = subtitles
-        ? [...(toolsInstalled ? [] : (["tools"] as ImportStep[])), "subtitles"]
-        : [
+      const steps: ImportStep[] = [
         ...(toolsInstalled ? [] : (["tools"] as ImportStep[])),
-        ...(url ? (["video"] as ImportStep[]) : []),
         "extract",
         "models",
         "transcribe",
       ];
-      const title = url ? "Préparer une réunion efficace (exemple)" : fileName(source.path).replace(/\.[^.]+$/, "");
+      const title = fileName(source.path).replace(/\.[^.]+$/, "");
       transcript = null;
       emit({
         ...idleStatus(profile),
@@ -194,9 +168,9 @@ export function createMockImportBackend(): ImportBackend {
         steps,
         step: steps[0] ?? null,
         fraction: 0,
-        title: url ? null : title,
+        title,
       });
-      run(jobId, steps, title, source, subtitles);
+      run(jobId, steps, title, source);
       return Promise.resolve(status);
     },
     cancel: () => {

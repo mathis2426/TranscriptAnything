@@ -1,5 +1,5 @@
 // « Le résumé a besoin du moteur d'IA locale et du modèle … — Télécharger »:
-// shown before an import or in a project when the local AI is missing.
+// shown before an import when the local AI is missing.
 // The download runs from here (runtime first); once it ends the app starts
 // the waiting summaries on its own (`summary::on_model_downloaded`).
 
@@ -18,7 +18,7 @@ export function SummaryReadiness({
   missingHint,
 }: {
   api?: SummaryApi;
-  /** What the caller already knows is missing (project queue). */
+  /** What the caller already knows is missing. */
   missingHint?: MissingModel[];
 }) {
   const t = useT();

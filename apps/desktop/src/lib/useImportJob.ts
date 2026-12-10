@@ -1,4 +1,4 @@
-// React binding of « Un fichier ou une vidéo »: listens to the `import://*`
+// React binding of « Un fichier audio ou vidéo »: listens to the `import://*`
 // events and wraps the `import_*` commands. Outside Tauri (`vite dev` in a
 // browser) a simulated job runs instead (`importMock.ts`), so the screen can
 // be previewed.
@@ -8,9 +8,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useReducer } from "react";
 import { type JobEvent, type LanguageProfile, type Transcript, isJobEvent } from "@/types/core";
 import {
-  DEFAULT_IMPORT_OPTIONS,
   FINISHED_EVENT,
-  type ImportOptions,
   type ImportModel,
   type ImportSource,
   type ImportState,
@@ -37,7 +35,7 @@ export interface ImportBackend {
   demo: boolean;
   status(): Promise<ImportStatus>;
   result(): Promise<Transcript | null>;
-  start(source: ImportSource, profile: LanguageProfile, options: ImportOptions): Promise<ImportStatus>;
+  start(source: ImportSource, profile: LanguageProfile): Promise<ImportStatus>;
   cancel(): Promise<ImportStatus>;
   models(profile: LanguageProfile): Promise<ImportModel[]>;
   pickFile(): Promise<string | null>;
@@ -61,8 +59,8 @@ export const tauriImportBackend: ImportBackend = {
     const t = await invoke<unknown>("import_result");
     return isTranscript(t) ? t : null;
   },
-  start: async (source, profile, options) =>
-    asStatus(await invoke<unknown>("import_start", { source, profile, options })),
+  start: async (source, profile) =>
+    asStatus(await invoke<unknown>("import_start", { source, profile })),
   cancel: async () => asStatus(await invoke<unknown>("import_cancel")),
   models: async (profile) => {
     const list = await invoke<unknown>("import_models", { profile });
@@ -119,7 +117,7 @@ function lazyMockBackend(): ImportBackend {
     demo: true,
     status: async () => (await get()).status(),
     result: async () => (await get()).result(),
-    start: async (s, p, o) => (await get()).start(s, p, o),
+    start: async (s, p) => (await get()).start(s, p),
     cancel: async () => (await get()).cancel(),
     models: async (p) => (await get()).models(p),
     pickFile: async () => (await get()).pickFile(),
@@ -142,7 +140,7 @@ export const importBackend: ImportBackend = isTauri() ? tauriImportBackend : laz
 export interface ImportJobApi {
   state: ImportState;
   demo: boolean;
-  start(source: ImportSource, profile: LanguageProfile, options?: ImportOptions): Promise<boolean>;
+  start(source: ImportSource, profile: LanguageProfile): Promise<boolean>;
   cancel(): Promise<void>;
   /** Back to the form after a finished, failed or cancelled job. */
   reset(): void;
@@ -185,9 +183,9 @@ export function useImportJob(
   }, [backend]);
 
   const start = useCallback(
-    async (source: ImportSource, profile: LanguageProfile, options: ImportOptions = DEFAULT_IMPORT_OPTIONS) => {
+    async (source: ImportSource, profile: LanguageProfile) => {
       try {
-        dispatch({ type: "status", status: await backend.start(source, profile, options) });
+        dispatch({ type: "status", status: await backend.start(source, profile) });
         return true;
       } catch (e) {
         onError(String(e));
