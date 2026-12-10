@@ -202,6 +202,11 @@ pub fn transcribe(
     // would give the turns that split « Participants » here. `ta-diarize`
     // is a stub in v1.
     let merged = merge_tracks(mic, system, None, &EchoOptions::default());
+    if merged.segments.is_empty() {
+        return Err(Failure::from(
+            "Aucune parole n'a été entendue dans l'enregistrement. Vérifiez que le bon micro est choisi et que le son de la réunion sort bien de cet ordinateur.".to_owned(),
+        ));
+    }
     if merged.echoes_removed > 0 {
         let n = merged.echoes_removed;
         update(&move |s| {

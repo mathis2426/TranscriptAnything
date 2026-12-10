@@ -383,7 +383,11 @@ fn pause_keeps_the_timeline_with_silence_and_stops_the_clock() {
     FakeDevices::push(&h.devices.mic, second(2.0, 0.5));
     let s = h.manager.stop().unwrap();
     let dir = PathBuf::from(s.recording_dir.unwrap());
-    wait_done(&h.manager);
+    // Constant tones, no scripted words: nothing to transcribe.
+    let s = wait_done(&h.manager);
+    assert_eq!(s.phase, MeetingPhase::Failed);
+    assert!(s.error.unwrap().contains("Aucune parole"));
+    assert!(h.output.finished.lock().unwrap().is_empty());
 
     let mic = read_samples(&dir.join(MIC_FILE));
     let sr = ENGINE_SAMPLE_RATE as usize;
