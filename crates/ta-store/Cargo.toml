@@ -12,7 +12,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 # MIT. `bundled` compiles the SQLite amalgamation (public domain) with FTS5,
 # so the search does not depend on the system SQLite.
-rusqlite = { version = "0.43.0", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 
 [dev-dependencies]
 # MIT OR Apache-2.0, already in the workspace: temporary database files.
