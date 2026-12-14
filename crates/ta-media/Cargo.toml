@@ -34,7 +34,7 @@ libc = "0.2"
 [target.'cfg(windows)'.dependencies]
 # Job Object: cancelling or dropping a sidecar kills its whole process tree
 # (ffmpeg may spawn helper processes).
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_JobObjects",
