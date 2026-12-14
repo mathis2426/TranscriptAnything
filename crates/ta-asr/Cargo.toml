@@ -45,7 +45,7 @@ sherpa-onnx-sys = { version = "=2.0.3", optional = true }
 moshi = { version = "0.6.4", optional = true }
 candle = { package = "candle-core", version = "0.9.1", optional = true }
 candle-nn = { version = "0.9.1", optional = true }
-candle-transformers = { version = "0.9.1", optional = true }
+candle-transformers = { version = "0.11.1", optional = true }
 
 # whisper.cpp bindings (Unlicense; whisper.cpp itself is MIT, vendored and
 # compiled by `whisper-rs-sys`). Pinned: the vendored whisper.cpp version
