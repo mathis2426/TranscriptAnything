@@ -84,4 +84,4 @@ hound = "3.5.1"
 [target.'cfg(windows)'.dependencies]
 # MIT OR Apache-2.0, already used by Tauri (same version): show the preview
 # window without stealing the focus from the application being dictated into.
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
