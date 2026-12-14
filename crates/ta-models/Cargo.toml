@@ -53,4 +53,4 @@ nvml-wrapper = "0.13"
 # private root CA work. `-no-default` avoids the CDLA-licensed webpki roots.
 ureq = { version = "3.6", default-features = false, features = ["native-tls-no-default"] }
 # Official Microsoft bindings, DXGI adapter enumeration only (MIT OR Apache-2.0).
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dxgi"] }
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Dxgi"] }
